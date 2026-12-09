@@ -3,6 +3,7 @@ import { AttributionControl, Map as MapLibreMap, Marker, NavigationControl, Popu
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { api } from './api'
 import 'maplibre-gl/dist/maplibre-gl.css'
+import Navbar from './components/common/Navbar'
 
 const CAMPUS_CENTER = [-79.2272, 43.7855]
 const MAP_STYLE = 'https://tiles.openfreemap.org/styles/positron'
@@ -338,17 +339,12 @@ function Events({ user, onLogout }) {
   }
 
   return <div className="app">
-    <header className="top">
-      <b className="brand">UniCon</b>
-      <nav className="main-nav" aria-label="Main navigation">
-        <button className={page === 'map' ? 'active' : ''} aria-current={page === 'map' ? 'page' : undefined} onClick={() => setPage('map')}>Map</button>
-        <button className={page === 'events' ? 'active' : ''} aria-current={page === 'events' ? 'page' : undefined} onClick={() => setPage('events')}>Explore events</button>
-      </nav>
-      <div className="top-user">
-        <span>{user.fullName || [user.firstName, user.lastName].filter(Boolean).join(' ') || user.email}</span>
-        <button className="link" onClick={onLogout}>Log out</button>
-      </div>
-    </header>
+    <Navbar
+    user={user}
+    page={page}
+    setPage={setPage}
+    onLogout={onLogout}
+/>
     {page === 'map'
       ? <EventMap
         events={matchingEvents}
