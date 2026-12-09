@@ -29,6 +29,7 @@ export default function ProfilePage({ user }) {
                 <UniConCard
                     fullName={fullName}
                     initials={initials}
+                    qrToken={user.qrToken}
                 />
 
                 <div className="profile-details">
