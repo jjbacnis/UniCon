@@ -1,5 +1,6 @@
 
 import '../styles/profile.css'
+import UniConCard from '../components/profile/UniConCard'
 
 export default function ProfilePage({ user }) {
     const fullName =
@@ -25,16 +26,10 @@ export default function ProfilePage({ user }) {
             </p>
 
             <section className="profile-card">
-                <div className="profile-header">
-                    <div className="profile-avatar">
-                        {initials}
-                    </div>
-
-                    <div>
-                        <h2>{fullName}</h2>
-                        <p className="muted">UniCon member</p>
-                    </div>
-                </div>
+                <UniConCard
+                    fullName={fullName}
+                    initials={initials}
+                />
 
                 <div className="profile-details">
                     <div className="profile-field">

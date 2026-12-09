@@ -79,3 +79,74 @@
         padding: 1rem;
     }
 }
+
+.unicon-id-card {
+    background: linear-gradient(135deg, #e5edf7, #c8d8ed);
+    color: #1d1940;
+    border-radius: 16px;
+    padding: 1.5rem;
+    width: 100%;
+    max-width: 480px;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.15);
+}
+
+.id-card-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.id-card-heading strong {
+    font-size: 1.3rem;
+    color: #1d1940;
+}
+
+.id-card-heading span {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.id-card-body {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin: 1.75rem 0;
+}
+
+.id-card-avatar {
+    width: 76px;
+    height: 76px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: #1d1940;
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+    font-weight: 700;
+}
+
+.id-card-info {
+    min-width: 0;
+}
+
+.id-card-info h2 {
+    font-size: 1.2rem;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.id-card-info p {
+    margin: 0.4rem 0 0;
+    color: #1d1940;
+}
+
+.id-card-footer {
+    font-size: 0.75rem;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    border-top: 1px solid #b3c5de;
+    padding-top: 0.75rem;
+}
