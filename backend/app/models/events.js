@@ -1,8 +1,7 @@
 /**
  * @file events.js (model)
- * Mongoose schema for events: title, description, location, date, the
- * user who created it (createdBy) and a status (published, cancelled or
- * deleted). Timestamps are added automatically.
+ * Mongoose schema for events: title, description, text and map location,
+ * date, creator, and status. Timestamps are added automatically.
  */
 
 const mongoose = require('mongoose');
@@ -24,6 +23,18 @@ const EventSchema = new mongoose.Schema({
         type: String,
         trim: true,
         maxlength: [250, 'Location cannot exceed 250 characters']
+    },
+    lat: {
+        type: Number,
+        required: [true, 'Choose a map location'],
+        min: [-90, 'Latitude must be between -90 and 90'],
+        max: [90, 'Latitude must be between -90 and 90']
+    },
+    lng: {
+        type: Number,
+        required: [true, 'Choose a map location'],
+        min: [-180, 'Longitude must be between -180 and 180'],
+        max: [180, 'Longitude must be between -180 and 180']
     },
     date: {
         type: Date,
