@@ -4,6 +4,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { api } from './api'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import Navbar from './components/common/Navbar'
+import ProfilePage from './pages/ProfilePage'
 
 const CAMPUS_CENTER = [-79.2272, 43.7855]
 const MAP_STYLE = 'https://tiles.openfreemap.org/styles/positron'
@@ -344,17 +345,19 @@ function Events({ user, onLogout }) {
     page={page}
     setPage={setPage}
     onLogout={onLogout}
-/>
-    {page === 'map'
-      ? <EventMap
-        events={matchingEvents}
-        totalEvents={events.length}
-        loading={loading}
-        query={query}
-        onQueryChange={setQuery}
-        apiError={error}
-      />
-      : <main className="events-page">
+    />
+    {page === 'profile'
+    ? <ProfilePage user={user} />
+    : page === 'map'
+        ? <EventMap
+            events={matchingEvents}
+            totalEvents={events.length}
+            loading={loading}
+            query={query}
+            onQueryChange={setQuery}
+            apiError={error}
+        />
+        : <main className="events-page">
         <div className="events-heading">
           <div><h1>Explore public events</h1><p className="muted">Search by event name, place, or description.</p></div>
           <button className="primary" onClick={() => setEditing(false)}>Create event</button>

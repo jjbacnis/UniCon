@@ -20,6 +20,14 @@ export default function Navbar({ user, page, setPage, onLogout }) {
                 >
                     Explore events
                 </button>
+                
+                <button
+                    className={page === 'profile' ? 'active' : ''}
+                    aria-current={page === 'profile' ? 'page' : undefined}
+                    onClick={() => setPage('profile')}
+                >
+                    Profile
+                </button>
             </nav>
 
             <div className="top-user">
