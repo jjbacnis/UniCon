@@ -7,6 +7,7 @@
  */
 
 const Event = require('../models/events');
+const EventHistory = require('../models/eventHistory');
 
 // Get all events
 module.exports.getEvents = async (req, res, next) => {
@@ -52,6 +53,12 @@ module.exports.createEvent = async (req, res, next) => {
             createdBy: req.auth.id
         });
 
+        await EventHistory.create({
+            eventId: event._id,
+            userId: req.auth.id,
+            action: 'Event created'
+        });
+
         res.status(201).json({
             success: true,
             event
@@ -87,6 +94,12 @@ module.exports.updateEvent = async (req, res, next) => {
         Object.assign(event, req.body);
         await event.save();
 
+        await EventHistory.create({
+            eventId: event._id,
+            userId: req.auth.id,
+            action: 'Event updated'
+        });
+
         res.json({
             success: true,
             event
@@ -108,9 +121,30 @@ module.exports.deleteEvent = async (req, res, next) => {
             });
         }
 
+        await EventHistory.create({
+            eventId: event._id,
+            userId: req.auth.id,
+            action: 'Event deleted'
+        });
+
         res.json({
             success: true,
             message: 'Event deleted successfully'
+        });
+    } catch (err) {
+        next(err);
+    }
+};
+
+module.exports.getEventHistory = async (req, res, next) => {
+    try {
+        const history = await EventHistory.find({
+            eventId: req.params.id
+        });
+
+        res.json({
+            success: true,
+            history
         });
     } catch (err) {
         next(err);

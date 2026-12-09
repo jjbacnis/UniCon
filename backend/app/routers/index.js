@@ -49,4 +49,13 @@ router.delete(
     auth.requireAdmin,
     eventController.deleteEvent
 );
+
+router.get(
+    '/events/:id/history',
+    auth.validateToken,
+    auth.requireAdmin,
+    eventController.getEventHistory
+);
+
+
 module.exports = router;
