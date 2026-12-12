@@ -5,12 +5,12 @@ CommonJS Express API backed by MongoDB/Mongoose. Sessions 02A-02E complete the i
 ## Structure and initialization
 
 ```text
-server.ts                   Loads app/config, awaits MongoDB, starts HTTP listener
-config/db.ts                dotenv + mongoose.connect(ATLASDB)
-config/environment.ts       Independent Zod parser and target guards (not wired yet)
-config/express.ts           CORS, Morgan, parsers, /api router, 404/error handler
-app/routers/index.ts        All API routes and route protection
-app/controllers/auth.ts     Registration, login, JWT/admin middleware
+server.ts                   Exports start(); explicit startup loads dotenv, validates, connects/listens
+config/db.ts                mongoose.connect(MONGODB_URI, { dbName }) with safe failures
+config/environment.ts       Pure Zod parser and target guards used before connection
+config/express.ts           createApplication({ JWT_SECRET }); no startup side effects
+app/routers/index.ts        createRouter(config); same routes/protection order
+app/controllers/auth.ts     createAuthController(config); password login and JWT middleware
 app/types/auth.d.ts          Issued claims and optional Express request auth context
 app/controllers/users.ts    User listing and self account operations
 app/controllers/events.ts   Event CRUD and history reads/writes
@@ -18,8 +18,9 @@ app/models/users.ts         User, bcrypt password virtual and admin/status field
 app/models/events.ts        Event including required map coordinates
 app/models/eventHistory.ts  Event/user references, action string and timestamps
 test/events.test.js         Three database-free schema validation tests
-test/startup.test.js        Three isolated compiled startup/import tests
-test/db.test.js             Three mocked compiled connector tests
+test/startup.test.js        Nine isolated compiled startup/import/fail-closed tests
+test/db.test.js             Three mocked connector/safe-error tests
+test/environment.test.js    Eleven pure configuration/import tests
 test/models.test.js         Ten compiled model/controller behavior regressions
 test/auth.test.js           Sixteen legacy auth/middleware regressions
 test/users.test.js          Eighteen User controller parity regressions
@@ -29,7 +30,7 @@ tsconfig.json               Strict TS, TS-only runtime sources, no JS interopera
 dist/                       Generated CommonJS runtime files (ignored)
 ```
 
-Layer-based architecture; controllers directly call Mongoose. Importing compiled `dist/server.js` loads config but the `require.main` guard prevents startup/database connection; its direct CommonJS export remains the Express app. Compiled `dist/config/express.js` can be imported directly for future API tests. Startup waits for MongoDB before listening. There is no graceful shutdown handler or validated central configuration.
+Layer-based architecture; controllers still call Mongoose directly. CommonJS exports now provide factories: config/express exports createApplication({ JWT_SECRET }), the router creates its own auth controller, and server exports async start(). Importing any of these modules loads no .env, validates no runtime config, connects to no database and starts no listener. Tests supply synthetic settings explicitly. Only start() loads dotenv quietly, validates process.env, constructs the app and awaits MongoDB before listening. No graceful shutdown/readiness redesign is implemented.
 
 ## Installation and running
 
@@ -41,30 +42,36 @@ From `backend/`, use `npm ci`, privately create `.env` from `.env.example` if ab
 | `npm run typecheck` | `tsc -p tsconfig.json --noEmit` |
 | `npm start` | `node dist/server.js`; run build first |
 | `npm run dev` | nodemon watches server.ts/config/app (ts/js), runs build then start |
-| `npm test` | pretest builds, then `node --test` runs 89 database-free tests |
+| `npm test` | pretest builds, then `node --test` runs 95 database-free tests |
 
 Production-style local startup: `npm run build` followed by `npm start`. Keep the working directory at backend/; .env is not copied into dist. Development builds require development dependencies installed. Current local runtime observed: Node 22.19.0; Mongoose lockfile engine minimum is 20.19.0.
 
 | Current variable | Behavior |
 | --- | --- |
-| `ATLASDB` | Required URI passed directly to Mongoose; current example is blank |
-| `JWT_SECRET` | Preferred JWT signing/verification secret; current example blank |
-| `SECRETKEY` | Legacy fallback accepted by code, absent from example; avoid new usage |
-| `PORT` | Listener port, defaults to 3000; example uses 3000 |
-
-No `NODE_ENV` guard, explicit database-name option, URI consistency check, secret-strength validation or CORS origin allowlist currently exists. Never display real values. The database mapping and proposed replacement variables are documented in the [root README](../README.md#database-separation) and Architecture. Do not rename `ATLASDB` before a separate migration.
+| `NODE_ENV` | Required: development, test or production; no default |
+| `MONGODB_URI` | Required mongodb:// or mongodb+srv:// URI, including seed-list support |
+| `MONGODB_DATABASE_NAME` | Required target database; passed explicitly as dbName |
+| `JWT_SECRET` | Required, at least 32 UTF-8 bytes |
+| `PORT` | Integer 1..65535; defaults to 3000 only when absent |
 
 ### P2 configuration transition
 
-Session 03A adds pure parseEnvironment(variables) in config/environment.ts and 11 database-free tests. Startup does not use it yet; the variables above remain the current runtime contract. New runtime dependencies: Zod and mongodb-connection-string-url (already transitive through MongoDB, now declared directly). Existing dependency versions and scripts are unchanged.
+Sessions 03A-03B implement the pure parseEnvironment(variables) parser and its startup integration. ATLASDB and SECRETKEY are no longer supported; there are no legacy fallbacks. Existing environments and cloud service settings must migrate before starting the new build. Example values deliberately omit credentials/secret and will fail validation until privately configured.
 
-The parser requires NODE_ENV (development/test/production), MONGODB_URI, MONGODB_DATABASE_NAME and JWT_SECRET. PORT is an integer string from 1 to 65535, defaulting to 3000 only when absent. JWT_SECRET requires at least 32 UTF-8 bytes. Provision cryptographically random secrets independently per environment, for example using Node crypto.randomBytes(32).toString('base64url'), saving the result privately without exposing it in logs or Git. Length validation cannot establish randomness or cross-environment uniqueness.
+Target mapping: development -> unicon_dev, test -> unicon_test, production -> unicon. A URI database path, if present, must match MONGODB_DATABASE_NAME; an absent path is allowed because dbName is explicit. authSource is independent. Database names and syntactic URI checks cannot prove Atlas grants, network authorization or cross-environment secret uniqueness. Each Database User must retain readWrite only on its assigned database.
 
-Both mongodb:// and mongodb+srv:// are supported, including seed lists and encoded database names. Target mapping: development -> unicon_dev, test -> unicon_test, production -> unicon. A URI database path, if present, must match MONGODB_DATABASE_NAME; authSource is separate. Errors omit raw input, URI and secret. Never log the returned frozen config.
+Provision cryptographically random JWT secrets separately per environment using Node crypto.randomBytes(32).toString('base64url'), saving the result privately without exposing it in logs or Git. The parser measures UTF-8 bytes, preserves secret contents and cannot establish randomness. Rotating a secret invalidates existing local JWTs; sign in again when intentionally replacing it. Keep the URI separate from the target name; do not move authentication query options into dbName. The ignored local development .env was migrated privately in 03B; its existing sufficiently long JWT secret was retained.
 
-Session 03B will supply validated config to startup, connector and auth; use explicit dbName; update examples and remove ATLASDB and SECRETKEY completely without fallbacks. The new parser already has no legacy fallbacks. Express app imports must work without valid config, a real .env or any database connection. Actual .env files/examples and runtime consumers remain untouched in 03A. Readiness/shutdown can be reviewed separately.
+Only server.start() reads process.env or calls dotenv.config({ quiet: true }). Database and auth consumers receive explicit narrow settings. App/router/auth factories capture only JWT_SECRET, never MongoDB settings; no global mutable config or DI container is introduced. Never log config objects, URI or secrets. Driver failures are replaced by a fixed error without a raw cause; entry-point failure logs allow safe EnvironmentError messages and otherwise use a fixed startup message. Existing request-level logging/errors remain a separate P3 concern. CORS is still unrestricted; do not mistake P2 completion for production security readiness.
 
-03A verification: backend typecheck and build pass; all 89 database-free tests pass; frontend production build passes with its existing large-chunk warning. App import is tested with empty configuration and stubbed dotenv/connection. No actual database connection, runtime startup smoke or browser review was performed in this parser-only session. Existing lockfile package entries/versions are unchanged; only Zod was newly installed.
+For database-free tests, import and call the app factory with a synthetic secret:
+
+```js
+const createApplication = require('./dist/config/express');
+const app = createApplication({ JWT_SECRET: 'synthetic-test-only-secret-at-least-32-bytes' });
+```
+
+No .env, database connection or HTTP listener is required to construct that app. This replaces the earlier singleton app/server exports; HTTP routes and response contracts remain unchanged. No dependencies, scripts, runtime versions or model schemas changed in 03B. Zod and the directly declared mongodb-connection-string-url dependency were added in 03A.
 
 ## Actual API contract
 
@@ -102,13 +109,17 @@ Public events disclose createdBy. CORS is unrestricted. Raw error messages and a
 
 ## Tests and deployment
 
-`npm test` validates connector missing-URI rejection, awaited success/Mongoose return and error identity/message propagation, plus coordinate presence/bounds and compiled app/server import/export, database-before-listen ordering and startup failure exit. The three startup cases isolate mocks in child processes, disable real dotenv loading and stub connections/listeners. No database connection or writes occur in these tests. Do not run future integration suites against production; use a guarded isolated test database and synthetic identities. Session 01 only inspected tests; Session 02A ran all six tests successfully, plus typecheck and backend/frontend builds. Development-only runtime smoke checks verified npm start, npm run dev/restart, root/health/401/404 responses and the frontend Vite proxy. Automatic collection/index creation was disabled through a temporary preload outside the repository; no data mutation requests were sent. These runtime checks are not part of npm test, and no production database or browser visual review was used.
+`npm test` runs 95 database-free cases: pure config/target guards, connector argument/awaiting/safe-error checks, isolated startup/import/config-failure cases, model/controller regressions and router/middleware behavior. Nine startup cases run in isolated children with fake dotenv/database/network effects. Auth tests supply explicit synthetic secrets and verify independent controller instances cannot verify each other's tokens. No database connection or writes occur in these tests. Do not run future integration suites against production; use a guarded isolated test database and synthetic identities. Session 01 only inspected tests; Session 02A ran all six tests successfully, plus typecheck and backend/frontend builds. Development-only runtime smoke checks verified npm start, npm run dev/restart, root/health/401/404 responses and the frontend Vite proxy. Automatic collection/index creation was disabled through a temporary preload outside the repository; no data mutation requests were sent. These runtime checks are not part of npm test, and no production database or browser visual review was used.
 
-Session 02B additionally passed typecheck/build/all nine tests, frontend build and development-only backend/frontend startup/proxy checks. Existing services on ports 3000/5173 were preserved; temporary external configuration used 3100/5174 for the smoke check. Automatic MongoDB collection/index creation was disabled; no mutation requests were sent. The connector still loads dotenv at module import, requires ATLASDB, returns the Mongoose instance, logs the existing success/error messages and rethrows failures; caught values are narrowed without unchecked casts. No dependencies, compiler configuration, environment files, models or API contracts changed.
+Session 02B additionally passed typecheck/build/all nine tests, frontend build and development-only backend/frontend startup/proxy checks. Existing services on ports 3000/5173 were preserved; temporary external configuration used 3100/5174 for the smoke check. Automatic MongoDB collection/index creation was disabled; no mutation requests were sent. At the historical 02B checkpoint, the connector loaded dotenv at import and required ATLASDB (superseded by 03B below); it returned Mongoose and rethrew failures; caught values are narrowed without unchecked casts. No dependencies, compiler configuration, environment files, models or API contracts changed.
 
-Proposed current-code Render configuration: root `backend`, build `npm ci && npm run build` with development dependencies available for compilation, start `npm start`, appropriate Node runtime and `PORT` supplied by hosting, private `ATLASDB` and `JWT_SECRET`, health path `/api/health`. No Render configuration file or verified live backend link exists in the inspected tree. Production CORS and database readiness need improvement before final release.
+Proposed current-code Render configuration: root `backend`, build `npm ci && npm run build` with development dependencies available for compilation, start `npm start`, appropriate Node runtime and `PORT` supplied by hosting, `NODE_ENV=production`, `MONGODB_DATABASE_NAME=unicon`, private `MONGODB_URI` and an independent `JWT_SECRET` of at least 32 bytes, health path `/api/health`. No Render configuration file or verified live backend link exists in the inspected tree. Production CORS and database readiness need improvement before final release.
+
+03B verification: backend typecheck/build and all 95 database-free tests pass; frontend production build passes with its existing large-chunk warning. Development-only npm start plus root/health/401/404 and frontend/Vite proxy smoke pass on ports 3100/5174, with automatic collection/index creation disabled and no mutation requests. No browser visual review, production access or deployment was performed. Existing local services were left untouched. npm run dev and one nodemon source-watch rebuild/restart also pass against development with the same no-write safeguards.
 
 ## TypeScript transition (Sessions 02A-02E)
+
+This section records historical migration checkpoints. Their preserved legacy environment/export behavior was intentionally replaced by the current 03B configuration/factory contract above.
 
 TypeScript 5.9.3, strict checking, ES2022 target and Node16 module/resolution settings retain CommonJS output because package type remains commonjs. import-equals/export-equals preserve direct require/module.exports behavior. The temporary allowJs/checkJs false setup used during migration has been removed: allowJs is now false and compiler includes only server.ts/config/**/*.ts/app/**/*.ts. No application JavaScript sources remain. Tests remain JavaScript outside the compiler input. skipLibCheck skips dependency declaration checking, not migrated TS source checks. Tests and node_modules are excluded from emit; dist must not be a nodemon watch source. Reuse existing nodemon; no TS runtime loader was added.
 
@@ -146,8 +157,8 @@ Paths, methods, middleware order, owner/admin checks, broad Event update assignm
 
 Added eighteen mocked Event-controller tests and seven socket-free real router dispatch tests. All 78 tests pass after typecheck and a build from an absent dist; the old generated output was preserved outside the repository. Clean output contains exactly ten runtime JS files, with no stale JS, tests or .env copied. The new suites also pass against HEAD's former controller/router. Backend/frontend development startup and proxy pass with no mutation endpoints/automatic MongoDB collection or index creation. Frontend build passes with its existing bundle-size warning; no browser visual review.
 
-P1 application migration is complete; frontend migration and test-source typing are separate work. Next: P2 environment configuration/database safety. No dependencies, scripts, Node runtime, schemas, auth/User modules, actual environment files or frontend configuration changed in 02E.
+P1 application migration is complete; frontend migration and test-source typing are separate work. P2 configuration/database-target integration is now implemented in 03A-03B; operational readiness/shutdown remain separate. No dependencies, scripts, Node runtime, schemas, auth/User modules, actual environment files or frontend configuration changed in 02E.
 
 ## Planned Part 2 changes
 
-Incremental TypeScript conversion preserving behavior first; validated environment; feature modules; Zod request schemas; safe errors; ownership/account policies; public allowlist DTOs; no user Event deletion; complete lifecycle/history GUI; selected institutional OTP and rotating refresh/server sessions; onboarding/User foundation before new Event business logic; separate posts/events with optional Post.eventId and read-only Feed composition. Instructor OTP approval is not a blocking dependency; password auth stays until the planned cutover. Initial strict TypeScript migration preserves CommonJS and existing behavior; feature moves, API/business changes and Node runtime upgrade occur separately. Preserve useful startup separation, JWT algorithm restriction, bcrypt during transition and existing test intent. Audit unused uuid (code uses built-in crypto), dependency placement of nodemon, and future bcrypt removal only in the approved auth replacement. Do not remove packages now.
+Backend initial TypeScript migration and validated startup environment are implemented; feature modules; Zod request schemas; safe errors; ownership/account policies; public allowlist DTOs; no user Event deletion; complete lifecycle/history GUI; selected institutional OTP and rotating refresh/server sessions; onboarding/User foundation before new Event business logic; separate posts/events with optional Post.eventId and read-only Feed composition. Instructor OTP approval is not a blocking dependency; password auth stays until the planned cutover. Initial strict TypeScript migration preserves CommonJS and existing behavior; feature moves, API/business changes and Node runtime upgrade occur separately. Preserve useful startup separation, JWT algorithm restriction, bcrypt during transition and existing test intent. Audit unused uuid (code uses built-in crypto), dependency placement of nodemon, and future bcrypt removal only in the approved auth replacement. Do not remove packages now.

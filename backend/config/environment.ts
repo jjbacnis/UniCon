@@ -40,7 +40,7 @@ export class EnvironmentError extends Error {
     }
 }
 
-/** Only the startup boundary will supply process.env when this parser is integrated. */
+/** Only the startup boundary supplies process.env; tests pass explicit synthetic inputs. */
 export function parseEnvironment(variables: Record<string, unknown>): Environment {
     const result = environmentSchema.safeParse(variables);
     if (!result.success) {

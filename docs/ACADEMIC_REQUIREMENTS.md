@@ -1,5 +1,7 @@
 # COMP229 academic requirements and compliance
 
+Session 03B evidence: startup now validates explicit NODE_ENV, integer PORT, JWT-secret byte length and database target/URI consistency before connection, supplies explicit dbName, and omits raw configuration/driver errors from startup logs. ATLASDB/SECRETKEY support is removed. Database-free regression tests and development-only startup/proxy checks pass; this does not establish production grants, deployment readiness, request-level log privacy or full G1/G7 compliance. Statuses below remain partial pending their broader acceptance criteria.
+
 ## Sources, interpretation and evidence
 
 Fully read by text extraction and rendered-page review on December 12, 2026:

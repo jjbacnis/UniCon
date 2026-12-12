@@ -123,11 +123,13 @@ test('errors never retain URI, secret or raw validation inputs', () => {
 test('parser and Express app import without dotenv, configuration or database access', () => {
     const result = spawnSync(process.execPath, ['--eval', `
         const assert = require('node:assert/strict');
-        require('dotenv').config = () => ({});
+        require('dotenv').config = () => { throw new Error('Unexpected dotenv load'); };
         require('mongoose').connect = () => { throw new Error('Unexpected connection'); };
         const { parseEnvironment } = require('./dist/config/environment');
         assert.equal(typeof parseEnvironment, 'function');
-        assert.equal(typeof require('./dist/config/express'), 'function');
+        const createApplication = require('./dist/config/express');
+        assert.equal(typeof createApplication, 'function');
+        assert.equal(typeof createApplication({ JWT_SECRET: 'synthetic-test-secret-of-32-bytes!' }), 'function');
     `], {
         cwd: path.resolve(__dirname, '..'), env: { PATH: process.env.PATH },
         encoding: 'utf8', timeout: 10000

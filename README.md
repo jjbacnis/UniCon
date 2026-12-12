@@ -32,7 +32,7 @@ Current: TypeScript for all backend application code, with CommonJS output and n
 
 Approved direction: keep Node, Express, MongoDB, Mongoose, React and Vite; migrate both apps incrementally to TypeScript; rewrite the map UI, remove MapLibre in that later rewrite, introduce Zod configuration/request validation, better authorization, testing, ESLint, Prettier and CI. Session 01B approves feature modules/thin controllers/services, separate posts/events collections, Email OTP, in-memory access JWT plus rotating HttpOnly refresh/server sessions, reusable policies/explicit DTOs, separate public/authenticated APIs, React Router, TanStack Query and Bootstrap grid/utilities with custom UI. The initial backend application TS migration is implemented; the product/architecture changes and frontend TS migration remain planned. Backend TS migration preserves CommonJS initially; Node 24 LTS compatibility/pinning is a separate later change. Provider choices and session configuration remain open in Architecture. OTP instructor approval is not a blocker and no formal approval is claimed.
 
-P2 Session 03A adds a pure Zod environment parser and database-target guards, not yet wired to runtime. Session 03B will integrate startup/connector/auth and completely remove ATLASDB/SECRETKEY without fallbacks. Existing launch instructions remain valid until that transition. See [backend configuration](backend/README.md#p2-configuration-transition).
+P2 Sessions 03A-03B implement validated startup configuration, environment/database-target guards and explicit settings for connector/auth. ATLASDB/SECRETKEY support is removed without fallbacks; existing local/cloud environment settings must use the new contract before startup. See [backend configuration](backend/README.md#p2-configuration-transition).
 
 ## Repository
 
@@ -69,7 +69,7 @@ npm run dev
 
 Session 01 was documentation-only; Session 02A adds the build commands below. Backend defaults to port 3000; Vite normally prints a URL on port 5173. The development `/api/` proxy targets `http://localhost:3000`. Open the Vite URL printed in the terminal. Backend `npm run dev` compiles before each nodemon restart. For production-style startup, run `npm run build` followed by `npm start`; the latter runs `dist/server.js` without nodemon. Run backend commands from `backend/` so dotenv still finds its existing .env.
 
-Current backend variables: `ATLASDB` (full URI), `JWT_SECRET` (legacy fallback `SECRETKEY`), optional `PORT`. Frontend `VITE_API_URL` is empty for proxy use or the public backend origin for production. Never place secrets in `VITE_*`; they are bundled into browser code. Real `.env` files are ignored. Examples were inspected and left unchanged.
+Current backend variables: required `NODE_ENV`, `MONGODB_URI`, `MONGODB_DATABASE_NAME`, `JWT_SECRET` (at least 32 UTF-8 bytes), and optional integer `PORT` (1..65535, default 3000). NODE_ENV has no default. No ATLASDB/SECRETKEY fallbacks remain. Frontend `VITE_API_URL` is empty for proxy use or the public backend origin for production. Never place secrets in `VITE_*`; they are bundled into browser code. Real `.env` files are ignored. The backend example reflects the new required variables; populate credentials privately.
 
 ### Database separation
 
@@ -79,7 +79,7 @@ Current backend variables: `ATLASDB` (full URI), `JWT_SECRET` (legacy fallback `
 | Testing | `unicon_test` | `unicon_test` |
 | Production | `unicon` | `unicon_prod` |
 
-The owner reports separate readWrite grants within one Atlas cluster. This is database/credential isolation, not infrastructure isolation; privileges were not independently checked. Current code does not enforce this mapping. Planned `NODE_ENV`, `MONGODB_URI`, `MONGODB_DATABASE_NAME`, `PORT`, `JWT_SECRET` validation and database safeguards must be implemented separately. `ATLASDB` remains the current contract.
+The owner reports separate readWrite grants within one Atlas cluster. This is database/credential isolation, not infrastructure isolation; privileges were not independently checked. Startup enforces this database-name mapping before connection (NODE_ENV values: development/test/production), rejects URI path/name conflicts and supplies explicit dbName. authSource is separate from the target. Provision distinct cryptographically random JWT secrets per environment; never log URI/secret/config. Readiness, graceful shutdown and CORS hardening are separate work.
 
 ## Verification (current commands)
 
@@ -90,14 +90,16 @@ npm run build
 npm test
 ```
 
-The 78 tests include three map-coordinate checks, three startup regressions, three mocked connector checks, ten model/controller checks, sixteen auth/middleware cases, eighteen User-controller cases, eighteen Event-controller cases and seven routing/middleware cases. Event operations are mocked; router tests dispatch requests without HTTP listeners. User tests mock database operations and preserve current API/allowlist/password/soft-delete behavior. Auth tests use synthetic secrets and stub database operations/dotenv. Model tests use synthetic in-memory documents and mocked insertions; they do not write to MongoDB. Connector tests stub dotenv/Mongoose and restore their test environment; startup tests stub database/network effects and dotenv in isolated child processes; they never connect to MongoDB or read real .env values. npm test builds first through pretest. This does not establish full API/security compliance.
+The 95 tests include eleven configuration/import checks, nine isolated startup cases, three mocked connector checks, ten model/controller checks, sixteen auth/middleware cases, eighteen User-controller cases, eighteen Event-controller cases, seven routing cases and three coordinate checks. They use synthetic config, mocked database operations and isolated children; none connect to MongoDB or read actual .env values. Auth settings are passed explicitly; startup tests stub dotenv/network effects. npm test builds first through pretest. These checks do not establish full API/security compliance.
 
 ```sh
 cd frontend
 npm run build
 ```
 
-Frontend has no test script. Current verification (Session 02E): backend typecheck, build from a clean dist and all 78 tests, frontend production build and development-only backend/frontend startup/proxy checks pass. Runtime checks disable automatic MongoDB collection/index creation through an external preload and call no data mutation endpoints; existing local services remain untouched. Controller/router suites were also checked against pre-migration HEAD modules to verify parity. The clean build emits exactly ten runtime JS files from TS, with no source JS/test/env copying. Known Event deletion/history/null-read defects remain documented and are not fixed by this migration. The existing large MapLibre bundle warning remains. No cloud deployment or browser visual review is asserted. Part 2 awards zero if either application cannot run: later coding sessions must check both apps regularly against safe development/test configuration.
+Frontend has no test script. Historical verification (Session 02E): backend typecheck, build from a clean dist and all 78 tests, frontend production build and development-only backend/frontend startup/proxy checks pass. Runtime checks disable automatic MongoDB collection/index creation through an external preload and call no data mutation endpoints; existing local services remain untouched. Controller/router suites were also checked against pre-migration HEAD modules to verify parity. The clean build emits exactly ten runtime JS files from TS, with no source JS/test/env copying. Known Event deletion/history/null-read defects remain documented and are not fixed by this migration. The existing large MapLibre bundle warning remains. No cloud deployment or browser visual review is asserted. Part 2 awards zero if either application cannot run: later coding sessions must check both apps regularly against safe development/test configuration.
+
+Session 03B verification: backend typecheck/build and all 95 database-free tests pass; frontend build passes with its existing bundle-size warning. Development-only backend startup/HTTP, npm run dev/watch restart and frontend/proxy checks pass on temporary ports, with automatic collection/index creation disabled and no mutation requests. No production access, cloud deployment or browser visual review was performed. Models, API contracts, dependencies and frontend source/config remain unchanged. The private local development .env was migrated without printing secrets; it remains ignored.
 
 ## Deployment overview
 

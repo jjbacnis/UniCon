@@ -2,32 +2,22 @@
  * @file db.ts
  * Application: UniCon
  * Developer: 301468504 - Vadim Iskakov
- * Exports a function that connects the app to MongoDB Atlas using the
- * ATLASDB connection string from the .env file. server.ts calls it before
- * the server starts, and the app stops if the connection fails.
+ * Connects using validated startup settings and an explicit database name.
+ * Database driver errors are replaced with a safe message without raw causes.
  */
 
 import mongoose = require('mongoose');
-import dotenv = require('dotenv');
+import type { Environment } from './environment';
 
-dotenv.config();
-
-async function connectDatabase(): Promise<typeof mongoose> {
+async function connectDatabase(
+    config: Pick<Environment, 'MONGODB_URI' | 'MONGODB_DATABASE_NAME'>
+): Promise<typeof mongoose> {
     try {
-        if (!process.env.ATLASDB) {
-            throw new Error('ATLASDB environment variable is required');
-        }
-        await mongoose.connect(process.env.ATLASDB);
+        await mongoose.connect(config.MONGODB_URI, { dbName: config.MONGODB_DATABASE_NAME });
         console.log('MongoDB connected');
         return mongoose;
-    } catch (err) {
-        // TypeScript treats caught values as unknown; keep the existing message-only log.
-        console.error(
-            typeof err === 'object' && err !== null && 'message' in err
-                ? err.message
-                : undefined
-        );
-        throw err;
+    } catch {
+        throw new Error('MongoDB connection failed; check database configuration and availability');
     }
 }
 

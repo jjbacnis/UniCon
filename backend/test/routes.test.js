@@ -10,20 +10,10 @@ const jwt = require('jsonwebtoken');
 const Event = require('../dist/app/models/events');
 const History = require('../dist/app/models/eventHistory');
 const User = require('../dist/app/models/users');
-let router;
-
-test.before(context => {
-    context.mock.method(require('dotenv'), 'config', () => ({}));
-    router = require('../dist/app/routers');
-});
+const signingSecret = 'router-test-only-secret-of-at-least-32-bytes';
+const router = require('../dist/app/routers')({ JWT_SECRET: signingSecret });
 
 function prepare(context) {
-    const previousSecret = process.env.JWT_SECRET;
-    process.env.JWT_SECRET = 'router-test-only';
-    context.after(() => {
-        if (previousSecret === undefined) delete process.env.JWT_SECRET;
-        else process.env.JWT_SECRET = previousSecret;
-    });
     context.mock.method(console, 'log', () => {});
     for (const model of [Event, History, User]) {
         for (const method of ['find', 'findOne', 'insertOne', 'updateOne', 'findOneAndDelete']) {
@@ -48,7 +38,7 @@ function dispatch(method, url, options = {}) {
 }
 
 function bearer(admin = false) {
-    const token = jwt.sign({ id: 'synthetic-user', admin }, 'router-test-only', { algorithm: 'HS256' });
+    const token = jwt.sign({ id: 'synthetic-user', admin }, signingSecret, { algorithm: 'HS256' });
     return { authorization: `Bearer ${token}` };
 }
 

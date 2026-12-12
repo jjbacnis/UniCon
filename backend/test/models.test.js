@@ -149,15 +149,8 @@ test('Event and EventHistory receive timestamps before mocked insertions', async
 });
 
 test('compiled sign-in controller consumes the compiled User model', async context => {
-    const previousSecret = process.env.JWT_SECRET;
-    process.env.JWT_SECRET = 'model-controller-test-only';
-    context.after(() => {
-        if (previousSecret === undefined) delete process.env.JWT_SECRET;
-        else process.env.JWT_SECRET = previousSecret;
-    });
-    context.mock.method(require('dotenv'), 'config', () => ({}));
     context.mock.method(console, 'log', () => {});
-    const auth = require('../dist/app/controllers/auth');
+    const auth = require('../dist/app/controllers/auth')({ JWT_SECRET: 'model-controller-test-only-secret-32-bytes' });
     const user = new User({ email: 'student@example.invalid' });
     user.password = 'synthetic-password';
     context.mock.method(User, 'findOne', filter => {
@@ -176,7 +169,7 @@ test('compiled sign-in controller consumes the compiled User model', async conte
     assert.equal(response.success, true);
     assert.equal(response.user.id, user._id.toString());
     assert.equal('hashed_password' in response.user, false);
-    const payload = require('jsonwebtoken').verify(response.token, 'model-controller-test-only');
+    const payload = require('jsonwebtoken').verify(response.token, 'model-controller-test-only-secret-32-bytes');
     assert.equal(payload.id, user._id.toString());
     assert.equal(payload.email, user.email);
 });
