@@ -1,17 +1,44 @@
 /**
- * @file users.js (model)
+ * @file users.ts (model)
+ * Application: UniCon
+ * Developer: 301468504 - Vadim Iskakov
  * Mongoose schema for users: name, unique email, hashed password (never
  * returned in responses), QR token, status (active, suspended or deleted)
  * and an admin flag. Passwords are hashed with bcrypt, and the schema
  * provides an authenticate() method used at sign in.
  */
 
-const mongoose = require('mongoose');
-const bcrypt = require('bcryptjs');
-const crypto = require('crypto');
+import mongoose = require('mongoose');
+import bcrypt = require('bcryptjs');
+import crypto = require('node:crypto');
 const { Schema } = mongoose;
 
-const UserSchema = new Schema({
+// Persisted fields exclude virtuals and document methods.
+interface UserFields {
+    firstName?: string;
+    lastName?: string;
+    email: string;
+    hashed_password: string;
+    qrToken: string;
+    status: 'active' | 'suspended' | 'deleted';
+    created: Date;
+    updated: Date;
+    admin: boolean;
+}
+
+interface UserMethods {
+    hashPassword(password: string): string;
+    authenticate(password: string): boolean;
+}
+
+interface UserVirtuals {
+    fullName: string;
+    password?: string;
+}
+
+type UserModel = mongoose.Model<UserFields, {}, UserMethods, UserVirtuals>;
+
+const UserSchema = new Schema<UserFields, UserModel, UserMethods, {}, UserVirtuals>({
     firstName: { type: String, trim: true },
     lastName: { type: String, trim: true },
     email: {
@@ -50,7 +77,7 @@ UserSchema.virtual('fullName') // virtual attribute gets a full name and sets th
     .get(function () {
         return [this.firstName, this.lastName].filter(Boolean).join(' ');
     })
-    .set(function (fullName) {
+    .set(function (fullName: string) {
         let splitName = fullName.split(' ');
         this.firstName = splitName[0] || '';
         this.lastName = splitName[1] || '';
@@ -58,18 +85,18 @@ UserSchema.virtual('fullName') // virtual attribute gets a full name and sets th
 
 
 UserSchema.virtual('password')
-    .set(function (password) {
+    .set(function (password: unknown) {
         if (typeof password !== 'string' || password.length < 6) {
             throw new Error('Password must be at least 6 characters.');
         }
         this.hashed_password = bcrypt.hashSync(password, 12);
     });
 
-UserSchema.methods.hashPassword = function (password) {
+UserSchema.methods.hashPassword = function (password: string): string {
     return bcrypt.hashSync(password, 12);
 };
 
-UserSchema.methods.authenticate = function (password) {
+UserSchema.methods.authenticate = function (password: string): boolean {
     return bcrypt.compareSync(password, this.hashed_password);
 };
 
@@ -82,10 +109,12 @@ UserSchema.pre('save', function () {
 UserSchema.set('toJSON', {
     virtuals: true,
     versionKey: false,
-    transform: function (doc, ret) {
+    transform: function (doc, ret: { _id?: mongoose.Types.ObjectId; hashed_password?: string }) {
         delete ret._id;
         delete ret.hashed_password;
     }
 });
 
-module.exports = mongoose.model('Users', UserSchema);
+const User = mongoose.model<UserFields, UserModel>('Users', UserSchema);
+
+export = User;

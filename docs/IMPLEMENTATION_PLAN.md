@@ -1,6 +1,6 @@
 # UniCon implementation plan
 
-Status: Session 01B approved major-phase direction, December 12, 2026. Session 01B changed documentation only; Sessions 02A-02B now complete the bounded TS startup/build and database connector slices recorded below. Phase scopes describe future work, not permission to install dependencies, change branches, commit, push or deploy automatically. Each coding session has a bounded review surface, acceptance checks and an independent proposed commit.
+Status: Session 01B approved major-phase direction, December 12, 2026. Session 01B changed documentation only; Sessions 02A-02C now complete the bounded TS startup/build, database connector and existing-model slices recorded below. Phase scopes describe future work, not permission to install dependencies, change branches, commit, push or deploy automatically. Each coding session has a bounded review surface, acceptance checks and an independent proposed commit.
 
 References: [Product](PRODUCT_SPEC.md), [Architecture](ARCHITECTURE.md), [Academic matrix](ACADEMIC_REQUIREMENTS.md), [AGENTS](../AGENTS.md). G1-G7/T1-T3 refer to rubric categories. Priority labels are **Critical**, **Core**, **Secondary**; P0-P14 are phase IDs, not priority levels. Actual deadline/team capacity remain unknown, so no calendar estimates are promised.
 
@@ -237,7 +237,7 @@ Release gates:
 
 ## Session 02A - Backend TypeScript Startup & Build Foundation
 
-Session 02A implements this startup/build scope; it was not started during Session 01B. Typecheck, backend build/six tests and frontend build pass. Runtime smoke results are recorded in the application/root READMEs. Session 02B also completes the connector conversion; P1 sessions 02C-02E remain unimplemented.
+Session 02A implements this startup/build scope; it was not started during Session 01B. Typecheck, backend build/six tests and frontend build pass. Runtime smoke results are recorded in the application/root READMEs. Session 02B also completes the connector conversion; Session 02C completes model migration; P1 sessions 02D-02E remain unimplemented.
 
 The original scope below remains the acceptance reference. Keep the existing Node runtime; no Node upgrade, ESM, feature-folder refactor, environment redesign or API/business changes.
 
@@ -302,7 +302,7 @@ Suggested Session 02A commit: `refactor(backend): add TypeScript startup and bui
 
 ## Session 02B - Database connector TypeScript conversion
 
-Completed: `backend/config/db.js` -> `db.ts`, with direct CommonJS export and `Promise<typeof mongoose>` return type. Only the source-path comment in server.ts needed updating; its existing import resolves the TS module without changes. Existing compiler includes already cover the new file. Models remain JavaScript for Session 02C.
+Completed: `backend/config/db.js` -> `db.ts`, with direct CommonJS export and `Promise<typeof mongoose>` return type. Only the source-path comment in server.ts needed updating; its existing import resolves the TS module without changes. Existing compiler includes already cover the new file. At completion of 02B, models were left JavaScript for Session 02C.
 
 Preserved: dotenv load timing, ATLASDB, DB-before-listen, success/error messages, returned Mongoose instance and rethrown connection errors. Strict caught-value narrowing reads message without any/unchecked assertions. No Zod, environment contract redesign, database guards, schema/API changes, compiler/dependency updates or feature-folder moves.
 
@@ -311,6 +311,16 @@ Added three database-free compiled connector tests: missing ATLASDB prevents con
 Verification: typecheck, build and all nine backend tests; frontend production build; backend/frontend development startup and API proxy (root/health/401/404), with automatic collection/index creation disabled through an external preload. Temporary ports/config preserve existing services; no data mutations, production access, real email, commit, push or deployment. Frontend visual behavior was not reviewed in a browser. The existing MapLibre bundle-size warning remains.
 
 Suggested commit: `refactor(backend): migrate database connector to TypeScript`.
+
+## Session 02C - Existing Mongoose model TypeScript migration
+
+Completed: users/events/eventHistory model sources renamed to .ts with direct CommonJS model exports; compiler includes app/**/*.ts. User raw fields/methods/virtuals have distinct types; Event/history infer fields, ObjectIds and timestamps from unchanged schemas. Names, collection bindings, validators/defaults/index declarations, password hashing, hooks and JSON transforms are preserved. No future User/OTP/Post/Event architecture, API changes, dependencies or environment changes introduced.
+
+Existing Event coordinate tests now import the compiled model. Ten model/controller regressions cover bcrypt, invalid passwords, JSON privacy, normalization/virtuals/defaults, required fields/status/length bounds, User update hook, Event/history timestamps with mocked insertions, and the unchanged JavaScript sign-in controller using the compiled User model. All nineteen tests, typecheck/build, frontend build and development-only startup/proxy smoke checks pass. No database writes, auto-created collections/indexes, real emails or production access. Browser visual behavior and actual database unique-index enforcement remain unverified.
+
+A one-off comparison against pre-migration HEAD verified model/collection names, schema options/paths and index declarations; temporary compile-time checks verified raw User excludes virtuals/methods and hydrated model references/timestamps/methods have the expected types. These temporary review checks are outside the repository, separate from npm test.
+
+Next scope: Session 02D auth/users controllers and typed request context, preserving current API/business behavior; no automatic continuation, commit or push. Suggested commit: `refactor(backend): migrate Mongoose models to TypeScript`.
 
 ## Remaining decision register
 

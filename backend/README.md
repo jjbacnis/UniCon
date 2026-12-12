@@ -1,6 +1,6 @@
 # UniCon backend (current Part 1)
 
-CommonJS Express API backed by MongoDB/Mongoose. Sessions 02A-02B convert app construction/server startup and the database connector to TypeScript; models, controllers and routes remain JavaScript. Current behavior is still Part 1, not the planned Part 2 API. Read [root instructions](../AGENTS.md), [Architecture](../docs/ARCHITECTURE.md) and [academic gaps](../docs/ACADEMIC_REQUIREMENTS.md) before changes.
+CommonJS Express API backed by MongoDB/Mongoose. Sessions 02A-02C convert app construction/server startup, the database connector and all three existing models to TypeScript; controllers and routes remain JavaScript. Current behavior is still Part 1, not the planned Part 2 API. Read [root instructions](../AGENTS.md), [Architecture](../docs/ARCHITECTURE.md) and [academic gaps](../docs/ACADEMIC_REQUIREMENTS.md) before changes.
 
 ## Structure and initialization
 
@@ -12,12 +12,13 @@ app/routers/index.js        All API routes and route protection
 app/controllers/auth.js     Registration, login, JWT/admin middleware
 app/controllers/users.js    User listing and self account operations
 app/controllers/events.js   Event CRUD and history reads/writes
-app/models/users.js         User, bcrypt password virtual and admin/status fields
-app/models/events.js        Event including required map coordinates
-app/models/eventHistory.js  Event/user references, action string and timestamps
+app/models/users.ts         User, bcrypt password virtual and admin/status fields
+app/models/events.ts        Event including required map coordinates
+app/models/eventHistory.ts  Event/user references, action string and timestamps
 test/events.test.js         Three database-free schema validation tests
 test/startup.test.js        Three isolated compiled startup/import tests
 test/db.test.js             Three mocked compiled connector tests
+test/models.test.js         Ten compiled model/controller behavior regressions
 tsconfig.json               Strict TS and temporary JS interoperability
 dist/                       Generated CommonJS runtime files (ignored)
 ```
@@ -34,7 +35,7 @@ From `backend/`, use `npm ci`, privately create `.env` from `.env.example` if ab
 | `npm run typecheck` | `tsc -p tsconfig.json --noEmit` |
 | `npm start` | `node dist/server.js`; run build first |
 | `npm run dev` | nodemon watches server.ts/config/app (ts/js), runs build then start |
-| `npm test` | pretest builds, then `node --test` runs nine database-free tests |
+| `npm test` | pretest builds, then `node --test` runs nineteen database-free tests |
 
 Production-style local startup: `npm run build` followed by `npm start`. Keep the working directory at backend/; .env is not copied into dist. Development builds require development dependencies installed. Current local runtime observed: Node 22.19.0; Mongoose lockfile engine minimum is 20.19.0.
 
@@ -89,11 +90,19 @@ Session 02B additionally passed typecheck/build/all nine tests, frontend build a
 
 Proposed current-code Render configuration: root `backend`, build `npm ci && npm run build` with development dependencies available for compilation, start `npm start`, appropriate Node runtime and `PORT` supplied by hosting, private `ATLASDB` and `JWT_SECRET`, health path `/api/health`. No Render configuration file or verified live backend link exists in the inspected tree. Production CORS and database readiness need improvement before final release.
 
-## TypeScript transition (Sessions 02A-02B)
+## TypeScript transition (Sessions 02A-02C)
 
 TypeScript 5.9.3, strict checking, ES2022 target and Node16 module/resolution settings retain CommonJS output because package type remains commonjs. import-equals/export-equals preserve direct require/module.exports behavior. allowJs/checkJs false copies unconverted runtime JS into dist without claiming it is strictly typechecked. skipLibCheck skips dependency declaration checking, not migrated TS source checks. Tests and node_modules are excluded from emit; dist must not be a nodemon watch source. Reuse existing nodemon; no TS runtime loader was added.
 
-server.ts, config/express.ts and config/db.ts are migrated. Their headers use owner-provided Student ID; remaining team headers are still incomplete. Existing model/controller/route code, ATLASDB/JWT behavior and all runtime dependency versions are unchanged. Runtime upgrade, ESM, directory refactoring, validation/security fixes and API changes stay separate.
+server.ts, config/express.ts, config/db.ts and app/models/*.ts are migrated. Their headers use owner-provided Student ID; remaining team headers are still incomplete. Existing schema definitions, controller/route code, ATLASDB/JWT behavior and all runtime dependency versions are unchanged. Runtime upgrade, ESM, directory refactoring, validation/security fixes and API changes stay separate.
+
+### Model migration (Session 02C)
+
+User explicitly separates persisted fields, instance methods and virtuals through Mongoose Schema/Model generics. Event and EventHistory infer raw field/ObjectId/timestamp types from unchanged schemas; hydrated documents remain distinct (for example `ReturnType<typeof User.hydrate>`), and raw data can be obtained with `InferSchemaType<typeof User.schema>`. JSON transforms keep the same deletions; their parameter annotations describe only the fields being removed, not a public DTO or a guarantee about the entire serialized response. password remains a setter-only virtual; projected queries may omit fields such as hashed_password, which sign-in explicitly selects.
+
+Compiler includes now cover app/**/*.ts. Tests import compiled models from dist. Ten added regressions cover bcrypt cost/authentication, password validation/hash exclusion, virtuals/defaults, User save hook, Event/history validation and timestamps using mocked insertions, and the unchanged JavaScript sign-in controller consuming the compiled User model. No tests connect to MongoDB; unique index declarations were preserved, but database uniqueness enforcement was not integration-tested.
+
+Session 02C passed backend typecheck/build/all nineteen tests and frontend build. A separate local comparison confirmed model/collection names, schema options, paths and index declarations match the pre-migration HEAD; a temporary compile-time check confirmed User raw/document separation and ObjectId/Date/method types. Development-only backend/frontend startup and proxy checks passed with automatic collection/index creation disabled and no mutation requests. No browser visual review or production access was performed. The existing MapLibre bundle-size warning remains.
 
 ## Planned Part 2 changes
 

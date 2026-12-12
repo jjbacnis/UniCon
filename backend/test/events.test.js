@@ -1,7 +1,13 @@
+/**
+ * Application: UniCon
+ * Developer: 301468504 - Vadim Iskakov
+ * Validates compiled Event documents in memory without MongoDB access.
+ */
+
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const mongoose = require('mongoose');
-const Event = require('../app/models/events');
+const Event = require('../dist/app/models/events');
 
 function makeEvent(coordinates = {}) {
     return new Event({

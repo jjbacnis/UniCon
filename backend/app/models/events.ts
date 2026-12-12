@@ -1,10 +1,12 @@
 /**
- * @file events.js (model)
+ * @file events.ts (model)
+ * Application: UniCon
+ * Developer: 301468504 - Vadim Iskakov
  * Mongoose schema for events: title, description, text and map location,
  * date, creator, and status. Timestamps are added automatically.
  */
 
-const mongoose = require('mongoose');
+import mongoose = require('mongoose');
 
 const EventSchema = new mongoose.Schema({
     title: {
@@ -54,10 +56,13 @@ const EventSchema = new mongoose.Schema({
     timestamps: true,
     toJSON: {
         virtuals: true,
-        transform: function (doc, ret) {
+        transform: function (doc, ret: { __v?: number }) {
             delete ret.__v;
         }
     }
 });
 
-module.exports = mongoose.model('Event', EventSchema);
+// Infer field, ObjectId reference and timestamp types from the unchanged schema.
+const Event = mongoose.model('Event', EventSchema);
+
+export = Event;
