@@ -1,6 +1,6 @@
 # UniCon implementation plan
 
-Status: Session 01B approved major-phase direction, December 12, 2026. Session 01B changed documentation only; Session 02A now completes the bounded TS startup/build slice recorded below. Phase scopes describe future work, not permission to install dependencies, change branches, commit, push or deploy automatically. Each coding session has a bounded review surface, acceptance checks and an independent proposed commit.
+Status: Session 01B approved major-phase direction, December 12, 2026. Session 01B changed documentation only; Sessions 02A-02B now complete the bounded TS startup/build and database connector slices recorded below. Phase scopes describe future work, not permission to install dependencies, change branches, commit, push or deploy automatically. Each coding session has a bounded review surface, acceptance checks and an independent proposed commit.
 
 References: [Product](PRODUCT_SPEC.md), [Architecture](ARCHITECTURE.md), [Academic matrix](ACADEMIC_REQUIREMENTS.md), [AGENTS](../AGENTS.md). G1-G7/T1-T3 refer to rubric categories. Priority labels are **Critical**, **Core**, **Secondary**; P0-P14 are phase IDs, not priority levels. Actual deadline/team capacity remain unknown, so no calendar estimates are promised.
 
@@ -237,7 +237,7 @@ Release gates:
 
 ## Session 02A - Backend TypeScript Startup & Build Foundation
 
-Session 02A implements this startup/build scope; it was not started during Session 01B. Typecheck, backend build/six tests and frontend build pass. Runtime smoke results are recorded in the application/root READMEs. Remaining P1 conversion sessions are not implemented.
+Session 02A implements this startup/build scope; it was not started during Session 01B. Typecheck, backend build/six tests and frontend build pass. Runtime smoke results are recorded in the application/root READMEs. Session 02B also completes the connector conversion; P1 sessions 02C-02E remain unimplemented.
 
 The original scope below remains the acceptance reference. Keep the existing Node runtime; no Node upgrade, ESM, feature-folder refactor, environment redesign or API/business changes.
 
@@ -299,6 +299,18 @@ For explicitly authorized development startup only, from backend run `npm start`
 Check Git status/diff/check, limit changes to listed files and preserve API/auth/schema/env contracts. Do not treat known security fixes as mechanical migration. No branch change, commit, push or deployment automatically. If source conversion reveals a defect, record it for P3/P8 unless fixing it is separately agreed.
 
 Suggested Session 02A commit: `refactor(backend): add TypeScript startup and build foundation`.
+
+## Session 02B - Database connector TypeScript conversion
+
+Completed: `backend/config/db.js` -> `db.ts`, with direct CommonJS export and `Promise<typeof mongoose>` return type. Only the source-path comment in server.ts needed updating; its existing import resolves the TS module without changes. Existing compiler includes already cover the new file. Models remain JavaScript for Session 02C.
+
+Preserved: dotenv load timing, ATLASDB, DB-before-listen, success/error messages, returned Mongoose instance and rethrown connection errors. Strict caught-value narrowing reads message without any/unchecked assertions. No Zod, environment contract redesign, database guards, schema/API changes, compiler/dependency updates or feature-folder moves.
+
+Added three database-free compiled connector tests: missing ATLASDB prevents connect, success waits for connect and returns Mongoose, failure logs its message and rethrows the same error. Tests stub dotenv/Mongoose and restore environment/mocks.
+
+Verification: typecheck, build and all nine backend tests; frontend production build; backend/frontend development startup and API proxy (root/health/401/404), with automatic collection/index creation disabled through an external preload. Temporary ports/config preserve existing services; no data mutations, production access, real email, commit, push or deployment. Frontend visual behavior was not reviewed in a browser. The existing MapLibre bundle-size warning remains.
+
+Suggested commit: `refactor(backend): migrate database connector to TypeScript`.
 
 ## Remaining decision register
 

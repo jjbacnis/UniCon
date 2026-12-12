@@ -1,12 +1,12 @@
 # UniCon backend (current Part 1)
 
-CommonJS Express API backed by MongoDB/Mongoose. Session 02A converts only app construction/server startup to TypeScript; database config, models, controllers and routes remain JavaScript. Current behavior is still Part 1, not the planned Part 2 API. Read [root instructions](../AGENTS.md), [Architecture](../docs/ARCHITECTURE.md) and [academic gaps](../docs/ACADEMIC_REQUIREMENTS.md) before changes.
+CommonJS Express API backed by MongoDB/Mongoose. Sessions 02A-02B convert app construction/server startup and the database connector to TypeScript; models, controllers and routes remain JavaScript. Current behavior is still Part 1, not the planned Part 2 API. Read [root instructions](../AGENTS.md), [Architecture](../docs/ARCHITECTURE.md) and [academic gaps](../docs/ACADEMIC_REQUIREMENTS.md) before changes.
 
 ## Structure and initialization
 
 ```text
 server.ts                   Loads app/config, awaits MongoDB, starts HTTP listener
-config/db.js                dotenv + mongoose.connect(ATLASDB)
+config/db.ts                dotenv + mongoose.connect(ATLASDB)
 config/express.ts           CORS, Morgan, parsers, /api router, 404/error handler
 app/routers/index.js        All API routes and route protection
 app/controllers/auth.js     Registration, login, JWT/admin middleware
@@ -17,6 +17,7 @@ app/models/events.js        Event including required map coordinates
 app/models/eventHistory.js  Event/user references, action string and timestamps
 test/events.test.js         Three database-free schema validation tests
 test/startup.test.js        Three isolated compiled startup/import tests
+test/db.test.js             Three mocked compiled connector tests
 tsconfig.json               Strict TS and temporary JS interoperability
 dist/                       Generated CommonJS runtime files (ignored)
 ```
@@ -33,7 +34,7 @@ From `backend/`, use `npm ci`, privately create `.env` from `.env.example` if ab
 | `npm run typecheck` | `tsc -p tsconfig.json --noEmit` |
 | `npm start` | `node dist/server.js`; run build first |
 | `npm run dev` | nodemon watches server.ts/config/app (ts/js), runs build then start |
-| `npm test` | pretest builds, then `node --test` runs six database-free tests |
+| `npm test` | pretest builds, then `node --test` runs nine database-free tests |
 
 Production-style local startup: `npm run build` followed by `npm start`. Keep the working directory at backend/; .env is not copied into dist. Development builds require development dependencies installed. Current local runtime observed: Node 22.19.0; Mongoose lockfile engine minimum is 20.19.0.
 
@@ -82,15 +83,17 @@ Public events disclose createdBy. CORS is unrestricted. Raw error messages and a
 
 ## Tests and deployment
 
-`npm test` validates coordinate presence/bounds and compiled app/server import/export, database-before-listen ordering and startup failure exit. The three startup cases isolate mocks in child processes, disable real dotenv loading and stub connections/listeners. No database connection or writes occur in these tests. Do not run future integration suites against production; use a guarded isolated test database and synthetic identities. Session 01 only inspected tests; Session 02A ran all six tests successfully, plus typecheck and backend/frontend builds. Development-only runtime smoke checks verified npm start, npm run dev/restart, root/health/401/404 responses and the frontend Vite proxy. Automatic collection/index creation was disabled through a temporary preload outside the repository; no data mutation requests were sent. These runtime checks are not part of npm test, and no production database or browser visual review was used.
+`npm test` validates connector missing-URI rejection, awaited success/Mongoose return and error identity/message propagation, plus coordinate presence/bounds and compiled app/server import/export, database-before-listen ordering and startup failure exit. The three startup cases isolate mocks in child processes, disable real dotenv loading and stub connections/listeners. No database connection or writes occur in these tests. Do not run future integration suites against production; use a guarded isolated test database and synthetic identities. Session 01 only inspected tests; Session 02A ran all six tests successfully, plus typecheck and backend/frontend builds. Development-only runtime smoke checks verified npm start, npm run dev/restart, root/health/401/404 responses and the frontend Vite proxy. Automatic collection/index creation was disabled through a temporary preload outside the repository; no data mutation requests were sent. These runtime checks are not part of npm test, and no production database or browser visual review was used.
+
+Session 02B additionally passed typecheck/build/all nine tests, frontend build and development-only backend/frontend startup/proxy checks. Existing services on ports 3000/5173 were preserved; temporary external configuration used 3100/5174 for the smoke check. Automatic MongoDB collection/index creation was disabled; no mutation requests were sent. The connector still loads dotenv at module import, requires ATLASDB, returns the Mongoose instance, logs the existing success/error messages and rethrows failures; caught values are narrowed without unchecked casts. No dependencies, compiler configuration, environment files, models or API contracts changed.
 
 Proposed current-code Render configuration: root `backend`, build `npm ci && npm run build` with development dependencies available for compilation, start `npm start`, appropriate Node runtime and `PORT` supplied by hosting, private `ATLASDB` and `JWT_SECRET`, health path `/api/health`. No Render configuration file or verified live backend link exists in the inspected tree. Production CORS and database readiness need improvement before final release.
 
-## TypeScript transition (Session 02A)
+## TypeScript transition (Sessions 02A-02B)
 
 TypeScript 5.9.3, strict checking, ES2022 target and Node16 module/resolution settings retain CommonJS output because package type remains commonjs. import-equals/export-equals preserve direct require/module.exports behavior. allowJs/checkJs false copies unconverted runtime JS into dist without claiming it is strictly typechecked. skipLibCheck skips dependency declaration checking, not migrated TS source checks. Tests and node_modules are excluded from emit; dist must not be a nodemon watch source. Reuse existing nodemon; no TS runtime loader was added.
 
-Only server.ts/config/express.ts are migrated. Their headers use owner-provided Student ID; remaining team headers are still incomplete. Existing model/controller/route code, ATLASDB/JWT behavior and all runtime dependency versions are unchanged. Runtime upgrade, ESM, directory refactoring, validation/security fixes and API changes stay separate.
+server.ts, config/express.ts and config/db.ts are migrated. Their headers use owner-provided Student ID; remaining team headers are still incomplete. Existing model/controller/route code, ATLASDB/JWT behavior and all runtime dependency versions are unchanged. Runtime upgrade, ESM, directory refactoring, validation/security fixes and API changes stay separate.
 
 ## Planned Part 2 changes
 

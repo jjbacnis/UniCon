@@ -8,7 +8,7 @@ UniCon is evolving into a student social network connecting colleges and univers
 
 ## Status and documentation
 
-Session 01 source baseline: December 12, 2026, HEAD `3302be3`; Session 01B documentation review starts from `48f617c` on `chore/project-setup`. Session 02A now introduces backend TypeScript startup/build tooling only. Part 2 business features remain unimplemented; original source/security findings still apply.
+Session 01 source baseline: December 12, 2026, HEAD `3302be3`; Session 01B documentation review starts from `48f617c` on `chore/project-setup`. Sessions 02A-02B introduce backend TypeScript startup/build tooling and a typed database connector only. Part 2 business features remain unimplemented; original source/security findings still apply.
 
 Part 1 currently implements password registration/login, JWT bearer authentication, public event API reads, authenticated event forms, a MapLibre map, and basic event audit records. The UI requires login even to reach its event views. Admin event deletion and incomplete audit access conflict with coursework; see the compliance document.
 
@@ -28,9 +28,9 @@ Priority: academic PDFs > explicit product decisions > design details. Proposed 
 
 ## Current and planned stack
 
-Current: TypeScript for backend app/server boundaries with temporary JavaScript interoperability; Node.js/Express 5 (CommonJS), Mongoose 9/MongoDB; React 18/Vite 5 (ES modules), MapLibre GL; bcryptjs, jsonwebtoken; Node built-in test runner. Independent npm lockfiles use lockfileVersion 3. Backend uses TypeScript 5.9.3 with strict checking and a compiled dist entry point; frontend remains JavaScript. No root npm package, CI or lint configuration exists.
+Current: TypeScript for backend app/server boundaries and database connector with temporary JavaScript interoperability; Node.js/Express 5 (CommonJS), Mongoose 9/MongoDB; React 18/Vite 5 (ES modules), MapLibre GL; bcryptjs, jsonwebtoken; Node built-in test runner. Independent npm lockfiles use lockfileVersion 3. Backend uses TypeScript 5.9.3 with strict checking and a compiled dist entry point; frontend remains JavaScript. No root npm package, CI or lint configuration exists.
 
-Approved direction: keep Node, Express, MongoDB, Mongoose, React and Vite; migrate both apps incrementally to TypeScript; rewrite the map UI, remove MapLibre in that later rewrite, introduce Zod configuration/request validation, better authorization, testing, ESLint, Prettier and CI. Session 01B approves feature modules/thin controllers/services, separate posts/events collections, Email OTP, in-memory access JWT plus rotating HttpOnly refresh/server sessions, reusable policies/explicit DTOs, separate public/authenticated APIs, React Router, TanStack Query and Bootstrap grid/utilities with custom UI. The backend startup/build slice is implemented; these product/architecture changes and the rest of the TS migration remain planned. Backend TS migration preserves CommonJS initially; Node 24 LTS compatibility/pinning is a separate later change. Provider choices and session configuration remain open in Architecture. OTP instructor approval is not a blocker and no formal approval is claimed.
+Approved direction: keep Node, Express, MongoDB, Mongoose, React and Vite; migrate both apps incrementally to TypeScript; rewrite the map UI, remove MapLibre in that later rewrite, introduce Zod configuration/request validation, better authorization, testing, ESLint, Prettier and CI. Session 01B approves feature modules/thin controllers/services, separate posts/events collections, Email OTP, in-memory access JWT plus rotating HttpOnly refresh/server sessions, reusable policies/explicit DTOs, separate public/authenticated APIs, React Router, TanStack Query and Bootstrap grid/utilities with custom UI. The backend startup/build and database connector slices are implemented; these product/architecture changes and the rest of the TS migration remain planned. Backend TS migration preserves CommonJS initially; Node 24 LTS compatibility/pinning is a separate later change. Provider choices and session configuration remain open in Architecture. OTP instructor approval is not a blocker and no formal approval is claimed.
 
 ## Repository
 
@@ -88,14 +88,14 @@ npm run build
 npm test
 ```
 
-The six tests include the three existing map-coordinate schema checks and three compiled import/startup regressions. Startup tests stub database/network effects and dotenv in isolated child processes; they never connect to MongoDB or read real .env values. npm test builds first through pretest. This does not establish full API/security compliance.
+The nine tests include three existing map-coordinate schema checks, three compiled import/startup regressions and three mocked connector checks. Connector tests stub dotenv/Mongoose and restore their test environment; startup tests stub database/network effects and dotenv in isolated child processes; they never connect to MongoDB or read real .env values. npm test builds first through pretest. This does not establish full API/security compliance.
 
 ```sh
 cd frontend
 npm run build
 ```
 
-Frontend has no test script. Session 02A passed backend typecheck/build/six tests and frontend build; the existing large MapLibre bundle warning remains. Session 02A also verified npm start, npm run dev/restart, Vite module serving and its API proxy through a development-only smoke check. Automatic MongoDB collection/index creation was disabled via a temporary external preload; no data mutation endpoints were called. No cloud deployment or browser visual review is asserted. Part 2 awards zero if either application cannot run: later coding sessions must check both apps regularly against safe development/test configuration.
+Frontend has no test script. Session 02A passed backend typecheck/build/six tests and frontend build; the existing large MapLibre bundle warning remains. Session 02A also verified npm start, npm run dev/restart, Vite module serving and its API proxy through a development-only smoke check. Automatic MongoDB collection/index creation was disabled via a temporary external preload; no data mutation endpoints were called. Session 02B also passed typecheck/build/nine tests, frontend build and backend/frontend HTTP/proxy startup with a verified development target; existing services were left running and temporary test services were stopped. No cloud deployment or browser visual review is asserted. Part 2 awards zero if either application cannot run: later coding sessions must check both apps regularly against safe development/test configuration.
 
 ## Deployment overview
 
