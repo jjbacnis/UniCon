@@ -1,5 +1,7 @@
 /**
- * @file index.js (routers)
+ * @file index.ts (routers)
+ * Application: UniCon
+ * Developer: 301468504 - Vadim Iskakov
  * Defines every API endpoint (mounted under /api) and which middleware
  * protects it.
  *  - Auth: register and login (public).
@@ -8,10 +10,10 @@
  *    token; delete needs a token and admin.
  */
 
-const express = require('express');
-const auth = require('../controllers/auth');
-const users = require('../controllers/users');
-const eventController = require('../controllers/events');
+import express = require('express');
+import auth = require('../controllers/auth');
+import users = require('../controllers/users');
+import eventController = require('../controllers/events');
 
 const router = express.Router();
 
@@ -58,4 +60,4 @@ router.get(
 );
 
 
-module.exports = router;
+export = router;

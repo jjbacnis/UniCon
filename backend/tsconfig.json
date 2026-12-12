@@ -4,14 +4,13 @@
     "module": "Node16",
     "moduleResolution": "Node16",
     "strict": true,
-    "allowJs": true,
-    "checkJs": false,
+    "allowJs": false,
     "rootDir": ".",
     "outDir": "dist",
     "noEmitOnError": true,
     "types": ["node"],
     "skipLibCheck": true
   },
-  "include": ["server.ts", "config/**/*.ts", "config/**/*.js", "app/**/*.ts", "app/**/*.js"],
+  "include": ["server.ts", "config/**/*.ts", "app/**/*.ts"],
   "exclude": ["dist", "node_modules", "test"]
 }

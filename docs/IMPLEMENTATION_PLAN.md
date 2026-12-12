@@ -1,6 +1,6 @@
 # UniCon implementation plan
 
-Status: Session 01B approved major-phase direction, December 12, 2026. Session 01B changed documentation only; Sessions 02A-02D.2 now complete the bounded TS startup/build, database connector, existing-model, authentication/context and User-controller slices recorded below. Phase scopes describe future work, not permission to install dependencies, change branches, commit, push or deploy automatically. Each coding session has a bounded review surface, acceptance checks and an independent proposed commit.
+Status: Session 01B approved major-phase direction, December 12, 2026. Session 01B changed documentation only; Sessions 02A-02E now complete P1 initial backend application TS migration; milestone scopes and evidence are recorded below. Phase scopes describe future work, not permission to install dependencies, change branches, commit, push or deploy automatically. Each coding session has a bounded review surface, acceptance checks and an independent proposed commit.
 
 References: [Product](PRODUCT_SPEC.md), [Architecture](ARCHITECTURE.md), [Academic matrix](ACADEMIC_REQUIREMENTS.md), [AGENTS](../AGENTS.md). G1-G7/T1-T3 refer to rubric categories. Priority labels are **Critical**, **Core**, **Secondary**; P0-P14 are phase IDs, not priority levels. Actual deadline/team capacity remain unknown, so no calendar estimates are promised.
 
@@ -70,7 +70,7 @@ Release gates:
 - Academic: all rubric categories mapped, without claiming application compliance.
 - Sessions/commits: Session 01 foundation (already committed); Session 01B decision update. Proposed commit: `docs: record approved architecture and auth-first implementation plan`.
 
-## P1 - Backend TypeScript migration with behavior parity
+## P1 - Backend TypeScript migration with behavior parity (completed through 02E)
 
 - Objective / priority: strict typed build foundation while preserving current CommonJS behavior; **Critical**.
 - Scope: compiler/scripts/types, temporary allowJs interoperability, then bounded existing-file conversion. No feature-folder moves, ESM, Node upgrade, API/schema redesign, OTP or business fixes in mechanical migration commits.
@@ -237,7 +237,7 @@ Release gates:
 
 ## Session 02A - Backend TypeScript Startup & Build Foundation
 
-Session 02A implements this startup/build scope; it was not started during Session 01B. Typecheck, backend build/six tests and frontend build pass. Runtime smoke results are recorded in the application/root READMEs. Session 02B also completes the connector conversion; Session 02C completes model migration; Session 02D.1 completes auth/context; Session 02D.2 completes the User controller; P1 session 02E remains unimplemented.
+Session 02A implements this startup/build scope; it was not started during Session 01B. Typecheck, backend build/six tests and frontend build pass. Runtime smoke results are recorded in the application/root READMEs. Session 02B also completes the connector conversion; Session 02C completes model migration; Session 02D.1 completes auth/context; Session 02D.2 completes the User controller; Session 02E completes Event/history/router and removes temporary JS interoperability; initial backend application migration P1 is complete.
 
 The original scope below remains the acceptance reference. Keep the existing Node runtime; no Node upgrade, ESM, feature-folder refactor, environment redesign or API/business changes.
 
@@ -342,7 +342,17 @@ Preserved: list/self-profile JSON/messages, 404 behavior, original suspended-acc
 
 Added eighteen tests with mocked persistence; all 53 backend tests/typecheck/build and frontend build pass. The new suite also passes against HEAD's legacy User controller loaded temporarily outside the repo; an independent temporary tsc check verifies Express handler compatibility and optional/unknown request context. Development-only backend/frontend HTTP/proxy startup passed with no mutation endpoints, automatic index/collection creation or production access. Existing services left running; temporary test services stopped. No browser visual review; existing MapLibre bundle warning remains.
 
-Next: 02E Event/history controller and router TypeScript migration, preserving current API/business behavior. No automatic continuation/commit/push. Suggested commit: `refactor(backend): type user management controller`.
+Subsequent 02E Event/history/router migration is completed below, preserving current API/business behavior. No automatic continuation/commit/push. Suggested commit: `refactor(backend): type user management controller`.
+
+## Session 02E - Event/history controller, router and P1 completion
+
+Completed events.js/index.js -> TypeScript with direct CommonJS exports, expected input/response types and explicit legacy JWT-context narrowing. Runtime creation/history records remain unknown-valued inputs to Mongoose casting; no casts assert valid actor IDs. Router paths/methods/middleware order unchanged. allowJs is false, checkJs removed, runtime includes TS-only. Backend tests remain JS outside compiler inputs; no dependencies/scripts/runtime changes.
+
+Preserved known behavior explicitly: null Event detail read remains the existing TypeError/500; admin edits/physical deletion, broad body assignment and non-atomic audit remain separate P3/P8 fixes. These parity assertions are temporary migration evidence, not approval of final product/security rules. No new lifecycle/DTO/privacy functionality introduced.
+
+Added eighteen Event/controller tests and seven listener-free real router dispatch tests; all 78 backend tests, strict typecheck and clean-dist build pass. Previous generated output was moved to a temporary directory, not deleted from source. Clean build emits exactly ten runtime JS files from TypeScript, no stale artifacts/tests/env. Both new suites also pass against pre-migration HEAD modules loaded temporarily outside the repo. Frontend build and development startup/proxy pass, with automatic MongoDB creation/indexing disabled and no mutation requests/production access. Existing services preserved; no browser visual review. Existing MapLibre bundle warning remains.
+
+P1 backend application migration is complete. Next major phase: P2 centralized environment configuration and database safety, in bounded sessions with Zod/URI-name guards before any changed connection behavior. No automatic continuation, commit, push or deployment. Suggested commit: `refactor(backend): complete TypeScript migration for events and routes`.
 
 ## Remaining decision register
 

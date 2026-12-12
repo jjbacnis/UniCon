@@ -1,6 +1,6 @@
 # UniCon backend (current Part 1)
 
-CommonJS Express API backed by MongoDB/Mongoose. Sessions 02A-02D.2 convert app construction/server startup, the database connector, all three existing models and authentication/User controllers to TypeScript; the Event controller and router remain JavaScript. Current behavior is still Part 1, not the planned Part 2 API. Read [root instructions](../AGENTS.md), [Architecture](../docs/ARCHITECTURE.md) and [academic gaps](../docs/ACADEMIC_REQUIREMENTS.md) before changes.
+CommonJS Express API backed by MongoDB/Mongoose. Sessions 02A-02E complete the initial TypeScript migration for all backend application code, retaining CommonJS output. Tests remain JavaScript and import compiled modules. Current behavior is still Part 1, not the planned Part 2 API. Read [root instructions](../AGENTS.md), [Architecture](../docs/ARCHITECTURE.md) and [academic gaps](../docs/ACADEMIC_REQUIREMENTS.md) before changes.
 
 ## Structure and initialization
 
@@ -8,11 +8,11 @@ CommonJS Express API backed by MongoDB/Mongoose. Sessions 02A-02D.2 convert app 
 server.ts                   Loads app/config, awaits MongoDB, starts HTTP listener
 config/db.ts                dotenv + mongoose.connect(ATLASDB)
 config/express.ts           CORS, Morgan, parsers, /api router, 404/error handler
-app/routers/index.js        All API routes and route protection
+app/routers/index.ts        All API routes and route protection
 app/controllers/auth.ts     Registration, login, JWT/admin middleware
 app/types/auth.d.ts          Issued claims and optional Express request auth context
 app/controllers/users.ts    User listing and self account operations
-app/controllers/events.js   Event CRUD and history reads/writes
+app/controllers/events.ts   Event CRUD and history reads/writes
 app/models/users.ts         User, bcrypt password virtual and admin/status fields
 app/models/events.ts        Event including required map coordinates
 app/models/eventHistory.ts  Event/user references, action string and timestamps
@@ -22,7 +22,9 @@ test/db.test.js             Three mocked compiled connector tests
 test/models.test.js         Ten compiled model/controller behavior regressions
 test/auth.test.js           Sixteen legacy auth/middleware regressions
 test/users.test.js          Eighteen User controller parity regressions
-tsconfig.json               Strict TS and temporary JS interoperability
+test/event-controller.test.js  Eighteen Event/history controller parity cases
+test/routes.test.js         Seven real router/middleware dispatch cases
+tsconfig.json               Strict TS, TS-only runtime sources, no JS interoperability
 dist/                       Generated CommonJS runtime files (ignored)
 ```
 
@@ -38,7 +40,7 @@ From `backend/`, use `npm ci`, privately create `.env` from `.env.example` if ab
 | `npm run typecheck` | `tsc -p tsconfig.json --noEmit` |
 | `npm start` | `node dist/server.js`; run build first |
 | `npm run dev` | nodemon watches server.ts/config/app (ts/js), runs build then start |
-| `npm test` | pretest builds, then `node --test` runs fifty-three database-free tests |
+| `npm test` | pretest builds, then `node --test` runs 78 database-free tests |
 
 Production-style local startup: `npm run build` followed by `npm start`. Keep the working directory at backend/; .env is not copied into dist. Development builds require development dependencies installed. Current local runtime observed: Node 22.19.0; Mongoose lockfile engine minimum is 20.19.0.
 
@@ -93,11 +95,11 @@ Session 02B additionally passed typecheck/build/all nine tests, frontend build a
 
 Proposed current-code Render configuration: root `backend`, build `npm ci && npm run build` with development dependencies available for compilation, start `npm start`, appropriate Node runtime and `PORT` supplied by hosting, private `ATLASDB` and `JWT_SECRET`, health path `/api/health`. No Render configuration file or verified live backend link exists in the inspected tree. Production CORS and database readiness need improvement before final release.
 
-## TypeScript transition (Sessions 02A-02D.2)
+## TypeScript transition (Sessions 02A-02E)
 
-TypeScript 5.9.3, strict checking, ES2022 target and Node16 module/resolution settings retain CommonJS output because package type remains commonjs. import-equals/export-equals preserve direct require/module.exports behavior. allowJs/checkJs false copies unconverted runtime JS into dist without claiming it is strictly typechecked. skipLibCheck skips dependency declaration checking, not migrated TS source checks. Tests and node_modules are excluded from emit; dist must not be a nodemon watch source. Reuse existing nodemon; no TS runtime loader was added.
+TypeScript 5.9.3, strict checking, ES2022 target and Node16 module/resolution settings retain CommonJS output because package type remains commonjs. import-equals/export-equals preserve direct require/module.exports behavior. The temporary allowJs/checkJs false setup used during migration has been removed: allowJs is now false and compiler includes only server.ts/config/**/*.ts/app/**/*.ts. No application JavaScript sources remain. Tests remain JavaScript outside the compiler input. skipLibCheck skips dependency declaration checking, not migrated TS source checks. Tests and node_modules are excluded from emit; dist must not be a nodemon watch source. Reuse existing nodemon; no TS runtime loader was added.
 
-server.ts, config/express.ts, config/db.ts, app/models/*.ts and app/controllers/auth.ts and app/controllers/users.ts are migrated; app/types/auth.d.ts provides type-only context. Their headers use owner-provided Student ID; remaining team headers are still incomplete. Existing schema definitions, Event controller/router code, ATLASDB/JWT behavior and all runtime dependency versions are unchanged. Runtime upgrade, ESM, directory refactoring, validation/security fixes and API changes stay separate.
+All application modules (server/config/models/controllers/router) are migrated; app/types/auth.d.ts provides type-only context. Their headers use owner-provided Student ID; remaining team headers are still incomplete. Existing schema definitions, endpoint behavior/permissions, ATLASDB/JWT behavior and all runtime dependency versions are unchanged. Runtime upgrade, ESM, directory refactoring, validation/security fixes and API changes stay separate.
 
 ### Model migration (Session 02C)
 
@@ -121,7 +123,17 @@ users.ts retains usersList/me/updateMe/softDeleteMe as direct CommonJS exports. 
 
 Preserved: list and self-profile response shapes/messages, missing/deleted self-profile 404, current suspended-account behavior, firstName/lastName/email-only updates, query options, optional password save before the separate profile update and soft deletion through status/time only. The two-step password/profile operation is still not atomic, and existing token/account/privacy restrictions have not been strengthened in this mechanical migration.
 
-Eighteen tests mock all database operations and cover listing/serialization, owned context ID, missing/deleted/suspended users, ignored update fields, empty/null/falsy inputs, password hashing/order/failure, soft delete, raw database error propagation and legacy context edge cases. All 53 backend tests/typecheck/build and frontend build pass; the eighteen-test suite also passes against HEAD's original users.js controller loaded outside the repo. A temporary tsc check confirms Express handler compatibility and unchanged optional/unknown auth context. Development-only startup/proxy passed with automatic collection/index creation disabled and no mutation requests. Browser visual behavior remains unverified. Next: 02E Event/history controller and router.
+Eighteen tests mock all database operations and cover listing/serialization, owned context ID, missing/deleted/suspended users, ignored update fields, empty/null/falsy inputs, password hashing/order/failure, soft delete, raw database error propagation and legacy context edge cases. All 53 backend tests/typecheck/build and frontend build pass; the eighteen-test suite also passes against HEAD's original users.js controller loaded outside the repo. A temporary tsc check confirms Express handler compatibility and unchanged optional/unknown auth context. Development-only startup/proxy passed with automatic collection/index creation disabled and no mutation requests. Browser visual behavior remains unverified. The subsequent 02E completion is recorded below.
+
+### Event/router migration and P1 completion (Session 02E)
+
+Event/history handlers and router now use TypeScript and direct CommonJS exports. Handler types describe expected params/body and the existing success/error response variants, not new DTO filtering or runtime request validation. Legacy raw creation/history input remains Record<string, unknown> at the Mongoose casting boundary, so unvalidated decoded actor IDs are not asserted to be valid ObjectIds. Application claim validation remains future work.
+
+Paths, methods, middleware order, owner/admin checks, broad Event update assignment, physical admin deletion, raw public serialization and separate audit writes retain existing behavior. Missing Event details still forward the old null-title TypeError (500 through existing error middleware); strict null handling makes this explicit instead of silently changing it to 404. These are known P3/P8 fixes, not desired Part 2 behavior. Parity tests must change alongside each approved fix rather than be treated as permanent requirements.
+
+Added eighteen mocked Event-controller tests and seven socket-free real router dispatch tests. All 78 tests pass after typecheck and a build from an absent dist; the old generated output was preserved outside the repository. Clean output contains exactly ten runtime JS files, with no stale JS, tests or .env copied. The new suites also pass against HEAD's former controller/router. Backend/frontend development startup and proxy pass with no mutation endpoints/automatic MongoDB collection or index creation. Frontend build passes with its existing bundle-size warning; no browser visual review.
+
+P1 application migration is complete; frontend migration and test-source typing are separate work. Next: P2 environment configuration/database safety. No dependencies, scripts, Node runtime, schemas, auth/User modules, actual environment files or frontend configuration changed in 02E.
 
 ## Planned Part 2 changes
 
