@@ -23,6 +23,13 @@ Run in `frontend/`; backend must run separately. Vite proxies `/api/` requests t
 - `npm run dev`: Vite development server.
 - `npm run build`: production bundle in `dist`.
 - `npm run preview`: `vite preview --host --port $PORT`; requires a valid shell `PORT`. For local explicit use, `PORT=4173 npm run preview` after building. This is a preview server, not the production hosting plan.
+- `npm run lint`: ESLint checks JavaScript/JSX and its configuration, with zero warnings allowed.
+- `npm run format:check`: Prettier checks exactly `eslint.config.js`, `.prettierrc.json` and `package.json` without writing.
+- `npm run format`: formats only that same explicit list. Both scripts are independent of Git status/diff; expand their lists together in small reviewed changes.
+
+Session 05A.2 adds @eslint/js recommended, React recommended/automatic JSX runtime and React Hooks rules. Browser and Node configuration globals are separate; generated dist, node_modules and coverage are ignored. Legacy prop-types are disabled pending static prop typing in P7. One line-level exhaustive-deps exception preserves LocationPicker's existing mount-only map/click-handler lifecycle; adding the listed dependencies would recreate the map and change behavior. Other Hooks checks stay enabled. No application code is reformatted; the only App.jsx change documents that exception. Frontend TypeScript, component tests and a test runner remain P7 work.
+
+Exact development versions: ESLint/@eslint/js 9.39.5, eslint-plugin-react 7.37.5, eslint-plugin-react-hooks 5.2.0, Prettier 3.7.4, eslint-config-prettier 10.1.8 and globals 16.5.0. These satisfy the declared Node/plugin peer ranges on Node 22.19.0/npm 10.9.3. ESLint 9 is retained because the current React plugin does not declare ESLint 10 compatibility; npm marks 9.39.5 unsupported, a documented tooling maintenance limitation. ESLint and Prettier run separately; eslint-config-prettier avoids style-rule conflicts. .prettierignore excludes dependencies, generated output, coverage, lockfiles and environment files. Existing JSX/JS/CSS/HTML and Markdown are outside the initial formatting baseline. Runtime dependencies and Vite/module configuration are unchanged.
 
 Static cloud hosting: root `frontend`, build `npm ci && npm run build`, publish `dist`, set `VITE_API_URL` to backend origin and configure backend CORS for frontend origin. This preserves useful existing deployment guidance while using lockfile installation. No deployment was performed or verified. Add SPA fallback to index.html when real routes are introduced. Current development proxy is not included in production output.
 

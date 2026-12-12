@@ -70,7 +70,7 @@ Session 04B extracts the first feature module: auth routes construct a controlle
 
 ## Installation and running
 
-From `backend/`, use `npm ci`, privately create `.env` from `.env.example` if absent, and run `npm run dev`. Do not overwrite an existing environment file. Use the following scripts; lint is not configured yet.
+From `backend/`, use `npm ci`, privately create `.env` from `.env.example` if absent, and run `npm run dev`. Do not overwrite an existing environment file. Use the following scripts.
 
 | Script | Current behavior |
 | --- | --- |
@@ -80,6 +80,9 @@ From `backend/`, use `npm ci`, privately create `.env` from `.env.example` if ab
 | `npm start` | `node dist/server.js`; run build first |
 | `npm run dev` | nodemon watches src/**/*.ts, runs build then start |
 | `npm test` | pretest builds, then `node --test` runs 214 database-free tests |
+| `npm run lint` | ESLint checks all src TypeScript, CommonJS tests/scripts and its own config; zero warnings allowed |
+| `npm run format:check` | Prettier checks the explicit file list below without writing |
+| `npm run format` | Formats only that same explicit list |
 
 Production-style local startup: `npm run build` followed by `npm start`. Keep the working directory at backend/; .env is not copied into dist. Development builds require development dependencies installed. Current local runtime observed: Node 22.19.0; Mongoose lockfile engine minimum is 20.19.0.
 
@@ -88,6 +91,14 @@ Session 05A.1 adds clean-before-build through scripts/clean.cjs, anchored to the
 Unused direct dependencies morgan/uuid and @types/morgan are removed. Nodemon and the test-only direct use of http-errors belong to devDependencies. The unused direct @types/http-errors declaration is removed; Express types still require it transitively. Express also retains http-errors as a runtime dependency. Debug remains required by startup. Retained package versions are unchanged; the lockfile loses eight package entries. ESLint/Prettier, integration infrastructure and CI remain subsequent P4 steps.
 
 05A.1 verification: npm ci, backend typecheck/clean builds/all 214 database-free tests and frontend build pass. Clean builds remove a synthetic stale artifact and emit exactly 34 runtime files; cleanup also succeeds repeatedly from another working directory with absent output. The existing MapLibre bundle warning remains. No real database, live HTTP/proxy, browser or nodemon-watch check was performed.
+
+### Session 05A.2 - Code quality tooling
+
+ESLint flat configuration uses @eslint/js recommended rules for CommonJS tooling/tests and typescript-eslint recommended rules for src/**/*.ts. Type-aware linting is not enabled; strict tsc remains the separate typecheck. Node globals are explicit; generated dist, node_modules and coverage are excluded. TypeScript import-equals is permitted for the approved CommonJS build, and ambient namespace declarations are permitted for Express Request augmentation. Two line-level Mongoose empty query-helper generic exceptions preserve the existing type contract. Unused error middleware next is renamed _next, retaining four parameters so Express still recognizes an error handler; a never-reassigned local becomes const.
+
+Prettier runs independently of ESLint, with eslint-config-prettier disabling conflicting style rules. The initial format/format:check scope is exactly `eslint.config.cjs`, `.prettierrc.json`, `package.json`, and `scripts/clean.cjs`, spelled out identically in both package scripts. It never depends on Git status/diff. .prettierignore excludes generated output, dependencies, coverage, lockfiles and environment files. Existing application sources, tests and Markdown are not in the initial formatting baseline. Expand both explicit script lists together when a small formatting change is reviewed; no whole-tree formatting is implied.
+
+Exact development versions: ESLint/@eslint/js 9.39.5, typescript-eslint 8.48.1, Prettier 3.7.4, eslint-config-prettier 10.1.8 and globals 16.5.0. Metadata/peer ranges and actual installation/checks are verified on Node 22.19.0, npm 10.9.3 and TypeScript 5.9.3. Both apps use ESLint 9 to satisfy eslint-plugin-react 7.37.5's declared peer range; npm marks ESLint 9.39.5 unsupported. This is a recorded tooling maintenance limitation, not a claim of current support or security status. Revisit the major when React-plugin compatibility permits; no runtime/module-system upgrade is part of this session.
 
 | Current variable | Behavior |
 | --- | --- |

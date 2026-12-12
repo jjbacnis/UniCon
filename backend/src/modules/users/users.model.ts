@@ -36,8 +36,11 @@ interface UserVirtuals {
     password?: string;
 }
 
+// Mongoose's empty query-helper generic is retained to preserve the existing type contract.
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 type UserModel = mongoose.Model<UserFields, {}, UserMethods, UserVirtuals>;
 
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Same empty query-helper generic.
 const UserSchema = new Schema<UserFields, UserModel, UserMethods, {}, UserVirtuals>({
     firstName: { type: String, trim: true },
     lastName: { type: String, trim: true },
@@ -78,7 +81,7 @@ UserSchema.virtual('fullName') // virtual attribute gets a full name and sets th
         return [this.firstName, this.lastName].filter(Boolean).join(' ');
     })
     .set(function (fullName: string) {
-        let splitName = fullName.split(' ');
+        const splitName = fullName.split(' ');
         this.firstName = splitName[0] || '';
         this.lastName = splitName[1] || '';
     });

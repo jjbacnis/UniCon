@@ -10,7 +10,10 @@
     "start": "node dist/server.js",
     "dev": "nodemon --watch src --ext ts --exec \"npm run build && npm start\"",
     "pretest": "npm run build",
-    "test": "node --test"
+    "test": "node --test",
+    "lint": "eslint . --max-warnings=0",
+    "format": "prettier --write eslint.config.cjs .prettierrc.json package.json scripts/clean.cjs",
+    "format:check": "prettier --check eslint.config.cjs .prettierrc.json package.json scripts/clean.cjs"
   },
   "keywords": [],
   "author": "",
@@ -28,13 +31,19 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@eslint/js": "9.39.5",
     "@types/cors": "^2.8.19",
     "@types/debug": "^4.1.13",
     "@types/express": "^5.0.6",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^22.20.8",
+    "eslint": "9.39.5",
+    "eslint-config-prettier": "10.1.8",
+    "globals": "16.5.0",
     "http-errors": "^2.0.1",
     "nodemon": "^3.1.14",
-    "typescript": "~5.9.3"
+    "prettier": "3.7.4",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "8.48.1"
   }
 }

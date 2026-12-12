@@ -197,6 +197,8 @@ function LocationPicker({ lat, lng, onPick }) {
       map.remove()
       mapRef.current = null
     }
+    // Preserve the mount-only map/click-handler lifecycle until the P7 frontend rewrite.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   useEffect(() => {

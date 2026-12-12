@@ -30,7 +30,7 @@ export const bodyParserErrorHandler: ErrorRequestHandler = (error: unknown, req,
     next(error);
 };
 
-export const errorHandler: ErrorRequestHandler = (error: unknown, req, res, next) => {
+export const errorHandler: ErrorRequestHandler = (error: unknown, req, res, _next) => {
     const safeError = normalizeError(error);
     if (req.requestContext) req.requestContext.errorCode = safeError.errorCode;
     if (res.headersSent || res.destroyed || req.aborted) {

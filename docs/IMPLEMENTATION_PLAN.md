@@ -228,7 +228,7 @@ Remaining accepted limits: password authentication/localStorage and client-only 
 - Dependencies: P3 and approved database/test tooling setup; feature tests from P1-P3 already exist.
 - Expected changes: test helpers/config/scripts, justified development dependencies, workflow/lint/format config and documentation; no real secrets in CI.
 - Acceptance: invalid/production targets rejected before connection; unit jobs cannot connect accidentally; integration suite uses synthetic namespaced data and transaction-capable DB; CI verifies both apps. Typecheck remains separate from Vite transpilation.
-- Tests: run existing regression suites, prove guard failure paths, test workflow equivalent commands; fake email adapter contract ready for P5.
+- Tests: run existing regression suites, prove guard failure paths and test workflow equivalent commands. Fake email adapter contracts/tests start with the adapter in P5.
 - Risks: .env import side effects, shared test cleanup, Mongo service without replica set, overlapping runners and unjustified dependencies.
 - Academic: G7, T1-T3; supports every later phase.
 - Owner-approved Session 05 sequence: **05A.1** clean build/dependency cleanup; **05A.2** ESLint/Prettier with explicit, reproducible formatting scope; **05B.1** guarded integration infrastructure; **05B.2** minimal persistence/transaction smoke tests; **05C** GitHub Actions. Five independently reviewable commits; no commit/push or advancement to the next step without owner authorization. Frontend test tooling and the fake email adapter remain P7 and P5 respectively.
@@ -244,6 +244,20 @@ Verification: backend npm ci, strict typecheck, clean builds and all 214 databas
 Subsequent approved constraints: 05B uses one temporary Docker replica set per run with loopback/dynamic port, verified container ownership/mapping, bounded timeouts and no persistent volumes or application environment fallback. Each independent test owns a unique temporary database and its fixtures, uses before/after cleanup and independent process/connection/application context without concurrent default-connection switching. Temporary database names are allowed only within the confirmed run-owned container; verify isolation with identical unique fixture values in two contexts. Do not refactor all models or add an overlapping test framework. 05C pins the current runtime in .nvmrc, documents npm, pins actions to full commit SHAs, uses contents: read, persist-credentials: false and job timeouts. No pull_request_target, application secrets or deployment; closing P4 requires a successful real Actions run after an authorized push.
 
 Proposed commit: `chore(backend): clean build output and remove unused dependencies`.
+
+### Session 05A.2 - Scoped lint and formatting
+
+Implementation: separate backend CommonJS and frontend ESM ESLint flat configs; @eslint/js recommended for JS, typescript-eslint recommended for backend TS and React/JSX-runtime/Hooks rules for frontend JSX. Lint checks all application source, backend tests/scripts and lint configs with zero warnings; generated output/dependencies/coverage are excluded. Strict tsc remains separate; no type-aware linting, new runner, root workspace, hooks, module conversion or structural moves. Prettier and ESLint run separately with eslint-config-prettier.
+
+Formatting scope is a literal list in each package's format and format:check scripts: backend eslint.config.cjs/.prettierrc.json/package.json/scripts/clean.cjs; frontend eslint.config.js/.prettierrc.json/package.json. No Git-dependent file selection; lockfiles/env/generated output are ignored. Existing application sources/tests/docs are outside the initial formatting baseline. Extend both script lists together through small reviewed formatting changes.
+
+Compatibility: pin new tools exactly to ESLint/@eslint/js 9.39.5, typescript-eslint 8.48.1, Prettier 3.7.4, eslint-config-prettier 10.1.8, globals 16.5.0, frontend eslint-plugin-react 7.37.5 and eslint-plugin-react-hooks 5.2.0. Node 22.19.0/npm 10.9.3/TypeScript 5.9.3 and existing runtime dependencies are retained. ESLint 9 satisfies the current React plugin's peer range but is marked unsupported by npm; document this maintenance limitation and revisit when the plugin declares the next major compatible. No current support/security guarantee is inferred.
+
+Behavior preservation: keep import-equals, Express ambient namespace augmentation, two documented Mongoose empty query-helper type exceptions and disabled legacy React prop-types pending P7. One line-level LocationPicker exhaustive-deps exception retains the existing mount-only lifecycle until P7; no map/Hooks behavior fix is introduced. Rename the unused fourth Express error-handler argument to _next (retain handler arity), and change the never-reassigned splitName local to const. No business/API/security/schema changes or mass formatting.
+
+Verification: fresh npm ci in both apps, lint with zero warnings and explicit format checks pass; backend strict typecheck, clean build and all 214 database-free tests pass; frontend production build passes with the existing MapLibre size warning. Temporary in-memory ESLint probes verify exact coverage (57 backend and 5 frontend files), TS/CommonJS/Hooks error detection, generated-output exclusion, Node/browser globals and four-argument Express error-handler arity. No permanent tests or fixtures added. Lockfiles add 110 backend and 202 frontend entries, all dev-only; every pre-existing non-root package entry is unchanged, including version/resolved/integrity/metadata. No real database, live HTTP/proxy, browser, watch/restart, integration or CI run performed. No commit/push or transition to 05B.
+
+Proposed commit: `chore: add scoped lint and formatting checks`.
 
 ## P5 - Institutions, Email OTP and JWT sessions
 
