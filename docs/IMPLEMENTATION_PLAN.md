@@ -1,6 +1,6 @@
 # UniCon implementation plan
 
-Status: Session 01B approved major-phase direction, December 12, 2026. This session changes documentation only. Phase scopes describe future work, not permission to install dependencies, change branches, commit, push or deploy automatically. Each coding session has a bounded review surface, acceptance checks and an independent proposed commit.
+Status: Session 01B approved major-phase direction, December 12, 2026. Session 01B changed documentation only; Session 02A now completes the bounded TS startup/build slice recorded below. Phase scopes describe future work, not permission to install dependencies, change branches, commit, push or deploy automatically. Each coding session has a bounded review surface, acceptance checks and an independent proposed commit.
 
 References: [Product](PRODUCT_SPEC.md), [Architecture](ARCHITECTURE.md), [Academic matrix](ACADEMIC_REQUIREMENTS.md), [AGENTS](../AGENTS.md). G1-G7/T1-T3 refer to rubric categories. Priority labels are **Critical**, **Core**, **Secondary**; P0-P14 are phase IDs, not priority levels. Actual deadline/team capacity remain unknown, so no calendar estimates are promised.
 
@@ -66,7 +66,7 @@ Release gates:
 - Dependencies: owner's current requirements and review. Expected changes: READMEs, AGENTS, Product/Academic/Architecture/Plan only.
 - Acceptance: separate current/target behavior, selected posts/events architecture and auth/session direction consistent; open decisions explicit; exact next session scope.
 - Verification: links, decision/phase cross-references, Git diff/check/status and non-document baseline hashes; no application/DB/email operations.
-- Risks: stale discriminator/OTP approval statements, personal mockup data, unknown IDs/deadline.
+- Risks: stale discriminator/OTP approval statements, personal mockup data, incomplete team IDs/unknown deadline.
 - Academic: all rubric categories mapped, without claiming application compliance.
 - Sessions/commits: Session 01 foundation (already committed); Session 01B decision update. Proposed commit: `docs: record approved architecture and auth-first implementation plan`.
 
@@ -74,7 +74,7 @@ Release gates:
 
 - Objective / priority: strict typed build foundation while preserving current CommonJS behavior; **Critical**.
 - Scope: compiler/scripts/types, temporary allowJs interoperability, then bounded existing-file conversion. No feature-folder moves, ESM, Node upgrade, API/schema redesign, OTP or business fixes in mechanical migration commits.
-- Dependencies: P0; CommonJS behavior is approved. Keep existing Node runtime initially; Node 24 LTS validation/pinning is a separate later scope. Obtain actual developer IDs for required headers; never invent them.
+- Dependencies: P0; CommonJS behavior is approved. Keep existing Node runtime initially; Node 24 LTS validation/pinning is a separate later scope. Use owner-provided `301468504 - Vadim Iskakov` in required touched-file headers for now; obtain remaining team IDs before final submission, never invent them.
 - Expected changes: compiler config, development dependencies/lockfile, migrated TS files at existing locations, tests/docs; JS emit copied into dist for unmigrated modules.
 - Acceptance: app/server exports/start guard, dotenv/ATLASDB loading order, response shapes, auth/models and default port preserved; strict checking for migrated TS; build artifact has complete runtime imports; no DB on app import.
 - Tests: existing database-free model tests plus meaningful startup/export regression; backend typecheck/build, frontend build and safe startup smoke of both apps when authorized. Record unrun checks truthfully.
@@ -227,7 +227,7 @@ Release gates:
 
 - Objective / priority: verified runnable submission; **Critical**.
 - Scope: complete responsive/a11y/integration/security checks, headers/attribution/docs, About/Contact and accurate reviewed Privacy/Terms drafts; prepare separate cloud services; owner-authorized Git deployment, final live verification/archives/links. Out of scope: speculative features, automatic commit/push/deploy/submission and invented legal policy.
-- Dependencies: P9 academic slice minimum; explicitly selected P10-P13 work; actual IDs/deadline, deployment domains/providers/credentials and academic monorepo-link clarification. Responsive basics already required from P7 onward.
+- Dependencies: P9 academic slice minimum; explicitly selected P10-P13 work; remaining team IDs/actual deadline, deployment domains/providers/credentials and academic monorepo-link clarification. Responsive basics already required from P7 onward.
 - Expected changes: release fixes/tests/docs, reviewable deployment commands/config; separate backend/frontend ZIPs when authorized. Atlas remains online DB; credentials provisioned privately.
 - Acceptance: every academic matrix criterion has evidence/status; both apps run from clean install and live; frontend route reload/API/CORS/cookies/email/images work as shipped; private/public negative cases hold; Git shows sequential changes and deployment; both ZIPs plus separate GitHub/live links prepared. No secrets/caches/dependencies accidentally packaged.
 - Tests: typecheck/lint/format/tests/builds for both apps, isolated replica-set race/transaction suites, browser auth/Event/history/guest flows and narrow/tablet/desktop layouts; safe cloud health/public smoke. Any production write test needs separate authorization; never run test suites against production.
@@ -237,7 +237,9 @@ Release gates:
 
 ## Session 02A - Backend TypeScript Startup & Build Foundation
 
-This is the exact next proposed coding scope, **not started by Session 01B**. Keep the existing Node runtime; no Node upgrade, ESM, feature-folder refactor, environment redesign or API/business changes.
+Session 02A implements this startup/build scope; it was not started during Session 01B. Typecheck, backend build/six tests and frontend build pass. Runtime smoke results are recorded in the application/root READMEs. Remaining P1 conversion sessions are not implemented.
+
+The original scope below remains the acceptance reference. Keep the existing Node runtime; no Node upgrade, ESM, feature-folder refactor, environment redesign or API/business changes.
 
 ### File review surface
 
@@ -255,7 +257,7 @@ Do not relocate files into src/modules yet. The renamed source files replace the
 
 ### Dependencies and compiler intent
 
-Proposed development dependencies: `typescript`, `@types/node` (aligned to the retained runtime), `@types/express` (Express 5), `@types/cors`, `@types/morgan`, `@types/http-errors`, `@types/debug`. Confirm compatible versions and whether any library bundles its own definitions during implementation; no versions/installations performed now. Reuse existing nodemon. No ts-node/tsx/Babel, new framework/runtime library or dependency cleanup is necessary for this small compile-then-run approach.
+Proposed development dependencies: `typescript`, `@types/node` (aligned to the retained runtime), `@types/express` (Express 5), `@types/cors`, `@types/morgan`, `@types/http-errors`, `@types/debug`. Session 02A installs TypeScript ~5.9.3 and these type packages (Node 22/Express 5 aligned); exact resolved versions are in the lockfile. Existing locked runtime dependency entries remain unchanged. Reuse existing nodemon. No ts-node/tsx/Babel, new framework/runtime library or dependency cleanup is necessary for this small compile-then-run approach.
 
 Use strict type checking for migrated TS, temporary allowJs with checkJs false for existing JS, rootDir at backend root and outDir dist, noEmitOnError, and CommonJS runtime output with suitable Node module resolution. Exact compatible compiler/module flags are reviewed in Session 02A; Node-aware compiler resolution does not require switching package runtime to ESM. Include only startup/config/app runtime sources; exclude dist/node_modules/tests from emit so every unmigrated require target is copied into matching dist paths. Keep .env loading relative to the backend working directory, not dist. Use typed imports/CommonJS-compatible exports, explicit Express error middleware and Node listener types; avoid unrelated logic changes.
 
@@ -302,4 +304,4 @@ Suggested Session 02A commit: `refactor(backend): add TypeScript startup and bui
 
 Approved and not blockers for reselection: stack/feature structure, thin controllers/services, Zod/policies/DTO boundaries, core frontend libraries, separate posts/events, Email OTP, preferred session pattern, initial CommonJS behavior and auth/User-before-Event ordering.
 
-Open before dependent work: exact compatible tooling/runtime patch, student IDs/external-code interpretation/deadline, domains/provider/sender, session lifetimes/expiration/concurrent refresh/devices/cookies/topology/CORS/CSRF/failure handling, legacy-account cutover, Event lifecycle/history audience/check-in, public audience semantics/privacy/blocking, Feed eligibility/canonical dedup, Event/Post interaction ownership and inaccessible-link behavior, storage provider, message/presence/retention policies and academic monorepo links. Resolve each before its dependent session, never infer consent from an unanswered question.
+Open before dependent work: exact compatible tooling/runtime patch, remaining team IDs/external-code interpretation/deadline, domains/provider/sender, session lifetimes/expiration/concurrent refresh/devices/cookies/topology/CORS/CSRF/failure handling, legacy-account cutover, Event lifecycle/history audience/check-in, public audience semantics/privacy/blocking, Feed eligibility/canonical dedup, Event/Post interaction ownership and inaccessible-link behavior, storage provider, message/presence/retention policies and academic monorepo links. Resolve each before its dependent session, never infer consent from an unanswered question.
