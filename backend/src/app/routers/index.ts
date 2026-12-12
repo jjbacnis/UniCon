@@ -10,26 +10,27 @@
  */
 
 import express = require('express');
-import createAuthController = require('../controllers/auth');
+import createAuthRouter = require('../../modules/auth/auth.routes');
+import createAuthenticate = require('../../middleware/authenticate');
+import requireAdmin = require('../../middleware/require-admin');
 import type { Environment } from '../../config/environment';
 import users = require('../controllers/users');
 import eventController = require('../controllers/events');
 
 function createRouter(config: Pick<Environment, 'JWT_SECRET'>): express.Router {
     const router = express.Router();
-    const auth = createAuthController(config);
+    const validateToken = createAuthenticate(config);
 
     // Routes for authentication and user management
     router.get('/health', (req, res) => res.json({ success: true, status: 'ok' }));
-    router.post('/auth/register', auth.register);
-    router.post('/auth/login', auth.signin);
+    router.use('/auth', createAuthRouter(config));
 
     // Routes for user management
-    router.get('/users', auth.validateToken, auth.requireAdmin, users.usersList);
-    router.get('/users/me', auth.validateToken, users.me);
-    router.patch('/users/me', auth.validateToken, users.updateMe);
-    router.put('/users/me', auth.validateToken, users.updateMe);
-    router.delete('/users/me', auth.validateToken, users.softDeleteMe);
+    router.get('/users', validateToken, requireAdmin, users.usersList);
+    router.get('/users/me', validateToken, users.me);
+    router.patch('/users/me', validateToken, users.updateMe);
+    router.put('/users/me', validateToken, users.updateMe);
+    router.delete('/users/me', validateToken, users.softDeleteMe);
 
     // Routes for event management
     router.get('/events', eventController.getEvents);
@@ -37,27 +38,27 @@ function createRouter(config: Pick<Environment, 'JWT_SECRET'>): express.Router {
 
     router.post(
         '/events',
-        auth.validateToken,
+        validateToken,
         eventController.createEvent
     );
 
     router.patch(
         '/events/:id',
-        auth.validateToken,
+        validateToken,
         eventController.updateEvent
     );
 
     router.delete(
         '/events/:id',
-        auth.validateToken,
-        auth.requireAdmin,
+        validateToken,
+        requireAdmin,
         eventController.deleteEvent
     );
 
     router.get(
         '/events/:id/history',
-        auth.validateToken,
-        auth.requireAdmin,
+        validateToken,
+        requireAdmin,
         eventController.getEventHistory
     );
 

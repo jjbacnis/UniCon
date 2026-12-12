@@ -150,7 +150,8 @@ test('Event and EventHistory receive timestamps before mocked insertions', async
 
 test('compiled sign-in controller consumes the compiled User model', async context => {
     context.mock.method(console, 'log', () => {});
-    const auth = require('../dist/app/controllers/auth')({ JWT_SECRET: 'model-controller-test-only-secret-32-bytes' });
+    const service = require('../dist/modules/auth/auth.service')({ JWT_SECRET: 'model-controller-test-only-secret-32-bytes' });
+    const auth = require('../dist/modules/auth/auth.controller')(service);
     const user = new User({ email: 'student@example.invalid' });
     user.password = 'synthetic-password';
     context.mock.method(User, 'findOne', filter => {

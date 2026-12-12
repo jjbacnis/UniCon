@@ -104,7 +104,7 @@ Release gates:
 - Tests: API/validation/authorization and error/log-redaction tests alongside changes; safe DB only where persistence must be proven; both apps/builds. Do not wait for P4 to write tests.
 - Risks: changing responses unnoticed, formatter-wide churn, old frontend delete controls, account status semantics. Any no-delete UI change coordinated without starting new Event domain redesign.
 - Academic: G1, G4-G7, T1-T2.
-- Small sessions / commits: 04A source-root move (implemented below); subsequent independently reviewed iterations extract existing feature modules before validation/errors and legacy ownership/account/no-delete fixes with matching current UI controls. Proposed next extraction commit: `refactor(auth): isolate legacy authentication module`.
+- Small sessions / commits: 04A source-root move (implemented below); subsequent independently reviewed iterations extract existing feature modules before validation/errors and legacy ownership/account/no-delete fixes with matching current UI controls. 04B authentication extraction is implemented below; User/Event extractions remain subsequent iterations.
 
 ### Session 04A - Backend source root (implemented)
 
@@ -113,6 +113,16 @@ Owner-approved adjustment: begin P3 with a mechanical source-root move before fe
 Verification: typecheck, build from an absent dist and all 95 database-free tests pass; frontend production build passes with its existing chunk warning. All twelve moved source files and all eleven emitted runtime files match their pre-move contents. Existing import/startup tests pass. npm run dev initial build/start and one source-watch rebuild/restart pass outside the filesystem sandbox with synthetic configuration and mocked MongoDB/HTTP; no real database connection, live HTTP/proxy or browser check. Previous generated output is preserved outside the repository. No commit or push performed.
 
 Proposed commit: `refactor(backend): move application sources into src`.
+
+### Session 04B - Legacy authentication module (implemented)
+
+Extract the existing password API into src/modules/auth/auth.routes.ts, auth.controller.ts and auth.service.ts. The service receives explicit JWT settings and performs User/password/JWT operations without Express objects; the controller receives the service and preserves HTTP responses plus legacy logging/error mapping. Move token verification to src/middleware/authenticate.ts and the admin gate to require-admin.ts. The root router mounts /auth and reuses middleware for protected User/Event routes. Remove the old auth controller and update compiled test imports; no compatibility shim remains in application code.
+
+Preserved: routes, response shapes/messages/statuses, middleware order, active-email lookup, forced non-admin registration, hashing, HS256/20-minute tokens, unvalidated req.auth and truthy-admin behavior. Runtime validation, active-account rechecks, safe errors/logging, DTOs and OTP/session work remain later tasks. No dependencies, scripts, compiler options, model schemas, environment files or frontend sources changed.
+
+Verification: backend typecheck, build from an absent dist, all 102 database-free tests and frontend build pass (existing bundle warning). Seven new tests cover controller/service boundaries and successful mounted login/register. The sixteen existing auth cases also pass against the pre-extraction HEAD controller via a temporary external adapter. Existing isolated startup/import cases pass; clean output has fifteen runtime JS files and no stale auth controller/test/env copies. No real DB, live HTTP/proxy, browser or nodemon-watch check in this iteration. No commit or push performed.
+
+Proposed commit: `refactor(auth): isolate legacy authentication module`. Next scoped iteration: User module extraction with behavior parity, to be reviewed separately.
 
 ## P4 - Testing infrastructure, ESLint, Prettier and CI
 

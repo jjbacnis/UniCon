@@ -20,7 +20,12 @@ function loadAuth(context) {
     // An unexpected unmocked query/save must fail locally instead of being buffered.
     context.mock.method(User.collection, 'findOne', () => { throw new Error('Unexpected database query'); });
     context.mock.method(User.collection, 'insertOne', () => { throw new Error('Unexpected database write'); });
-    return require('../dist/app/controllers/auth')({ JWT_SECRET: signingSecret });
+    const service = require('../dist/modules/auth/auth.service')({ JWT_SECRET: signingSecret });
+    return {
+        ...require('../dist/modules/auth/auth.controller')(service),
+        validateToken: require('../dist/middleware/authenticate')({ JWT_SECRET: signingSecret }),
+        requireAdmin: require('../dist/middleware/require-admin')
+    };
 }
 
 async function invoke(handler, request) {
@@ -130,12 +135,12 @@ test('sign-in forwards query failures unchanged', async context => {
 
 test('independent auth instances use only their supplied secret', async context => {
     const auth = loadAuth(context);
-    const otherAuth = require('../dist/app/controllers/auth')({ JWT_SECRET: 'another-synthetic-secret-of-32-bytes' });
+    const otherValidateToken = require('../dist/middleware/authenticate')({ JWT_SECRET: 'another-synthetic-secret-of-32-bytes' });
     const token = jwt.sign({ id: 'synthetic-user' }, signingSecret, { algorithm: 'HS256' });
     const request = { headers: { authorization: `Bearer ${token}` } };
     assert.equal((await invoke(auth.validateToken, request)).error, undefined);
     assert.equal(request.auth.id, 'synthetic-user');
-    const result = await invoke(otherAuth.validateToken, { headers: request.headers });
+    const result = await invoke(otherValidateToken, { headers: request.headers });
     assert.equal(result.error.status, 401);
     assert.equal(result.error.message, 'Invalid or expired token');
 });

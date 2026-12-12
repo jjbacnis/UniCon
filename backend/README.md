@@ -5,34 +5,39 @@ CommonJS Express API backed by MongoDB/Mongoose. Sessions 02A-02E complete the i
 ## Structure and initialization
 
 ```text
-src/server.ts                   Exports start(); explicit startup loads dotenv, validates, connects/listens
-src/config/db.ts                mongoose.connect(MONGODB_URI, { dbName }) with safe failures
-src/config/environment.ts       Pure Zod parser and target guards used before connection
-src/config/express.ts           createApplication({ JWT_SECRET }); no startup side effects
-src/app/routers/index.ts        createRouter(config); same routes/protection order
-src/app/controllers/auth.ts     createAuthController(config); password login and JWT middleware
-src/app/types/auth.d.ts         Issued claims and optional Express request auth context
-src/app/controllers/users.ts    User listing and self account operations
-src/app/controllers/events.ts   Event CRUD and history reads/writes
-src/app/models/users.ts         User, bcrypt password virtual and admin/status fields
-src/app/models/events.ts        Event including required map coordinates
-src/app/models/eventHistory.ts  Event/user references, action string and timestamps
-test/events.test.js             Three database-free schema validation tests
-test/startup.test.js            Nine isolated compiled startup/import/fail-closed tests
-test/db.test.js                 Three mocked connector/safe-error tests
-test/environment.test.js        Eleven pure configuration/import tests
-test/models.test.js             Ten compiled model/controller behavior regressions
-test/auth.test.js               Sixteen legacy auth/middleware regressions
-test/users.test.js              Eighteen User controller parity regressions
-test/event-controller.test.js   Eighteen Event/history controller parity cases
-test/routes.test.js             Seven real router/middleware dispatch cases
-tsconfig.json                   Strict TS, TS-only runtime sources, no JS interoperability
-dist/                           Generated CommonJS runtime files (ignored)
+src/server.ts                        Exports start(); explicit startup loads dotenv, validates, connects/listens
+src/config/db.ts                     mongoose.connect(MONGODB_URI, { dbName }) with safe failures
+src/config/environment.ts            Pure Zod parser and target guards used before connection
+src/config/express.ts                createApplication({ JWT_SECRET }); no startup side effects
+src/app/routers/index.ts             createRouter(config); same routes/protection order
+src/modules/auth/auth.routes.ts      Public /register and /login routes
+src/modules/auth/auth.controller.ts  HTTP responses/errors; receives the auth service
+src/modules/auth/auth.service.ts     Password registration/sign-in and JWT issuance
+src/middleware/authenticate.ts       Bearer JWT verification with explicit settings
+src/middleware/require-admin.ts      Existing admin-claim gate
+src/app/types/auth.d.ts              Issued claims and optional Express request auth context
+src/app/controllers/users.ts         User listing and self account operations
+src/app/controllers/events.ts        Event CRUD and history reads/writes
+src/app/models/users.ts              User, bcrypt password virtual and admin/status fields
+src/app/models/events.ts             Event including required map coordinates
+src/app/models/eventHistory.ts       Event/user references, action string and timestamps
+test/events.test.js                  Three database-free schema validation tests
+test/startup.test.js                 Nine isolated compiled startup/import/fail-closed tests
+test/db.test.js                      Three mocked connector/safe-error tests
+test/environment.test.js             Eleven pure configuration/import tests
+test/models.test.js                  Ten compiled model/controller behavior regressions
+test/auth.test.js                    Sixteen legacy auth/middleware regressions
+test/users.test.js                   Eighteen User controller parity regressions
+test/event-controller.test.js        Eighteen Event/history controller parity cases
+test/routes.test.js                  Nine real router/middleware dispatch cases
+test/auth-boundaries.test.js         Five service/controller boundary checks
+tsconfig.json                        Strict TS, TS-only runtime sources, no JS interoperability
+dist/                                Generated CommonJS runtime files (ignored)
 ```
 
 Session 04A moves all application sources under `src/`, with `rootDir: "src"` and compiler input `src/**/*.ts`. Compiled paths remain `dist/server.js`, `dist/config/` and `dist/app/`; tests keep their existing compiled imports. `.env` stays at the backend package root and is not copied into `src/` or `dist/`.
 
-Layer-based architecture remains; controllers still call Mongoose directly. CommonJS exports now provide factories: config/express exports createApplication({ JWT_SECRET }), the router creates its own auth controller, and server exports async start(). Importing any of these modules loads no .env, validates no runtime config, connects to no database and starts no listener. Tests supply synthetic settings explicitly. Only start() loads dotenv quietly, validates process.env, constructs the app and awaits MongoDB before listening. No graceful shutdown/readiness redesign is implemented.
+Session 04B extracts the first feature module: auth routes construct a controller with an explicitly configured auth service. The controller handles HTTP responses and legacy logging/error metadata; the service performs User operations and JWT issuance without Express objects. Bearer verification and the admin gate are reusable middleware. User/Event controllers still call Mongoose directly; their extraction is subsequent work. CommonJS factories remain: config/express exports createApplication({ JWT_SECRET }), the router constructs authentication components with the same narrow settings, and server exports async start(). Importing any of these modules loads no .env, validates no runtime config, connects to no database and starts no listener. Tests supply synthetic settings explicitly. Only start() loads dotenv quietly, validates process.env, constructs the app and awaits MongoDB before listening. No graceful shutdown/readiness redesign is implemented.
 
 ## Installation and running
 
@@ -44,7 +49,7 @@ From `backend/`, use `npm ci`, privately create `.env` from `.env.example` if ab
 | `npm run typecheck` | `tsc -p tsconfig.json --noEmit` |
 | `npm start` | `node dist/server.js`; run build first |
 | `npm run dev` | nodemon watches src/**/*.ts, runs build then start |
-| `npm test` | pretest builds, then `node --test` runs 95 database-free tests |
+| `npm test` | pretest builds, then `node --test` runs 102 database-free tests |
 
 Production-style local startup: `npm run build` followed by `npm start`. Keep the working directory at backend/; .env is not copied into dist. Development builds require development dependencies installed. Current local runtime observed: Node 22.19.0; Mongoose lockfile engine minimum is 20.19.0.
 
@@ -111,7 +116,7 @@ Public events disclose createdBy. CORS is unrestricted. Raw error messages and a
 
 ## Tests and deployment
 
-`npm test` runs 95 database-free cases: pure config/target guards, connector argument/awaiting/safe-error checks, isolated startup/import/config-failure cases, model/controller regressions and router/middleware behavior. Nine startup cases run in isolated children with fake dotenv/database/network effects. Auth tests supply explicit synthetic secrets and verify independent controller instances cannot verify each other's tokens. No database connection or writes occur in these tests. Do not run future integration suites against production; use a guarded isolated test database and synthetic identities. Session 01 only inspected tests; Session 02A ran all six tests successfully, plus typecheck and backend/frontend builds. Development-only runtime smoke checks verified npm start, npm run dev/restart, root/health/401/404 responses and the frontend Vite proxy. Automatic collection/index creation was disabled through a temporary preload outside the repository; no data mutation requests were sent. These runtime checks are not part of npm test, and no production database or browser visual review was used.
+`npm test` runs 102 database-free cases: pure config/target guards, connector argument/awaiting/safe-error checks, isolated startup/import/config-failure cases, model/controller regressions and router/middleware behavior. Nine startup cases run in isolated children with fake dotenv/database/network effects. Auth tests supply explicit synthetic secrets and verify independent services/middleware retain their own signing/verification settings. No database connection or writes occur in these tests. Do not run future integration suites against production; use a guarded isolated test database and synthetic identities. Session 01 only inspected tests; Session 02A ran all six tests successfully, plus typecheck and backend/frontend builds. Development-only runtime smoke checks verified npm start, npm run dev/restart, root/health/401/404 responses and the frontend Vite proxy. Automatic collection/index creation was disabled through a temporary preload outside the repository; no data mutation requests were sent. These runtime checks are not part of npm test, and no production database or browser visual review was used.
 
 Session 02B additionally passed typecheck/build/all nine tests, frontend build and development-only backend/frontend startup/proxy checks. Existing services on ports 3000/5173 were preserved; temporary external configuration used 3100/5174 for the smoke check. Automatic MongoDB collection/index creation was disabled; no mutation requests were sent. At the historical 02B checkpoint, the connector loaded dotenv at import and required ATLASDB (superseded by 03B below); it returned Mongoose and rethrew failures; caught values are narrowed without unchecked casts. No dependencies, compiler configuration, environment files, models or API contracts changed.
 
@@ -170,3 +175,11 @@ Backend initial TypeScript migration and validated startup environment are imple
 All twelve application TypeScript files move unchanged into `src/`: `server.ts`, `config/` and `app/`. TypeScript uses `rootDir: "src"`, emits to the existing `dist/`, and nodemon watches `src/` for TypeScript changes. CommonJS, startup factories, configuration/database guards, API behavior and model schemas are unchanged. Feature-module extraction has not started. Dependencies, lockfiles, test sources, frontend sources and environment files are unchanged.
 
 Verification: backend typecheck, build from an absent dist and all 95 database-free tests pass; frontend production build passes with its existing MapLibre chunk-size warning. All eleven emitted runtime JS files are byte-identical to the previous local build; all twelve moved TS files are byte-identical to their originals. Output contains no tests, environment files or extra src directory. Existing startup/import tests pass, and npm run dev completes initial build/start plus one source-watch rebuild/restart outside the filesystem sandbox with synthetic configuration and mocked MongoDB/HTTP. No real database, live HTTP/proxy or browser smoke check was performed in 04A. The previous dist is preserved outside the repository.
+
+## Session 04B - Legacy authentication module
+
+Password authentication now lives in `src/modules/auth/` as routes, controller and service. The root API router mounts the auth router at `/auth` and constructs `createAuthenticate({ JWT_SECRET })` for protected User/Event routes; require-admin is stateless middleware. The auth router constructs `createAuthController(createAuthService(config))`. No global configuration, repository, DI container, service interface or extra dependency is introduced. The User model and unvalidated request auth context remain in `src/app/`. The former src/app/controllers/auth.ts is removed; compiled imports use dist/modules/auth/ and dist/middleware/.
+
+This iteration preserves the password API, response serialization/status/messages, non-admin registration, active-email lookup, bcrypt behavior, HS256/20-minute JWT, middleware order and legacy logging/error behavior. Signed string/incomplete claims, truthy admin claims, stale account privileges, raw error/log disclosures and missing runtime request validation remain known issues for separate P3 fixes. OTP, refresh sessions, DTOs and User/Event extraction are not implemented.
+
+Verification: backend typecheck, build from an absent dist and all 102 database-free tests pass. Seven added cases cover controller delegation/response/error behavior, service signing isolation and no JWT issuance after failed persistence, and successful mounted public login/register routes. All sixteen existing auth cases also pass against the pre-extraction HEAD controller through a temporary external export adapter. Existing isolated startup/import tests pass without real .env, database or HTTP listener. Clean output contains exactly fifteen runtime JS files, with no stale auth controller, tests or environment files. Frontend production build passes with its existing MapLibre chunk warning. No real database, live HTTP/proxy, browser or nodemon-watch check was performed in 04B. Dependencies, scripts, compiler options, environment files, models and frontend sources are unchanged.

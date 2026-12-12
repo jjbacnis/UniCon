@@ -61,6 +61,32 @@ test('registration and login stay public and reach their credential checks', asy
     }
 });
 
+test('mounted auth login returns the existing public success contract', async context => {
+    prepare(context);
+    const user = new User({ email: 'student@example.invalid', hashed_password: 'synthetic-placeholder' });
+    context.mock.method(user, 'authenticate', password => password === 'synthetic-password');
+    context.mock.method(User, 'findOne', () => ({ select: async () => user }));
+    const result = await dispatch('POST', '/auth/login', {
+        body: { email: user.email, password: 'synthetic-password' }
+    });
+    assert.equal(result.status, 200);
+    assert.equal(result.body.message, 'User authenticated successfully');
+    assert.equal(result.body.user.id, user._id.toString());
+    assert.equal(jwt.verify(result.body.token, signingSecret).id, user._id.toString());
+});
+
+test('mounted auth registration returns 201 without trusting client admin', async context => {
+    prepare(context);
+    context.mock.method(User.prototype, 'save', async function () { return this; });
+    const result = await dispatch('POST', '/auth/register', { body: {
+        email: 'student@example.invalid', password: 'synthetic-password', admin: true
+    } });
+    assert.equal(result.status, 201);
+    assert.equal(result.body.message, 'User registered successfully');
+    assert.equal(result.body.user.admin, false);
+    assert.equal(jwt.verify(result.body.token, signingSecret).admin, false);
+});
+
 test('all currently protected User/Event routes reject guests before database operations', async context => {
     prepare(context);
     for (const [method, url] of [
