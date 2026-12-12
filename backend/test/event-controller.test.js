@@ -1,7 +1,7 @@
 /**
  * Application: UniCon
  * Developer: 301468504 - Vadim Iskakov
- * Guards legacy Event controller behavior with synthetic documents and mocked persistence.
+ * Guards Event controller/service behavior with synthetic documents and mocked persistence.
  */
 
 const assert = require('node:assert/strict');
@@ -9,6 +9,7 @@ const test = require('node:test');
 const mongoose = require('mongoose');
 const Event = require('../dist/modules/events/events.model');
 const History = require('../dist/modules/event-history/event-history.model');
+const { normalizeError } = require('../dist/shared/errors');
 
 function loadEvents(context) {
     context.mock.method(console, 'log', () => {});
@@ -41,7 +42,16 @@ async function invoke(handler, request) {
         status(code) { result.status = code; return this; },
         json(body) { result.body = JSON.parse(JSON.stringify(body)); return this; }
     };
-    await handler(request, response, error => { result.error = error; result.nextCalls += 1; });
+    await handler(request, response, error => {
+        result.error = error;
+        result.nextCalls += 1;
+        // Mirror the central error envelope for controller/service regressions.
+        if (error?.errorCode === 'EVENT_NOT_FOUND' || error?.errorCode === 'EVENT_FORBIDDEN') {
+            const safe = normalizeError(error);
+            result.status = safe.status;
+            result.body = { success: false, message: safe.message };
+        }
+    });
     return result;
 }
 
@@ -66,13 +76,13 @@ test('Event details use the route ID and retain the successful response', async 
     assert.equal(result.body.event.title, event.title);
 });
 
-test('missing Event details retain the known null-read failure until a separate fix', async context => {
+test('missing Event details forward a controlled not-found error', async context => {
     const events = loadEvents(context);
     context.mock.method(Event, 'findById', async () => null);
     const result = await invoke(events.getEventById, { params: { id: 'synthetic-event' } });
-    assert.ok(result.error instanceof TypeError);
-    assert.equal(result.error.message, "Cannot read properties of null (reading 'title')");
-    assert.equal(result.body, undefined);
+    assert.equal(result.error.errorCode, 'EVENT_NOT_FOUND');
+    assert.equal(result.status, 404);
+    assert.deepEqual(result.body, { success: false, message: 'Event not found' });
 });
 
 test('Event creation overrides client ownership and writes history after creation', async context => {
@@ -150,17 +160,17 @@ test('foreign non-admin update remains forbidden before save/history', async con
     assert.equal(history.mock.callCount(), 0);
 });
 
-test('Event admin override accepts only the current boolean admin role', async context => {
+test('foreign admins cannot edit an Event or append history', async context => {
     const events = loadEvents(context);
     const event = makeEvent();
     context.mock.method(Event, 'findById', async () => event);
-    context.mock.method(event, 'save', async () => event);
-    context.mock.method(History, 'create', async () => {});
-    for (const admin of [true]) {
-        const result = await invoke(events.updateEvent, { params: { id: event._id.toString() }, actor: { id: 'other-user', admin }, body: {} });
-        assert.equal(result.error, undefined);
-        assert.equal(result.body.success, true);
-    }
+    const save = context.mock.method(event, 'save', () => { throw new Error('Unexpected save'); });
+    const history = context.mock.method(History, 'create', () => { throw new Error('Unexpected history'); });
+    const result = await invoke(events.updateEvent, { params: { id: event._id.toString() }, actor: { id: 'other-user', admin: true }, body: {} });
+    assert.equal(result.error.errorCode, 'EVENT_FORBIDDEN');
+    assert.equal(result.status, 403);
+    assert.equal(save.mock.callCount(), 0);
+    assert.equal(history.mock.callCount(), 0);
 });
 
 test('Event updates retain the missing-record 404', async context => {
@@ -207,41 +217,6 @@ test('Event update allowlist preserves ownership after its access check', async 
     const result = await invoke(events.updateEvent, { params: { id: event._id.toString() }, actor: { id: originalOwner }, body: { createdBy: reassignedOwner } });
     assert.equal(result.error, undefined);
     assert.equal(result.body.event.createdBy, originalOwner);
-});
-
-test('legacy delete calls physical removal before its audit and retains the response', async context => {
-    const events = loadEvents(context);
-    const event = makeEvent();
-    const operations = [];
-    context.mock.method(Event, 'findByIdAndDelete', async id => { assert.equal(id, event._id.toString()); operations.push('delete'); return event; });
-    context.mock.method(History, 'create', async data => {
-        assert.deepEqual(data, { eventId: event._id, userId: 'synthetic-admin', action: 'Event deleted' });
-        operations.push('history');
-    });
-    const result = await invoke(events.deleteEvent, { params: { id: event._id.toString() }, actor: { id: 'synthetic-admin', admin: true } });
-    assert.equal(result.error, undefined);
-    assert.deepEqual(operations, ['delete', 'history']);
-    assert.deepEqual(result.body, { success: true, message: 'Event deleted successfully' });
-});
-
-test('legacy delete retains its missing-record 404 and creates no history', async context => {
-    const events = loadEvents(context);
-    context.mock.method(Event, 'findByIdAndDelete', async () => null);
-    const history = context.mock.method(History, 'create', () => { throw new Error('Unexpected history'); });
-    const result = await invoke(events.deleteEvent, { params: { id: 'synthetic-event' } });
-    assert.equal(result.status, 404);
-    assert.equal(history.mock.callCount(), 0);
-});
-
-test('history failure after legacy deletion keeps the original partial-success behavior', async context => {
-    const events = loadEvents(context);
-    let deleted = false;
-    const failure = new Error('Synthetic history failure');
-    context.mock.method(Event, 'findByIdAndDelete', async () => { deleted = true; return makeEvent(); });
-    context.mock.method(History, 'create', async () => { throw failure; });
-    const result = await invoke(events.deleteEvent, { params: { id: 'synthetic-event' }, actor: { id: 'synthetic-admin' } });
-    assert.equal(deleted, true);
-    assert.equal(result.error, failure);
 });
 
 test('history listing retains its direct Event ID query and unpaginated response', async context => {

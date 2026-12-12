@@ -44,7 +44,7 @@ export function readCurrentActor(actor: CurrentActor | undefined): CurrentActor 
     return actor;
 }
 
-/** Preserve the existing owner-or-admin rule until the separately reviewed 04J change. */
-export function canUpdateEvent(actor: Pick<CurrentActor, 'id' | 'admin'>, ownerId: string | undefined): boolean {
-    return ownerId === undefined || ownerId === actor.id || hasAdminRole(actor);
+/** Administrative roles never grant permission to edit another owner's Event. */
+export function canUpdateEvent(actor: Pick<CurrentActor, 'id'>, ownerId: string | undefined): boolean {
+    return typeof ownerId === 'string' && /^[0-9a-fA-F]{24}$/.test(ownerId) && ownerId === actor.id;
 }

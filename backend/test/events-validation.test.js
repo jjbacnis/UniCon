@@ -101,6 +101,12 @@ test('Event updates are partial, permit an empty operation and share field rules
         assert.equal(Object.keys(parsed.body).length, 1);
     }
     assert.equal(updateEventRequestSchema.safeParse(request({ title: '' }, { id: eventId })).success, false);
+    assert.equal(updateEventRequestSchema.safeParse(request({ status: 'deleted' }, { id: eventId })).success, false);
+    assert.equal(createEventRequestSchema.safeParse(request({ ...eventBody, status: 'deleted' })).success, false);
+    for (const status of ['published', 'cancelled']) {
+        assert.equal(createEventRequestSchema.parse(request({ ...eventBody, status })).body.status, status);
+        assert.equal(updateEventRequestSchema.parse(request({ status }, { id: eventId })).body.status, status);
+    }
 });
 
 test('Event write allowlists reject ownership, identifiers and unknown fields', () => {

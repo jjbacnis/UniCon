@@ -4,7 +4,7 @@
  * Translates Event requests and service outcomes using the current account actor.
  */
 
-import { asRequestError } from '../../shared/errors';
+import { ApplicationError, asRequestError } from '../../shared/errors';
 import type { Request, RequestHandler } from 'express';
 import type eventsService = require('./events.service');
 import type {} from '../../app/types/auth';
@@ -21,9 +21,7 @@ type HistoryDocument = Awaited<ReturnType<EventsService['getEventHistory']>>[num
 type EventResponse =
     | { success: true; events: EventDocument[] }
     | { success: true; event: EventDocument }
-    | { success: true; history: HistoryDocument[] }
-    | { success: true; message: string }
-    | { success: false; message: string };
+    | { success: true; history: HistoryDocument[] };
 
 function createEventsController(service: EventsService) {
     const getEvents: RequestHandler<
@@ -45,8 +43,7 @@ function createEventsController(service: EventsService) {
             const { params } = readValidatedRequest(res.locals);
             const event = await service.getEventById(params.id);
             if (event === null) {
-                // Preserve the known missing-detail failure until its separate P3 fix.
-                throw new TypeError("Cannot read properties of null (reading 'title')");
+                throw new ApplicationError('EVENT_NOT_FOUND');
             }
             res.json({ success: true, event });
         } catch (err) {
@@ -73,27 +70,12 @@ function createEventsController(service: EventsService) {
             const { body, params } = readValidatedRequest(res.locals);
             const result = await service.updateEvent(params.id, body, readCurrentActor(req.actor));
             if (result.kind === 'not-found') {
-                return res.status(404).json({ success: false, message: 'Event not found' });
+                throw new ApplicationError('EVENT_NOT_FOUND');
             }
             if (result.kind === 'forbidden') {
-                return res.status(403).json({ success: false, message: 'Not authorized' });
+                throw new ApplicationError('EVENT_FORBIDDEN');
             }
             res.json({ success: true, event: result.event });
-        } catch (err) {
-            next(asRequestError(err));
-        }
-    };
-
-    const deleteEvent: RequestHandler<
-        Request['params'], EventResponse, unknown, Request['query'], ValidatedLocals<EventByIdRequest>
-    > = async (req, res, next) => {
-        try {
-            const { params } = readValidatedRequest(res.locals);
-            const event = await service.deleteEvent(params.id, readCurrentActor(req.actor));
-            if (!event) {
-                return res.status(404).json({ success: false, message: 'Event not found' });
-            }
-            res.json({ success: true, message: 'Event deleted successfully' });
         } catch (err) {
             next(asRequestError(err));
         }
@@ -112,7 +94,7 @@ function createEventsController(service: EventsService) {
         }
     };
 
-    return { getEvents, getEventById, createEvent, updateEvent, deleteEvent, getEventHistory };
+    return { getEvents, getEventById, createEvent, updateEvent, getEventHistory };
 }
 
 export = createEventsController;

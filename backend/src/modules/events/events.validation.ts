@@ -1,7 +1,7 @@
 /**
  * Application: UniCon
  * Developer: 301468504 - Vadim Iskakov
- * Defines strict legacy Event request schemas and schema-derived service inputs.
+ * Defines strict Event request schemas and schema-derived service inputs.
  */
 
 import { z } from 'zod';
@@ -11,7 +11,7 @@ const optionalEmptyBodySchema = emptyObjectSchema.optional();
 const eventIdParamsSchema = z.strictObject({
     id: z.string().regex(/^[0-9a-fA-F]{24}$/)
 });
-const eventStatusSchema = z.enum(['published', 'cancelled', 'deleted']);
+const eventStatusSchema = z.enum(['published', 'cancelled']);
 
 const eventFields = {
     title: z.string().trim().min(1).max(150),
@@ -32,7 +32,7 @@ export const eventListRequestSchema = z.strictObject({
     query: emptyObjectSchema
 });
 
-/** Shared by Event detail, delete and history requests. */
+/** Shared by Event detail and history requests. */
 export const eventByIdRequestSchema = z.strictObject({
     body: optionalEmptyBodySchema,
     params: eventIdParamsSchema,

@@ -1,3 +1,9 @@
+/*
+ * Application: UniCon
+ * Developer: 301468504 - Vadim Iskakov
+ * Styles authentication, event maps, owner forms and published/cancelled status badges.
+ */
+
 :root{--bg:#f4f2ff;--ink:#1b1740;--mute:#6b6890;--line:#dcd8f5;--card:#fff;--acc:#5b3df5;--sig:#ffb400}
 @media(prefers-color-scheme:dark){:root{--bg:#14112b;--ink:#efecff;--mute:#a29fc9;--line:#2c2757;--card:#1d1940}}
 *{box-sizing:border-box}
@@ -61,7 +67,7 @@ button.link{border:0;background:none;color:var(--acc);padding:.4rem}
 .event-card,.event-form{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:1rem 1.2rem}
 .event-heading h2{margin:.2rem 0}
 .event-status{border-radius:999px;background:var(--line);padding:.25rem .65rem;font-size:.85rem;text-transform:capitalize}
-.event-status.cancelled,.event-status.deleted{background:#ffdfdf;color:#8f1925}
+.event-status.cancelled{background:#ffdfdf;color:#8f1925}
 .event-date{font-weight:600}
 .event-location{color:var(--mute)}
 .event-description{white-space:pre-wrap}

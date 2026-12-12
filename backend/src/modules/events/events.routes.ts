@@ -21,9 +21,6 @@ function createEventsRouter(validateToken: RequestHandler): express.Router {
     router.get('/:id', validateRequest(eventByIdRequestSchema), controller.getEventById);
     router.post('/', validateToken, validateRequest(createEventRequestSchema), controller.createEvent);
     router.patch('/:id', validateToken, validateRequest(updateEventRequestSchema), controller.updateEvent);
-    router.delete(
-        '/:id', validateToken, requireAdmin, validateRequest(eventByIdRequestSchema), controller.deleteEvent
-    );
     router.get(
         '/:id/history', validateToken, requireAdmin, validateRequest(eventByIdRequestSchema), controller.getEventHistory
     );

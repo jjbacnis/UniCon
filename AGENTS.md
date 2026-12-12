@@ -20,6 +20,8 @@ Session 04A places backend application sources under `backend/src/` (currently s
 
 ## Responsibilities and security
 
+Session 04J supersedes the earlier Event parity rules: owner-only edits with no admin override, fail-closed missing/invalid ownership, catalog EVENT_NOT_FOUND/EVENT_FORBIDDEN errors, and no Event DELETE route/controller/service or client deletion controls. Event status is published/cancelled only across Mongoose, Zod, inferred types and frontend. Cancellation uses the existing PATCH/save/audit flow and retains identity/history. Admin-only history and non-atomic audit remain unchanged. DTO/public boundary work is 04K; full Event lifecycle is P8. Old Event data is not being imported into this version. Do not add legacy data handling, migrations or compatibility layers without a concrete need; prioritize the target architecture/product rules. Schema changes do not authorize modifying existing MongoDB records.
+
 Keep startup/database connection separate from app construction. Controllers translate HTTP; services enforce operations; schemas validate inputs; reusable policies enforce ownership/privacy; DTO mappers shape output. No automatic repository layer, DI container or interfaces per service. Avoid circular module imports and unnecessary abstractions/dependencies; explain each new dependency and keep lockfiles intentional.
 
 Business logic must use validated configuration after the config migration, never scattered process.env. Enforce environment/database mapping, URI consistency, distinct secrets, safe CORS, and redacted logging. Test database setup must fail closed before connecting to an unsafe database.

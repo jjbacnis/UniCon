@@ -153,10 +153,14 @@ test('User account facts query uses only an inclusive projection and lean result
     assert.equal(await usersService.getAccountFacts(accountId), null);
 });
 
-test('Event owner-or-admin policy keeps the current rule but rejects truthy non-boolean admin', () => {
+test('Event policy allows only a valid matching owner regardless of administrative role', () => {
     assert.equal(canUpdateEvent({ id: accountId, admin: false }, accountId), true);
-    assert.equal(canUpdateEvent({ id: accountId, admin: true }, 'foreign-owner'), true);
+    assert.equal(canUpdateEvent({ id: accountId, admin: true }, accountId), true);
+    assert.equal(canUpdateEvent({ id: accountId, admin: true }, 'ffffffffffffffffffffffff'), false);
     for (const admin of [false, 'true', 1, null]) {
         assert.equal(canUpdateEvent({ id: accountId, admin }, 'foreign-owner'), false);
+    }
+    for (const ownerId of [undefined, null, '', 'malformed-owner']) {
+        assert.equal(canUpdateEvent({ id: ownerId, admin: true }, ownerId), false);
     }
 });

@@ -112,9 +112,10 @@ test('Event retains required fields, length bounds and the current status enum',
     await assert.rejects(makeEvent({
         title: 'a'.repeat(151), description: 'a'.repeat(2001), location: 'a'.repeat(251), status: 'upcoming'
     }).validate(), error => ['title', 'description', 'location', 'status'].every(field => error.errors[field]));
-    for (const status of ['published', 'cancelled', 'deleted']) {
+    for (const status of ['published', 'cancelled']) {
         await makeEvent({ status }).validate();
     }
+    await assert.rejects(makeEvent({ status: 'deleted' }).validate(), error => Boolean(error.errors.status));
 });
 
 test('EventHistory validates direct Event/actor references and required action text', async () => {

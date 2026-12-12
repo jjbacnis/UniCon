@@ -108,7 +108,7 @@ test('all currently protected User/Event routes reject guests before database op
     for (const [method, url] of [
         ['GET', '/users'], ['GET', '/users/me'], ['PATCH', '/users/me'],
         ['PUT', '/users/me'], ['DELETE', '/users/me'], ['POST', '/events'],
-        ['PATCH', '/events/synthetic'], ['DELETE', '/events/synthetic'], ['GET', '/events/synthetic/history']
+        ['PATCH', '/events/synthetic'], ['GET', '/events/synthetic/history']
     ]) {
         const result = await dispatch(method, url);
         assert.equal(result.error.status, 401, `${method} ${url}`);
@@ -121,7 +121,7 @@ test('all currently protected User/Event routes reject guests before database op
 
 test('current admin-only routes reject an authenticated non-admin', async context => {
     prepare(context);
-    for (const [method, url] of [['GET', '/users'], ['DELETE', '/events/synthetic'], ['GET', '/events/synthetic/history']]) {
+    for (const [method, url] of [['GET', '/users'], ['GET', '/events/synthetic/history']]) {
         const result = await dispatch(method, url, { headers: bearer() });
         assert.equal(result.error.status, 403);
         assert.equal(result.error.message, 'Administrator access required');
@@ -221,7 +221,7 @@ test('Event validation rejects invalid authenticated writes before persistence',
     }
 });
 
-test('mounted Event PATCH retains owner update and sequential history', async context => {
+test('mounted owner PATCH cancels the Event without removing it and appends history', async context => {
     prepare(context);
     const event = new Event({ title: 'Synthetic event', createdBy: new mongoose.Types.ObjectId() });
     const token = jwt.sign({ id: event.createdBy.toString(), email: 'student@example.invalid', admin: false },
@@ -238,31 +238,27 @@ test('mounted Event PATCH retains owner update and sequential history', async co
         operations.push('history');
     });
     const result = await dispatch('PATCH', `/events/${event._id}`, {
-        headers: { authorization: `Bearer ${token}` }, body: { title: 'Changed' }
+        headers: { authorization: `Bearer ${token}` }, body: { title: 'Changed', status: 'cancelled' }
     });
     assert.equal(result.status, 200);
     assert.equal(result.body.event.title, 'Changed');
+    assert.equal(result.body.event.status, 'cancelled');
+    assert.equal(result.body.event._id, event._id.toString());
+    assert.equal(result.body.event.createdBy, event.createdBy.toString());
     assert.deepEqual(operations, ['save', 'history']);
 });
 
-test('mounted Event DELETE retains the admin gate and legacy removal/audit order', async context => {
+test('Event DELETE is absent for guests, owners and administrators without persistence calls', async context => {
     prepare(context, true);
-    const event = new Event({ title: 'Synthetic event' });
-    const operations = [];
-    context.mock.method(Event, 'findByIdAndDelete', async id => {
-        assert.equal(id, event._id.toString());
-        operations.push('delete');
-        return event;
-    });
-    context.mock.method(History, 'create', async data => {
-        assert.equal(data.userId, accountId);
-        assert.equal(data.action, 'Event deleted');
-        operations.push('history');
-    });
-    const result = await dispatch('DELETE', `/events/${event._id}`, { headers: bearer(true) });
-    assert.equal(result.status, 200);
-    assert.deepEqual(result.body, { success: true, message: 'Event deleted successfully' });
-    assert.deepEqual(operations, ['delete', 'history']);
+    const remove = context.mock.method(Event, 'findByIdAndDelete', () => { throw new Error('Unexpected removal'); });
+    const audit = context.mock.method(History, 'create', () => { throw new Error('Unexpected audit'); });
+    const lookup = context.mock.method(usersService, 'getAccountFacts', () => { throw new Error('Unexpected account lookup'); });
+    for (const headers of [{}, bearer(false), bearer(true)]) {
+        assert.equal((await dispatch('DELETE', `/events/${syntheticEventId}`, { headers })).passedThrough, true);
+    }
+    assert.equal(remove.mock.callCount(), 0);
+    assert.equal(audit.mock.callCount(), 0);
+    assert.equal(lookup.mock.callCount(), 0);
 });
 
 test('unmatched routes and methods still fall through to the application 404 handler', async context => {
@@ -323,7 +319,7 @@ test('inactive accounts cannot reach any protected User/Event operation', async 
         for (const [method, url] of [
             ['GET', '/users'], ['GET', '/users/me'], ['PATCH', '/users/me'],
             ['PUT', '/users/me'], ['DELETE', '/users/me'], ['POST', '/events'],
-            ['PATCH', `/events/${syntheticEventId}`], ['DELETE', `/events/${syntheticEventId}`],
+            ['PATCH', `/events/${syntheticEventId}`],
             ['GET', `/events/${syntheticEventId}/history`]
         ]) {
             const result = await dispatch(method, url, { headers: bearer(true) });
@@ -332,7 +328,7 @@ test('inactive accounts cannot reach any protected User/Event operation', async 
     }
 });
 
-test('mounted Event updates use current admin permissions while retaining owner access', async context => {
+test('mounted Event updates reject foreign admins and allow owners with either role', async context => {
     prepare(context);
     let currentAdmin = true;
     context.mock.method(usersService, 'getAccountFacts', async id => ({
@@ -344,14 +340,18 @@ test('mounted Event updates use current admin permissions while retaining owner 
     const audit = context.mock.method(History, 'create', async () => {});
     assert.equal((await dispatch('PATCH', `/events/${event._id}`, {
         headers: bearer(false), body: { title: 'Admin update' }
-    })).status, 200);
+    })).error.errorCode, 'EVENT_FORBIDDEN');
     currentAdmin = false;
     assert.equal((await dispatch('PATCH', `/events/${event._id}`, {
         headers: bearer(true), body: { title: 'Denied' }
-    })).status, 403);
+    })).error.errorCode, 'EVENT_FORBIDDEN');
     event.createdBy = new mongoose.Types.ObjectId(accountId);
     assert.equal((await dispatch('PATCH', `/events/${event._id}`, {
         headers: bearer(false), body: { title: 'Owner update' }
+    })).status, 200);
+    currentAdmin = true;
+    assert.equal((await dispatch('PATCH', `/events/${event._id}`, {
+        headers: bearer(true), body: { title: 'Owner admin update' }
     })).status, 200);
     assert.equal(save.mock.callCount(), 2);
     assert.equal(audit.mock.callCount(), 2);

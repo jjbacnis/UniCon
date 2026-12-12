@@ -49,7 +49,7 @@ const EventSchema = new mongoose.Schema({
     },
     status: {
         type: String,
-        enum: ['published', 'cancelled', 'deleted'],
+        enum: ['published', 'cancelled'],
         default: 'published'
     }
 }, {
@@ -62,7 +62,7 @@ const EventSchema = new mongoose.Schema({
     }
 });
 
-// Infer field, ObjectId reference and timestamp types from the unchanged schema.
+// Infer field, ObjectId reference and timestamp types from the schema.
 const Event = mongoose.model('Event', EventSchema);
 
 export = Event;

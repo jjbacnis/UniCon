@@ -1,3 +1,9 @@
+/**
+ * Application: UniCon
+ * Developer: 301468504 - Vadim Iskakov
+ * Renders password authentication, event maps and owner-managed event forms.
+ */
+
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AttributionControl, Map as MapLibreMap, Marker, NavigationControl, Popup, setWorkerUrl } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
@@ -259,7 +265,6 @@ function EventForm({ event, onSave, onCancel }) {
     {event && <label>Status<select value={form.status} onChange={set('status')}>
       <option value="published">Published</option>
       <option value="cancelled">Cancelled</option>
-      <option value="deleted">Deleted</option>
     </select></label>}
     {error && <p className="err" role="alert">{error}</p>}
     <div className="form-actions">
@@ -269,7 +274,7 @@ function EventForm({ event, onSave, onCancel }) {
   </form>
 }
 
-function EventCard({ event, canEdit, canDelete, onEdit, onDelete }) {
+function EventCard({ event, canEdit, onEdit }) {
   const date = new Date(event.date)
   return <article className="event-card">
     <div className="event-heading">
@@ -279,9 +284,8 @@ function EventCard({ event, canEdit, canDelete, onEdit, onDelete }) {
     <p className="event-date">{Number.isNaN(date.getTime()) ? 'Date unavailable' : date.toLocaleString()}</p>
     {event.location && <p className="event-location">{event.location}</p>}
     <p className="event-description">{event.description}</p>
-    {(canEdit || canDelete) && <div className="form-actions">
-      {canEdit && <button onClick={onEdit}>Edit</button>}
-      {canDelete && <button onClick={onDelete}>Delete</button>}
+    {canEdit && <div className="form-actions">
+      <button onClick={onEdit}>Edit</button>
     </div>}
   </article>
 }
@@ -324,17 +328,6 @@ function Events({ user, onLogout }) {
       ? current.map(event => event._id === saved._id ? saved : event)
       : [saved, ...current])
     setEditing(null)
-  }
-
-  async function deleteEvent(event) {
-    if (!window.confirm(`Delete "${event.title}"?`)) return
-    try {
-      await api.deleteEvent(event._id)
-      setEvents(current => current.filter(item => item._id !== event._id))
-      setError('')
-    } catch (err) {
-      setError(err.message)
-    }
   }
 
   return <div className="app">
@@ -383,14 +376,15 @@ function Events({ user, onLogout }) {
         {loading ? <p role="status">Loading events…</p>
           : matchingEvents.length === 0 ? <p className="muted">{query ? 'No public events match your search.' : 'No events yet. Create the first one.'}</p>
             : <div className="event-list">{matchingEvents.map(event => {
-              const isOwner = String(event.createdBy) === String(user.id || user._id)
+              // UI mirrors ownership for presentation; the backend authorizes every update.
+              const isOwner = typeof event.createdBy === 'string'
+                && /^[0-9a-fA-F]{24}$/.test(event.createdBy)
+                && event.createdBy === (user.id || user._id)
               return <EventCard
                 key={event._id}
                 event={event}
-                canEdit={isOwner || user.admin}
-                canDelete={user.admin}
+                canEdit={isOwner}
                 onEdit={() => setEditing(event)}
-                onDelete={() => deleteEvent(event)}
               />
             })}</div>}
         {!loading && <button className="link" onClick={loadEvents}>Refresh events</button>}

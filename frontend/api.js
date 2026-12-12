@@ -1,3 +1,9 @@
+/**
+ * Application: UniCon
+ * Developer: 301468504 - Vadim Iskakov
+ * Calls the UniCon API and manages the current password-auth client storage.
+ */
+
 const BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
 const store = {
   get: key => localStorage.getItem(key),
@@ -47,6 +53,5 @@ export const api = {
   me: async () => (await req('/users/me')).data,
   events: async () => (await req('/events')).events,
   createEvent: async body => (await req('/events', 'POST', body)).event,
-  updateEvent: async (id, body) => (await req(`/events/${id}`, 'PATCH', body)).event,
-  deleteEvent: id => req(`/events/${id}`, 'DELETE')
+  updateEvent: async (id, body) => (await req(`/events/${id}`, 'PATCH', body)).event
 }

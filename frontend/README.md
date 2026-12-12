@@ -36,15 +36,16 @@ Static cloud hosting: root `frontend`, build `npm ci && npm run build`, publish 
 | events | `GET /api/events` |
 | createEvent | `POST /api/events` |
 | updateEvent | `PATCH /api/events/:id` |
-| deleteEvent | `DELETE /api/events/:id` (admin only) |
 
 Authentication stores JWT and serialized user in localStorage (`token`, `user`), attaches Bearer token when present and reloads self profile at application mount. Logout clears local values; it does not revoke JWT. There is no refresh flow or global 401 handling. Backend 04I now rejects missing/deleted accounts with 401, suspended/unknown states with 403 and uses current DB roles on protected requests. Cached frontend user/admin presentation may lag behind backend decisions. A saved user can remain displayed after a non-401/non-404 me failure; expiration during normal requests does not centrally reset auth. LocalStorage increases token exposure to XSS and is not the recommended future storage choice.
 
 Unauthenticated UI renders the login/register screen; there is no Guest entry even though event read endpoints are public. Registration UI requires both names, whereas backend does not. No profile editor or history interface exists in this branch despite references to profile work elsewhere in Git history.
 
-Events send ISO dates and required lat/lng chosen with the map. Existing events without coordinates stay in lists but cannot have markers. MapLibre GL uses OpenFreeMap Positron/OpenStreetMap attribution and an explicit worker asset. Client search filters the already downloaded full event list by title, location and description. Navigation is component state (Map / Explore events), not URL routing. Event editing is shown for owner/admin; delete is shown for admin and conflicts with Part 2 requirements. Event status badges and responsive CSS exist, but this does not prove final responsive compliance.
+Events send ISO dates and required lat/lng chosen with the map. Existing events without coordinates stay in lists but cannot have markers. MapLibre GL uses OpenFreeMap Positron/OpenStreetMap attribution and an explicit worker asset. Client search filters the already downloaded full event list by title, location and description. Navigation is component state (Map / Explore events), not URL routing. Event editing is shown only for the owner, independently of admin role; backend ownership remains authoritative. Delete UI/API helpers are removed. The status form offers only published/cancelled; cancellation uses the existing update flow and keeps the event in the list. Event status badges and responsive CSS exist, but this does not prove final responsive compliance.
 
 ## Reuse and rewrite
+
+Session 04J removes the Event Delete button/handler/client helper and admin edit override. Owner edits include published/cancelled status changes; cancellation keeps the record in the list with its updated status. Deleted status options/styles are removed without a legacy-data fallback or migration. Build and SSR checks of actual form/card markup pass (two allowed status options, edit visibility, no delete button). SSR uses Vite with HTTP/WebSocket listeners disabled; no browser/interactive/responsive verification is claimed. The existing MapLibre bundle warning remains.
 
 Preserve the separate frontend/backend deployment boundary, public build-time API origin convention, clear loading/error states, accessible labels, date conversion intent and HTTP error status propagation. Replace the monolithic screen/navigation/auth storage and map components in small stages. Remove MapLibre and map-only coordinate UI only after a working event alternative exists and backend contracts are coordinated.
 

@@ -104,7 +104,7 @@ Release gates:
 - Tests: API/validation/authorization and error/log-redaction tests alongside changes; safe DB only where persistence must be proven; both apps/builds. Do not wait for P4 to write tests.
 - Risks: changing responses unnoticed, formatter-wide churn, old frontend delete controls, account status semantics. Any no-delete UI change coordinated without starting new Event domain redesign.
 - Academic: G1, G4-G7, T1-T2.
-- Small sessions / commits: 04A source-root move, 04B authentication, 04C User, 04D Event/history, 04E safe errors/logging, 04F password-auth validation, 04G User validation, 04H Event validation and 04I JWT claims/current-account policies are implemented below. The approved remaining order is 04J Event behavior fixes; 04K DTOs and public/authenticated API boundaries. Keep each independently reviewed and do not merge validation with business/access changes.
+- Small sessions / commits: 04A source-root move, 04B authentication, 04C User, 04D Event/history, 04E safe errors/logging, 04F password-auth validation, 04G User validation, 04H Event validation, 04I JWT claims/current-account policies and 04J Event behavior fixes are implemented below. The approved remaining iteration is 04K DTOs and public/authenticated API boundaries. Keep each independently reviewed and do not merge validation with business/access changes.
 
 ### Session 04A - Backend source root (implemented)
 
@@ -188,9 +188,16 @@ Users exposes a narrow getAccountFacts operation with inclusive _id/email/status
 
 Verification: backend typecheck, normal build, isolated clean-output build with 30 matching runtime files, all 190 database-free tests and frontend build pass (existing chunk warning). Fourteen added tests cover claims/NumericDates, verification and persistence short-circuiting, exact projection/lean, role grants/revocations, email changes, every protected route's inactive-account denial, owner/admin behavior, safe HTTP errors/logging and lookup counts/failures. Import/startup tests retain mocked DB/listener effects; no real DB, network listener, browser/proxy or watch check. Account state is checked per request, not atomically with subsequent writes. Session architecture/OTP/refresh/revocation remain P5, non-atomic legacy password/profile writes remain an accepted limitation until replacement, and Event behavior/DTO boundaries remain 04J/04K. Proposed commit: `feat(auth): validate claims and enforce current account policies`.
 
+### Session 04J - Event behavior fixes (implemented)
+
+Enforce owner-only Event editing in a shared policy called from the service; admin cannot edit foreign Events and missing/malformed owners deny access. Use catalog EVENT_NOT_FOUND (404) for missing detail/update and EVENT_FORBIDDEN (403) for denied edits while malformed IDs remain 400. Remove the Event DELETE route/controller/service and client Delete button/handler/helper; all DELETE calls fall through to safe 404 without database work. Keep current-account checks and admin-only history.
+
+Owner-approved adjustment: remove deleted from the Mongoose enum, Zod schemas, inferred TypeScript types and frontend options/styles. Only published/cancelled remain until P8. This version will not import old Event records; no legacy handling, migration/backfill or compatibility layer is introduced and no existing MongoDB records are changed. Cancellation uses the existing PATCH path, retaining identity, ownership, details and history with one appended Event updated record. New lifecycle/transition rules, detailed/atomic history, history audiences and DTO/public boundaries remain separate work.
+
+Verification: all 191 database-free tests, typecheck, backend normal and isolated clean-output build (30 matching runtime files), frontend build and actual Event form/card SSR checks pass. Four obsolete deletion cases are removed and five regressions added for invalid ownership, cancellation preservation, removed DELETE, controlled HTTP errors and rejected deleted status. Existing owner/admin/schema cases are updated for the intended rule changes. SSR checks have HTTP/WebSocket listeners disabled; no browser/responsive/live proxy/watch check or real DB/data migration was performed. Existing MapLibre warning remains. Proposed commit: `fix(events): enforce owner-only edits and remove deletion`.
+
 ### Approved next P3 iterations
 
-- **04J — Event Behavior Fixes:** missing-detail 404, owner-only editing, removal of physical Event deletion and coordinated legacy UI behavior.
 - **04K — DTOs & Public/Authenticated API Boundary:** explicit allowlist response mappers and separate public/authenticated surfaces without leaking identity/internal fields.
 
 ## P4 - Testing infrastructure, ESLint, Prettier and CI

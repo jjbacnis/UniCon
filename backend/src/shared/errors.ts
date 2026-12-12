@@ -15,6 +15,8 @@ const errorDetails = {
     ACCOUNT_INACTIVE: { status: 403, message: 'Account access denied' },
     ADMIN_REQUIRED: { status: 403, message: 'Administrator access required' },
     USER_NOT_FOUND: { status: 404, message: 'User not found' },
+    EVENT_NOT_FOUND: { status: 404, message: 'Event not found' },
+    EVENT_FORBIDDEN: { status: 403, message: 'Not authorized' },
     ROUTE_NOT_FOUND: { status: 404, message: 'Not Found' },
     INVALID_INPUT: { status: 400, message: 'Invalid request data' },
     DUPLICATE_RESOURCE: { status: 409, message: 'Resource already exists' },

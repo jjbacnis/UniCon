@@ -13,7 +13,7 @@ const service = require('../dist/modules/events/events.service');
 const historyService = require('../dist/modules/event-history/event-history.service');
 const createController = require('../dist/modules/events/events.controller');
 
-for (const operation of ['getEvents', 'getEventById', 'createEvent', 'updateEvent', 'deleteEvent', 'getEventHistory']) {
+for (const operation of ['getEvents', 'getEventById', 'createEvent', 'updateEvent', 'getEventHistory']) {
     test(`HTTP ${operation} delegates input and preserves its successful response`, async context => {
         const log = context.mock.method(console, 'log', () => {});
         const eventId = 'synthetic-event';
@@ -26,7 +26,6 @@ for (const operation of ['getEvents', 'getEventById', 'createEvent', 'updateEven
             getEventById: { args: [eventId], value: event, body: { success: true, event } },
             createEvent: { args: [input, actor], value: event, body: { success: true, event } },
             updateEvent: { args: [eventId, input, actor], value: { kind: 'updated', event }, body: { success: true, event } },
-            deleteEvent: { args: [eventId, actor], value: event, body: { success: true, message: 'Event deleted successfully' } },
             getEventHistory: { args: [eventId], value: history, body: { success: true, history } }
         };
         const scenario = scenarios[operation];
@@ -52,27 +51,26 @@ for (const operation of ['getEvents', 'getEventById', 'createEvent', 'updateEven
     });
 }
 
-test('HTTP maps missing/forbidden mutation outcomes without forwarding an error', async () => {
+test('HTTP forwards missing/forbidden mutation outcomes to the central catalog', async () => {
     for (const [operation, value, status, message] of [
         ['updateEvent', { kind: 'not-found' }, 404, 'Event not found'],
-        ['updateEvent', { kind: 'forbidden' }, 403, 'Not authorized'],
-        ['deleteEvent', null, 404, 'Event not found']
+        ['updateEvent', { kind: 'forbidden' }, 403, 'Not authorized']
     ]) {
         const controller = createController({ [operation]: async () => value });
-        let actualStatus = 200;
-        let body;
+        const errors = [];
         await controller[operation]({ actor: { id: 'synthetic-user', admin: false }, params: { id: 'synthetic-event' }, body: {} }, {
             locals: { validated: { body: {}, params: { id: 'synthetic-event' }, query: {} } },
-            status(code) { actualStatus = code; return this; },
-            json(value) { body = value; return this; }
-        }, () => { throw new Error('Unexpected error forwarding'); });
-        assert.equal(actualStatus, status);
-        assert.deepEqual(body, { success: false, message });
+            json() { throw new Error('Unexpected response'); }
+        }, error => errors.push(error));
+        assert.equal(errors.length, 1);
+        assert.equal(errors[0].status, status);
+        assert.equal(errors[0].message, message);
+        assert.equal(errors[0].errorCode, value.kind === 'not-found' ? 'EVENT_NOT_FOUND' : 'EVENT_FORBIDDEN');
     }
 });
 
 test('all Event HTTP handlers forward the same service failure once without a response', async () => {
-    for (const operation of ['getEvents', 'getEventById', 'createEvent', 'updateEvent', 'deleteEvent', 'getEventHistory']) {
+    for (const operation of ['getEvents', 'getEventById', 'createEvent', 'updateEvent', 'getEventHistory']) {
         const failure = new Error('Synthetic Event operation failure');
         const controller = createController({ [operation]: async () => { throw failure; } });
         const errors = [];
@@ -90,16 +88,17 @@ test('all Event HTTP handlers forward the same service failure once without a re
     }
 });
 
-test('Event service retains owner/admin decisions before save and audit', async context => {
+test('Event service enforces owner-only edits before save and audit', async context => {
     const owner = new mongoose.Types.ObjectId();
     const event = new Event({ title: 'Synthetic event', createdBy: owner });
     context.mock.method(Event, 'findById', async () => event);
     const save = context.mock.method(event, 'save', async () => event);
     const audit = context.mock.method(historyService, 'appendHistory', async () => {});
     assert.deepEqual(await service.updateEvent('synthetic-event', {}, { id: 'foreign-actor', admin: false }), { kind: 'forbidden' });
+    assert.deepEqual(await service.updateEvent('synthetic-event', {}, { id: 'foreign-actor', admin: true }), { kind: 'forbidden' });
     assert.equal(save.mock.callCount(), 0);
     assert.equal(audit.mock.callCount(), 0);
-    for (const actor of [{ id: owner.toString() }, { id: 'foreign-actor', admin: true }]) {
+    for (const actor of [{ id: owner.toString() }, { id: owner.toString(), admin: true }]) {
         const result = await service.updateEvent('synthetic-event', {}, actor);
         assert.equal(result.kind, 'updated');
         assert.equal(result.event, event);
@@ -110,12 +109,10 @@ test('Event service retains owner/admin decisions before save and audit', async 
 
 test('missing mutations retain lookup-before-actor handling and do not append history', async context => {
     context.mock.method(Event, 'findById', async () => null);
-    context.mock.method(Event, 'findByIdAndDelete', async () => null);
     const audit = context.mock.method(historyService, 'appendHistory', async () => {
         throw new Error('Unexpected history');
     });
     assert.deepEqual(await service.updateEvent('missing-event', {}, undefined), { kind: 'not-found' });
-    assert.equal(await service.deleteEvent('missing-event', undefined), null);
     assert.equal(audit.mock.callCount(), 0);
 });
 

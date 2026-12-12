@@ -6,7 +6,7 @@
  *  - Auth: register and login (public).
  *  - Users: all routes need a token; listing all users also needs admin.
  *  - Events: listing and viewing are public; create and update need a
- *    token; delete needs a token and admin.
+ *    current-account authentication; history also needs admin. Editing is owner-only.
  */
 
 import express = require('express');

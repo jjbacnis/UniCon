@@ -11,6 +11,7 @@ const { IncomingMessage, ServerResponse } = require('node:http');
 const mongoose = require('mongoose');
 const jwt = require('jsonwebtoken');
 const Event = require('../dist/modules/events/events.model');
+const History = require('../dist/modules/event-history/event-history.model');
 const User = require('../dist/modules/users/users.model');
 const usersService = require('../dist/modules/users/users.service');
 const loadAccountFacts = usersService.getAccountFacts;
@@ -203,14 +204,14 @@ test('real body-parser failures use safe messages and one completion log', async
     assert.equal(JSON.stringify(logs).includes(sentinel), false);
 });
 
-test('missing Event remains a safe 500 while wrong credential types are rejected as 400', async context => {
+test('missing Event returns a catalog 404 while wrong credential types are rejected as 400', async context => {
     const logs = captureLogs(context);
     const app = createApplication({ JWT_SECRET: secret });
     context.mock.method(Event, 'findById', async () => null);
-    assertError(await dispatch(app, { url: '/api/events/000000000000000000000001' }), 500, 'Internal server error');
+    assertError(await dispatch(app, { url: '/api/events/000000000000000000000001' }), 404, 'Event not found');
     assertError(await dispatch(app, { method: 'POST', url: '/api/auth/login', body: '{"email":42,"password":"synthetic-password"}' }), 400, 'Invalid request data');
     assert.equal(logs.length, 2);
-    assert.deepEqual(logs.map(record => record.errorCode), ['INTERNAL_ERROR', 'INVALID_INPUT']);
+    assert.deepEqual(logs.map(record => record.errorCode), ['EVENT_NOT_FOUND', 'INVALID_INPUT']);
 });
 
 test('successful login and Event reads log neither account credentials nor content', async context => {
@@ -430,4 +431,65 @@ test('mounted authentication uses real projected account lookup once and no hydr
     assertError(await dispatch(app, { url: '/api/users', headers }), 401, 'Authentication required');
     assert.equal(lookup.mock.callCount(), 4);
     assert.equal(list.mock.callCount(), 1);
+});
+
+test('removed Event DELETE returns safe route 404 for every role without database operations', async context => {
+    const logs = captureLogs(context);
+    const app = createApplication({ JWT_SECRET: secret });
+    const account = context.mock.method(usersService, 'getAccountFacts', () => { throw new Error('Unexpected lookup'); });
+    const remove = context.mock.method(Event.collection, 'findOneAndDelete', () => { throw new Error('Unexpected delete'); });
+    const audit = context.mock.method(History, 'create', () => { throw new Error('Unexpected history'); });
+    for (const admin of [undefined, false, true]) {
+        const headers = admin === undefined ? {} : {
+            authorization: `Bearer ${jwt.sign({ id: accountId, email: 'student@example.invalid', admin }, secret, { expiresIn: '20m' })}`
+        };
+        assertError(await dispatch(app, { method: 'DELETE', url: `/api/events/${accountId}`, headers }), 404, 'Not Found');
+        assert.equal(logs.at(-1).errorCode, 'ROUTE_NOT_FOUND');
+    }
+    assert.equal(account.mock.callCount(), 0);
+    assert.equal(remove.mock.callCount(), 0);
+    assert.equal(audit.mock.callCount(), 0);
+    assert.equal(logs.length, 3);
+});
+
+test('Event errors distinguish malformed ID, missing record and forbidden ownership safely', async context => {
+    const logs = captureLogs(context, true);
+    const app = createApplication({ JWT_SECRET: secret });
+    const token = jwt.sign({ id: accountId, email: 'student@example.invalid', admin: true }, secret, { expiresIn: '20m' });
+    const headers = { authorization: `Bearer ${token}` };
+    let event = null;
+    const lookup = context.mock.method(Event, 'findById', async () => event);
+    const audit = context.mock.method(History, 'create', () => { throw new Error('Unexpected history'); });
+    assertError(await dispatch(app, { url: '/api/events/not-an-id' }), 400, 'Invalid request data');
+    assert.equal(lookup.mock.callCount(), 0);
+    assertError(await dispatch(app, { method: 'PATCH', url: `/api/events/${accountId}`, headers, body: '{}' }),
+        404, 'Event not found');
+    event = new Event({ title: sentinel, createdBy: new mongoose.Types.ObjectId() });
+    const save = context.mock.method(event, 'save', () => { throw new Error('Unexpected save'); });
+    assertError(await dispatch(app, { method: 'PATCH', url: `/api/events/${accountId}`, headers, body: '{}' }),
+        403, 'Not authorized');
+    assert.deepEqual(logs.map(record => record.errorCode), ['INVALID_INPUT', 'EVENT_NOT_FOUND', 'EVENT_FORBIDDEN']);
+    assert.equal(save.mock.callCount(), 0);
+    assert.equal(audit.mock.callCount(), 0);
+    assert.equal(JSON.stringify(logs).includes(sentinel), false);
+});
+
+test('deleted Event status is rejected for create/update before feature persistence', async context => {
+    const logs = captureLogs(context);
+    const app = createApplication({ JWT_SECRET: secret });
+    const token = jwt.sign({ id: accountId, email: 'student@example.invalid', admin: false }, secret, { expiresIn: '20m' });
+    const headers = { authorization: `Bearer ${token}` };
+    const create = context.mock.method(Event, 'create', () => { throw new Error('Unexpected create'); });
+    const lookup = context.mock.method(Event, 'findById', () => { throw new Error('Unexpected lookup'); });
+    const audit = context.mock.method(History, 'create', () => { throw new Error('Unexpected audit'); });
+    for (const [method, url, input] of [
+        ['POST', '/api/events', { title: 'Synthetic', description: 'Details', date: '2030-01-15T18:00:00Z', lat: 43, lng: -79, status: 'deleted' }],
+        ['PATCH', `/api/events/${accountId}`, { status: 'deleted' }]
+    ]) {
+        assertError(await dispatch(app, { method, url, headers, body: JSON.stringify(input) }), 400, 'Invalid request data');
+    }
+    assert.equal(create.mock.callCount(), 0);
+    assert.equal(lookup.mock.callCount(), 0);
+    assert.equal(audit.mock.callCount(), 0);
+    assert.deepEqual(logs.map(record => record.errorCode), ['INVALID_INPUT', 'INVALID_INPUT']);
 });

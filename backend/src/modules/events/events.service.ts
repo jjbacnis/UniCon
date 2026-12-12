@@ -12,7 +12,7 @@ import type { CurrentActor } from '../../shared/authorization';
 
 type EventDocument = ReturnType<typeof Event.hydrate>;
 
-type EventActorContext = Pick<CurrentActor, 'id' | 'admin'>;
+type EventActorContext = Pick<CurrentActor, 'id'>;
 
 // Keep the command boundary defensive even when the service is called outside HTTP routing.
 function allowedEventFields(input: UpdateEventInput): Record<string, unknown> {
@@ -61,7 +61,6 @@ async function updateEvent(
         return { kind: 'forbidden' };
     }
 
-    // The owner-or-admin rule remains until the separately reviewed 04J change.
     Object.assign(event, allowedEventFields(input));
     await event.save();
     await historyService.appendHistory({
@@ -70,18 +69,8 @@ async function updateEvent(
     return { kind: 'updated', event };
 }
 
-async function deleteEvent(eventId: string, actor: EventActorContext): Promise<EventDocument | null> {
-    // Physical deletion remains only for parity; removal is a separate reviewed fix.
-    const event = await Event.findByIdAndDelete(eventId);
-    if (!event) return null;
-    await historyService.appendHistory({
-        eventId: event._id, actorId: actor.id, action: 'Event deleted'
-    });
-    return event;
-}
-
 async function getEventHistory(eventId: string) {
     return await historyService.getEventHistory(eventId);
 }
 
-export = { getEvents, getEventById, createEvent, updateEvent, deleteEvent, getEventHistory };
+export = { getEvents, getEventById, createEvent, updateEvent, getEventHistory };

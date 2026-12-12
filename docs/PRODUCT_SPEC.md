@@ -95,6 +95,8 @@ Context menu is permission/type-aware: edit, copy link, archive, remove from wal
 
 ## Events and lifecycle
 
+04J implementation decision: the current Event model accepts only published/cancelled. The deleted Event status and physical deletion are removed. Old Event records are not being imported; no migration, legacy-status handling or compatibility layer is required. Existing database records must not be modified as part of this schema change. Target architecture/product rules take priority over unnecessary old-model compatibility. Full Event lifecycle remains P8.
+
 Event visibility is independent of Feed eligibility: a public Event can be absent from Feed/Wall and still be accessible through Event listing/details. Future Events Hub and interactive map may read Events independently, but are not current-release requirements. Exact inclusion/placement rules will be agreed before Feed implementation.
 
 Create/edit: title, description, text location, start date/time, duration/end, optional capacity, tags, check-in enabled and visibility. Times must be consistent and timezone handling explicit. Proposed statuses Upcoming, Ongoing, Completed, Cancelled; a stored status field is academically required. Stored-versus-derived lifecycle approach is an architectural decision.

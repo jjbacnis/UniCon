@@ -13,17 +13,17 @@ History shows incremental auth/security/comments/event/frontend work, event audi
 | Finding | Impact / proposed response |
 | --- | --- |
 | Public Event.find/findById serializes createdBy and all schema fields; no visibility/status filtering or pagination | Privacy leak under target rules, future fields exposed by default; separate public queries and explicit DTO allowlists |
-| Admin can physically delete Event and edit others | Coursework conflict; remove user delete operation, use cancel and owner-only field changes |
-| 04H restricts Event writes to validated mutable fields and a service allowlist | Ownership/internal field injection is closed; legacy Event status/admin override/delete/lifecycle behavior still needs 04J/P8 |
+| 04J implements owner-only Event edits and removes physical deletion | Admin cannot override ownership; cancellation preserves Event/history |
+| 04H restricts Event writes to validated mutable fields and a service allowlist | Ownership/internal field injection is closed; 04J removes deleted status/admin override/delete; full lifecycle remains P8 |
 | 04I validates JWT claims and resolves current account/role facts | Missing/deleted/inactive accounts fail closed; per-request DB snapshots do not implement server sessions/revocation or atomic concurrent authorization |
 | localStorage token, client-only logout, no refresh/revocation | XSS-readable credential and no immediate logout invalidation; review session alternatives below |
 | Unrestricted cors(), missing auth rate limits; auth/User/Event request validation implemented in 04F-04H | Safe origin policy and throttles still pending |
 | 04E implements safe request errors and lifecycle logging; Morgan/controller raw logging removed | Fixed messages and genuine library categories; UUID correlation and one allowlisted completion/abort record; claims/account policies implemented in 04I; DTO/privacy and broader access hardening remain pending |
 | Event and history writes independent | Partial success and missing audit; transactional services with retry-safe operations |
 | History generic action/userId only, admin-only and no GUI | Incomplete actor/change evidence and access; snapshots/diffs and authorized history screen |
-| getEventById reads event.title before null check | Missing well-formed ID may return 500 instead of 404; fix with regression test in coding phase |
+| 04J maps missing Event to catalog 404 | Malformed IDs remain 400; no null-read TypeError |
 | Unbounded queries and no feature indexes | Excess response size and weak pagination; access-aware cursor queries/indexes |
-| Required map coordinates, old status enum, no end/participation | Contracts incompatible with Part 2; deliberate API/data transition, never silent schema replacement |
+| Required map coordinates, published/cancelled statuses, no end/participation | Full Event lifecycle remains P8; old Event data will not be migrated or supported |
 | User serializer includes qrToken/admin/status; me update allows email without re-verification | Internal fields and account lifecycle need explicit DTO/verified-email flow |
 | Sync bcrypt, permissive email type/format handling, partial two-step password/profile update | Event-loop cost and non-atomic changes; preserve during migration, isolate in auth redesign |
 | Startup configuration/database guards implemented in 03A-03B; no readiness/shutdown | Target/name mismatches fail before connection; grants, lifecycle and deployment verification remain necessary |
@@ -99,6 +99,16 @@ req.auth contains verified token snapshots; req.actor is independently construct
 Users controllers use current actor IDs; Event controllers/services receive a typed actor and the existing owner-or-admin update policy uses boolean admin strictly. Token email/admin are never current authorization facts. Admin grant/revocation and email changes are covered with unchanged JWTs. Account facts are a per-request snapshot, not transactional authorization or server-session validation. No server-session model, refresh, OTP, onboarding, DTO or Event behavior redesign is introduced. 04J remains responsible for owner-only editing, no physical Event deletion and missing-detail 404; 04K for response/public boundaries. Existing non-atomic password/profile and Event/history writes remain.
 
 Typecheck, normal and isolated clean-output backend builds, all 190 database-free tests and frontend build pass (existing MapLibre warning). Narrow projection/lean and real Express middleware/error paths are exercised with mocked persistence and in-memory streams. No real database or network listener is used; no browser/proxy/watch check is asserted.
+
+## Session 04J - Event ownership, no deletion and two statuses
+
+Event editing is owner-only through the shared policy and Event service; administrative role does not grant access to foreign Events. Missing or malformed stored ownership fails closed. Missing detail/update uses EVENT_NOT_FOUND 404; denied updates use EVENT_FORBIDDEN 403 through the central handler. Invalid IDs remain 400. Public read serialization/filtering remains unchanged until 04K.
+
+The Event DELETE route, controller handler and service command are removed, along with all frontend delete controls/helper. DELETE falls through to safe route 404 without account/persistence calls. Mongoose and Zod accept published/cancelled only and their inferred TypeScript types exclude deleted. Frontend status options/styles match; only the owner sees Edit. Cancellation preserves Event identity/details and existing audit records through the existing update flow. History remains admin-only, generic Event updated audit entries and independent non-atomic writes are retained pending later work.
+
+Owner decision: this version will not import old Event data. No legacy-status processing, migration, compatibility layer or database cleanup is needed or authorized. Future compatibility work needs a concrete requirement rather than an assumed old-model obligation. Full Event lifecycle remains P8; DTO/public boundaries remain 04K. Existing user-account deleted state is unrelated and unchanged.
+
+Verification: 191 database-free tests, backend typecheck/normal and isolated clean-output build (30 matching runtime files), frontend build and actual Event form/card SSR checks pass. SSR uses no HTTP/WebSocket listeners; it is not a browser or responsive UI test. Existing MapLibre warning remains. No real database, data migration or live HTTP/proxy/watch check was used.
 
 ## Significant decisions and retained alternatives
 
