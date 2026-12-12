@@ -1,33 +1,53 @@
 # UniCon frontend
 
+## Current Part 1 application
+
+React 18.3.1, Vite 5.4.2 and JavaScript ES modules. The existing map-oriented interface will be substantially rewritten for Part 2; social feed, profiles, OTP and messaging are design/planning material, not current functionality.
+
+Files: `main.jsx` mounts `App.jsx` with StrictMode and global `styles.css`; `index.html` contains page metadata and an external Google Fonts link. `App.jsx` contains authentication, navigation state, map, location picker, forms and event cards in one file. `api.js` wraps fetch and localStorage. No router, server cache, responsive framework, frontend tests or TypeScript setup is installed.
+
 ## Run locally
 
 ```sh
-npm install
+npm ci
+# Create .env from .env.example privately only if it does not already exist.
 npm run dev
 ```
 
-The Vite development server proxies `/api` requests to `http://localhost:3000`, the backend's default port.
+Run in `frontend/`; backend must run separately. Vite proxies `/api/` requests to `http://localhost:3000`. Current example contains empty `VITE_API_URL`, so requests use the proxy. Use the printed Vite URL (usually port 5173). Non-default backend ports require a future proxy change; none was made here.
 
-## Deploy
+`VITE_API_URL` may instead be set to the public backend origin, without `/api`; the client appends `/api` and removes one trailing slash. Vite variables are build-time public data. Never put credentials or signing keys in them. Changing production API URL requires rebuilding.
 
-- Build command: `npm install && npm run build`
-- Publish directory: `dist`
-- Set `VITE_API_URL` to the backend origin, such as `https://your-backend.onrender.com`.
-- Configure the backend's CORS policy to allow the deployed frontend origin.
+## Scripts and deployment
 
-## Backend API
+- `npm run dev`: Vite development server.
+- `npm run build`: production bundle in `dist`.
+- `npm run preview`: `vite preview --host --port $PORT`; requires a valid shell `PORT`. For local explicit use, `PORT=4173 npm run preview` after building. This is a preview server, not the production hosting plan.
 
-The frontend uses the routes defined by the backend:
+Static cloud hosting: root `frontend`, build `npm ci && npm run build`, publish `dist`, set `VITE_API_URL` to backend origin and configure backend CORS for frontend origin. This preserves useful existing deployment guidance while using lockfile installation. No deployment was performed or verified. Add SPA fallback to index.html when real routes are introduced. Current development proxy is not included in production output.
 
-- `POST /api/auth/register` with `{ firstName, lastName, email, password }`
-- `POST /api/auth/login` with `{ email, password }`
-- `GET /api/users/me` to load the authenticated user's profile
-- `GET /api/events` to list events
-- `POST /api/events` with `{ title, description, location, date, status, lat, lng }`
-- `PATCH /api/events/:id` to update an event
-- `DELETE /api/events/:id` to delete an event (admin only)
+## Current API and authentication
 
-Authenticated requests send the JWT in the `Authorization: Bearer <token>` header. Event dates are sent as ISO date strings. Event coordinates are selected on the map and stored as latitude (`lat`) and longitude (`lng`). Older events without coordinates remain visible in the list but do not appear as map markers until updated with a pin.
+| Client helper | Backend call |
+| --- | --- |
+| register | `POST /api/auth/register` with firstName, lastName, email, password |
+| login | `POST /api/auth/login` with email, password |
+| me | `GET /api/users/me` |
+| events | `GET /api/events` |
+| createEvent | `POST /api/events` |
+| updateEvent | `PATCH /api/events/:id` |
+| deleteEvent | `DELETE /api/events/:id` (admin only) |
 
-After login, the public event map fills the viewport below the navbar and supports searching event titles, places, and descriptions. The separate Explore events page is available from the navbar. The map uses MapLibre GL with OpenFreeMap's Positron light style; the style provides OpenStreetMap attribution and requires no API key.
+Authentication stores JWT and serialized user in localStorage (`token`, `user`), attaches Bearer token when present and reloads self profile at application mount. Logout clears local values; it does not revoke JWT. There is no refresh flow or global 401 handling. A saved user can remain displayed after a non-401/non-404 me failure; expiration during normal requests does not centrally reset auth. LocalStorage increases token exposure to XSS and is not the recommended future storage choice.
+
+Unauthenticated UI renders the login/register screen; there is no Guest entry even though event read endpoints are public. Registration UI requires both names, whereas backend does not. No profile editor or history interface exists in this branch despite references to profile work elsewhere in Git history.
+
+Events send ISO dates and required lat/lng chosen with the map. Existing events without coordinates stay in lists but cannot have markers. MapLibre GL uses OpenFreeMap Positron/OpenStreetMap attribution and an explicit worker asset. Client search filters the already downloaded full event list by title, location and description. Navigation is component state (Map / Explore events), not URL routing. Event editing is shown for owner/admin; delete is shown for admin and conflicts with Part 2 requirements. Event status badges and responsive CSS exist, but this does not prove final responsive compliance.
+
+## Reuse and rewrite
+
+Preserve the separate frontend/backend deployment boundary, public build-time API origin convention, clear loading/error states, accessible labels, date conversion intent and HTTP error status propagation. Replace the monolithic screen/navigation/auth storage and map components in small stages. Remove MapLibre and map-only coordinate UI only after a working event alternative exists and backend contracts are coordinated.
+
+Planned foundation: React/Vite TypeScript, actual routing, shared auth forms for AuthPage/AuthModal, feature folders, publication/event cards with distinct public/authenticated data, reusable layouts and avatar cropper, server cache and explicit privacy states. Framework and dependency choices remain proposals in [Architecture](../docs/ARCHITECTURE.md). See [Product specification](../docs/PRODUCT_SPEC.md) and [Implementation plan](../docs/IMPLEMENTATION_PLAN.md).
+
+Session 01 inspected source and lockfiles; no dependency installation, build, tests, application startup or backend/database requests were performed.
