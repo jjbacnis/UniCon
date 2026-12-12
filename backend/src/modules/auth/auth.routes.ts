@@ -8,12 +8,14 @@ import express = require('express');
 import createAuthController = require('./auth.controller');
 import createAuthService = require('./auth.service');
 import type { Environment } from '../../config/environment';
+import { validateRequest } from '../../middleware/validate-request';
+import { signInRequestSchema, registrationRequestSchema } from './auth.validation';
 
 function createAuthRouter(config: Pick<Environment, 'JWT_SECRET'>): express.Router {
     const router = express.Router();
     const controller = createAuthController(createAuthService(config));
-    router.post('/register', controller.register);
-    router.post('/login', controller.signin);
+    router.post('/register', validateRequest(registrationRequestSchema), controller.register);
+    router.post('/login', validateRequest(signInRequestSchema), controller.signin);
     return router;
 }
 

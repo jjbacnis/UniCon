@@ -104,7 +104,7 @@ Release gates:
 - Tests: API/validation/authorization and error/log-redaction tests alongside changes; safe DB only where persistence must be proven; both apps/builds. Do not wait for P4 to write tests.
 - Risks: changing responses unnoticed, formatter-wide churn, old frontend delete controls, account status semantics. Any no-delete UI change coordinated without starting new Event domain redesign.
 - Academic: G1, G4-G7, T1-T2.
-- Small sessions / commits: 04A source-root move (implemented below); subsequent independently reviewed iterations extract existing feature modules before validation/errors and legacy ownership/account/no-delete fixes with matching current UI controls. 04B authentication, 04C User and 04D Event/history extractions are implemented below; 04E safe errors/logging is implemented below; request validation and access/domain behavior fixes remain subsequent iterations.
+- Small sessions / commits: 04A source-root move (implemented below); subsequent independently reviewed iterations extract existing feature modules before validation/errors and legacy ownership/account/no-delete fixes with matching current UI controls. 04B authentication, 04C User and 04D Event/history extractions are implemented below; 04E safe errors/logging is implemented below; 04F password-auth validation is implemented below; User/Event validation and access/domain behavior fixes remain subsequent iterations.
 
 ### Session 04A - Backend source root (implemented)
 
@@ -153,6 +153,16 @@ Remove Morgan middleware and per-controller account/content/error logs, retainin
 Verification: typecheck, build from an absent dist and 142 database-free tests pass; frontend build passes with its existing bundle warning. Sixteen new HTTP/privacy/lifecycle cases use real Express/parser behavior over in-memory HTTP streams and mocked lifecycle events; no network listener or real DB is used. Regression expectations for duplicate-error mutation and controller logging are updated. Output contains twenty-four runtime files, no test/env copies. No live proxy/browser or watch verification. Models, routes, request validation, authorization decisions, DTOs, lifecycle, startup/env and dependencies/frontend remain unchanged. No commit/push or automatic continuation.
 
 Proposed commit: `fix(api): centralize safe errors and request logging`.
+
+### Session 04F - Auth request schemas and parsed input (implemented)
+
+Add src/middleware/validate-request.ts and src/modules/auth/auth.validation.ts using the installed Zod. Parse body/params/query into typed res.locals.validated without modifying raw sources. Controllers consume parsed locals only and fail with INTERNAL_ERROR if validation is missing. Service input types derive from parsed schema outputs; defensive credential checks and forced non-admin registration remain.
+
+Strict login/register allowlists reject unknown body fields and nonempty params/query. Email is trimmed/lowercased and checked for syntax without institution/domain or dot/plus rules. Registration password is a string with minimum length six; login password is a nonempty string without the registration minimum. Passwords are never trimmed/coerced. Names remain optional strings; login accepts the current frontend's name fields and removes them from service input. Invalid requests return safe 400 INVALID_INPUT before services/persistence; raw Zod inputs/issues/causes are discarded. Missing-credential HTTP errors now use the generic validation message, while direct service checks retain CREDENTIALS_REQUIRED. Success envelopes are unchanged.
+
+Verification: typecheck, build from an absent dist and 155 database-free tests pass; frontend build passes with the existing chunk warning. Thirteen added cases cover schemas, typed parsed-data flow, service non-admin defense and in-memory HTTP validation/frontend compatibility; invalid requests cause no User lookup/save calls. Validation data does not leak into errors/logs. Clean output has twenty-six runtime files without tests/env. Existing regressions are updated for intentional validation changes. No real DB, network listener, live proxy/browser or watch check. No JWT/account/authorization, User/Event validation, DTO/schema/lifecycle, environment, dependency or frontend changes. No commit/push or automatic continuation.
+
+Proposed commit: `feat(auth): validate legacy authentication requests`.
 
 ## P4 - Testing infrastructure, ESLint, Prettier and CI
 

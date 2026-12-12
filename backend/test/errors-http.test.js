@@ -83,7 +83,7 @@ test('server IDs replace client headers and controlled errors preserve the exist
     context.mock.method(User, 'findById', async () => null);
     const token = jwt.sign({ id: 'synthetic-user', admin: false }, secret);
     const cases = [
-        [{ method: 'POST', url: '/api/auth/login', body: '{}' }, 400, 'Email and password are required', 'CREDENTIALS_REQUIRED'],
+        [{ method: 'POST', url: '/api/auth/login', body: '{}' }, 400, 'Invalid request data', 'INVALID_INPUT'],
         [{ url: '/api/users/me' }, 401, 'Authentication required', 'AUTHENTICATION_REQUIRED'],
         [{ url: '/api/users/me', headers: { authorization: 'Bearer invalid-token' } }, 401, 'Invalid or expired token', 'INVALID_TOKEN'],
         [{ url: '/api/users', headers: { authorization: `Bearer ${token}` } }, 403, 'Administrator access required', 'ADMIN_REQUIRED'],
@@ -197,14 +197,14 @@ test('real body-parser failures use safe messages and one completion log', async
     assert.equal(JSON.stringify(logs).includes(sentinel), false);
 });
 
-test('missing Event and wrong credential types remain safe 500 without new validation or lifecycle behavior', async context => {
+test('missing Event remains a safe 500 while wrong credential types are rejected as 400', async context => {
     const logs = captureLogs(context);
     const app = createApplication({ JWT_SECRET: secret });
     context.mock.method(Event, 'findById', async () => null);
     assertError(await dispatch(app, { url: '/api/events/000000000000000000000001' }), 500, 'Internal server error');
-    assertError(await dispatch(app, { method: 'POST', url: '/api/auth/login', body: '{"email":42,"password":"synthetic-password"}' }), 500, 'Internal server error');
+    assertError(await dispatch(app, { method: 'POST', url: '/api/auth/login', body: '{"email":42,"password":"synthetic-password"}' }), 400, 'Invalid request data');
     assert.equal(logs.length, 2);
-    assert.ok(logs.every(record => record.errorCode === 'INTERNAL_ERROR'));
+    assert.deepEqual(logs.map(record => record.errorCode), ['INTERNAL_ERROR', 'INVALID_INPUT']);
 });
 
 test('successful login and Event reads log neither account credentials nor content', async context => {
@@ -225,4 +225,83 @@ test('successful login and Event reads log neither account credentials nor conte
         assert.deepEqual(Object.keys(record).sort(), ['durationMs', 'event', 'method', 'outcome', 'requestId', 'statusCode']);
         assert.equal(record.outcome, 'completed');
     }
+});
+
+test('invalid auth bodies/queries fail before persistence and produce only safe validation logs', async context => {
+    const logs = captureLogs(context);
+    const app = createApplication({ JWT_SECRET: secret });
+    const lookup = context.mock.method(User, 'findOne', () => { throw new Error('Unexpected database lookup'); });
+    const save = context.mock.method(User.prototype, 'save', () => { throw new Error('Unexpected database save'); });
+    const valid = { email: 'student@example.invalid', password: sentinel };
+    const bodies = [undefined, null, [], {}, { ...valid, email: 42 }, { ...valid, email: { $ne: '' } },
+        { ...valid, email: sentinel }, { ...valid, password: 123456 }, { ...valid, password: null },
+        { ...valid, password: '' }, { ...valid, admin: true }, { ...valid, status: 'active' },
+        { ...valid, hashed_password: sentinel }, { ...valid, [sentinel]: sentinel }, { ...valid, firstName: null }];
+    let requests = 0;
+    for (const url of ['/api/auth/login', '/api/auth/register']) {
+        for (const body of bodies) {
+            const result = await dispatch(app, { method: 'POST', url, body: body === undefined ? undefined : JSON.stringify(body) });
+            assert.equal(result.status, 400);
+            assert.deepEqual(Object.keys(result.body).sort(), ['message', 'success']);
+            assert.ok(['INVALID_INPUT', 'INVALID_JSON'].includes(logs.at(-1).errorCode));
+            requests += 1;
+        }
+        assertError(await dispatch(app, { method: 'POST', url: `${url}?token=${sentinel}`, body: JSON.stringify(valid) }), 400, 'Invalid request data');
+        requests += 1;
+    }
+    assertError(await dispatch(app, { method: 'POST', url: '/api/auth/register', body: JSON.stringify({ ...valid, password: 'short' }) }), 400, 'Invalid request data');
+    requests += 1;
+    assert.equal(lookup.mock.callCount(), 0);
+    assert.equal(save.mock.callCount(), 0);
+    assert.equal(logs.length, requests);
+    assert.ok(logs.every(record => record.outcome === 'completed'));
+    assert.equal(JSON.stringify(logs).includes(sentinel), false);
+});
+
+test('current frontend login payload normalizes email and keeps password bytes intact', async context => {
+    const logs = captureLogs(context);
+    const app = createApplication({ JWT_SECRET: secret });
+    const password = '  synthetic-password  ';
+    const user = new User({ email: 'student@example.invalid', hashed_password: 'synthetic-placeholder' });
+    context.mock.method(user, 'authenticate', actual => {
+        assert.deepEqual(Buffer.from(actual), Buffer.from(password));
+        return true;
+    });
+    context.mock.method(User, 'findOne', filter => {
+        assert.deepEqual(filter, { email: user.email, status: 'active' });
+        return { select: async () => user };
+    });
+    const result = await dispatch(app, { method: 'POST', url: '/api/auth/login', body: JSON.stringify({
+        firstName: '', lastName: '', email: ' STUDENT@EXAMPLE.INVALID ', password
+    }) });
+    assert.equal(result.status, 200);
+    assert.equal(result.body.user.email, user.email);
+    assert.equal(jwt.verify(result.body.token, secret).id, user._id.toString());
+    assert.equal(logs.length, 1);
+    assert.equal(logs[0].errorCode, undefined);
+});
+
+test('registration accepts both frontend names and optional names without changing password hashing', async context => {
+    const logs = captureLogs(context);
+    const app = createApplication({ JWT_SECRET: secret });
+    const password = '  synthetic-password  ';
+    const save = context.mock.method(User.prototype, 'save', async function () {
+        assert.equal(this.email, 'student@example.invalid');
+        assert.equal(this.admin, false);
+        assert.equal(this.authenticate(password), true);
+        assert.equal(this.authenticate(password.trim()), false);
+        return this;
+    });
+    for (const names of [{ firstName: 'Synthetic', lastName: 'Student' }, {}]) {
+        const result = await dispatch(app, { method: 'POST', url: '/api/auth/register', body: JSON.stringify({
+            ...names, email: ' STUDENT@EXAMPLE.INVALID ', password
+        }) });
+        assert.equal(result.status, 201);
+        assert.equal(result.body.user.admin, false);
+        assert.equal('hashed_password' in result.body.user, false);
+        assert.equal(jwt.verify(result.body.token, secret).admin, false);
+    }
+    assert.equal(save.mock.callCount(), 2);
+    assert.equal(logs.length, 2);
+    assert.ok(logs.every(record => record.errorCode === undefined));
 });

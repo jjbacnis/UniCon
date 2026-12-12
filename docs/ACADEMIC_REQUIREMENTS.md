@@ -4,6 +4,8 @@ Session 03B evidence: startup now validates explicit NODE_ENV, integer PORT, JWT
 
 Session 04E evidence: safe centralized request errors and structured completion/abort logs are implemented, with server-generated X-Request-ID and monotonic duration. Raw request-error/account/content logging and Morgan middleware are removed. Typecheck/build, 142 database-free tests and frontend build pass; new HTTP tests use in-memory streams without sockets or a database. This supports G7 but does not establish request validation, current-account/session checks, DTO privacy or full compliance; matrix statuses remain partial.
 
+Session 04F evidence: existing password login/register now validate body/params/query with strict Zod schemas and consume parsed data only. Invalid auth inputs fail before persistence with safe 400; frontend payloads, password contents and non-admin registration are covered. Typecheck/build, 155 database-free tests and frontend build pass; no real DB/network listener was used. User/Event validation, account/session authorization and full G7 compliance remain pending; matrix statuses stay partial.
+
 ## Sources, interpretation and evidence
 
 Fully read by text extraction and rendered-page review on December 12, 2026:

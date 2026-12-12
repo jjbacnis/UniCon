@@ -165,6 +165,7 @@ test('compiled sign-in controller consumes the compiled User model', async conte
     });
     let response;
     await auth.signin({ body: { email: user.email, password: 'synthetic-password' } }, {
+        locals: { validated: { body: { email: user.email, password: 'synthetic-password' }, params: {}, query: {} } },
         json: body => { response = JSON.parse(JSON.stringify(body)); }
     }, error => { throw error; });
     assert.equal(response.success, true);

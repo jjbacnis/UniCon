@@ -30,7 +30,9 @@ function loadAuth(context) {
 
 async function invoke(handler, request) {
     const result = { status: 200, body: undefined, error: undefined, nextCalls: 0 };
+    // These controller/service regressions supply locals directly; route tests cover runtime parsing.
     const response = {
+        locals: { validated: { body: request.body, params: {}, query: {} } },
         status(code) { result.status = code; return this; },
         json(body) { result.body = JSON.parse(JSON.stringify(body)); return this; }
     };
@@ -101,7 +103,7 @@ test('registration saves a non-admin User and responds with the existing 201 tok
         return this;
     });
     const result = await invoke(auth.register, { body: {
-        email: 'student@example.invalid', password, firstName: 'Test', lastName: 'Student', admin: true
+        email: 'student@example.invalid', password, firstName: 'Test', lastName: 'Student'
     } });
     assert.equal(result.error, undefined);
     assert.equal(result.status, 201);

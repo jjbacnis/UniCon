@@ -29,6 +29,7 @@ for (const [operation, status, message] of [
             }
         });
         const response = {
+            locals: { validated: { body: input, params: {}, query: {} } },
             statusCode: 200,
             status(code) { this.statusCode = code; return this; },
             json(body) {
@@ -50,6 +51,7 @@ test('HTTP handlers forward service failures once without mutating or logging th
         const controller = createController({ [operation]: async () => { throw failure; } });
         const forwarded = [];
         await controller[operation]({ body: {} }, {
+            locals: { validated: { body: {}, params: {}, query: {} } },
             status() { throw new Error('Unexpected response'); },
             json() { throw new Error('Unexpected response'); }
         }, error => { forwarded.push(error); });
@@ -85,4 +87,16 @@ test('registration does not issue credentials before persistence succeeds', asyn
     }), error => error === failure);
     assert.equal(sign.mock.callCount(), 0);
     assert.equal(failure.status, undefined);
+});
+
+test('service registration still forces non-admin state for callers beyond the HTTP boundary', async context => {
+    context.mock.method(User.prototype, 'save', async function () {
+        assert.equal(this.admin, false);
+        return this;
+    });
+    const result = await createService({ JWT_SECRET: signingSecret }).register({
+        email: 'student@example.invalid', password: 'synthetic-password', admin: true
+    });
+    assert.equal(result.user.admin, false);
+    assert.equal(jwt.verify(result.token, signingSecret).admin, false);
 });

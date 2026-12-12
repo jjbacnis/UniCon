@@ -17,7 +17,7 @@ History shows incremental auth/security/comments/event/frontend work, event audi
 | Update checks ownership then Object.assign(body); create spreads body | Mutable ownership/status/metadata and unauthorized field changes; strict request allowlists and immutable fields |
 | validateToken trusts claims without current user/session state | Deleted/suspended users and stale admin claims remain effective; account/session policy on protected operations |
 | localStorage token, client-only logout, no refresh/revocation | XSS-readable credential and no immediate logout invalidation; review session alternatives below |
-| Unrestricted cors(), missing auth rate limits, weak request-type checks | Unwanted origins and brute-force/500 risks; explicit CORS + request validation + throttles |
+| Unrestricted cors(), missing auth rate limits; auth request validation implemented in 04F | User/Event validation, safe origin policy and throttles still pending |
 | 04E implements safe request errors and lifecycle logging; Morgan/controller raw logging removed | Fixed messages and genuine library categories; UUID correlation and one allowlisted completion/abort record; validation/access hardening still pending |
 | Event and history writes independent | Partial success and missing audit; transactional services with retry-safe operations |
 | History generic action/userId only, admin-only and no GUI | Incomplete actor/change evidence and access; snapshots/diffs and authorized history screen |
@@ -69,6 +69,14 @@ Implemented: fixed application error catalog; real Mongoose/MongoServerError ins
 Server crypto.randomUUID IDs are returned in X-Request-ID. Context and one structured request logger run before CORS/parsers/routes, replacing Morgan middleware and controller logs. Allowlisted method/status/outcome/duration/requestId/errorCode exclude URLs, payloads, headers, identity, content, raw errors and stacks. Duration uses hrtime.bigint. Completion/close/abort listeners log once and clean up. Committed-response errors terminate the response without rewriting headers/body or invoking Express default stack logging. No second entry is emitted for late errors after finish. Dependencies remain for later cleanup.
 
 Typecheck, clean-output build, all 142 database-free tests and frontend build pass; new HTTP tests exercise real Express/parser processing on in-memory streams without listening sockets. No database, live proxy/browser or watch check is asserted. Request validation, authorization/account checks, DTOs, Event lifecycle/transactions and CORS remain out of scope.
+
+## Session 04F - Runtime auth request boundary
+
+Implemented: synchronous validateRequest(schema) parses explicit body/params/query sources and writes a typed optional ValidatedLocals<ParsedRequest> result. Auth controllers require parsed locals and never fall back to req.body; the missing result is a controlled internal wiring error. No raw request rewriting, unchecked casts, global parsed-request state or new dependency is introduced. Services import schema-derived input types only; runtime service/auth policies are preserved.
+
+Strict auth schemas normalize email trim/case, validate email syntax, keep registration passwords at minimum six characters and login passwords nonempty, and preserve password contents. Optional names remain optional; current frontend login names are accepted but excluded from sign-in data. Unknown body keys and nonempty params/query are rejected before controller/service work. Zod failures become the existing safe 400 INVALID_INPUT without raw issues/inputs/causes; response envelope stays compatible.
+
+Typecheck, clean-output build, all 155 database-free tests and frontend build pass. Tests cover schema/middleware/controller boundaries, no DB calls after validation failure, frontend payload compatibility, normalized email, exact password handling and redacted validation logs. No database or network listener is used. User/Event validation, JWT claims/account checks, DTOs, Event lifecycle and OTP/session work remain outside 04F.
 
 ## Significant decisions and retained alternatives
 

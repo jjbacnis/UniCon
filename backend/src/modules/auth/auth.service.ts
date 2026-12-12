@@ -9,17 +9,7 @@ import { ApplicationError } from '../../shared/errors';
 import jwt = require('jsonwebtoken');
 import type { AuthClaims } from '../../app/types/auth';
 import type { Environment } from '../../config/environment';
-
-// Expected inputs only; runtime validation is a subsequent P3 iteration.
-interface SignInInput {
-    email?: string;
-    password?: string;
-}
-
-interface RegistrationInput extends SignInInput {
-    firstName?: string;
-    lastName?: string;
-}
+import type { SignInInput, RegistrationInput } from './auth.validation';
 
 interface AuthenticationResult {
     token: string;

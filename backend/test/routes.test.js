@@ -28,8 +28,9 @@ function dispatch(method, url, options = {}) {
     return new Promise((resolve, reject) => {
         const timer = setTimeout(() => reject(new Error('Router did not complete')), 2000);
         const finish = value => { clearTimeout(timer); resolve(value); };
-        const request = { method, url, headers: options.headers || {}, body: options.body || {} };
+        const request = { method, url, headers: options.headers || {}, body: options.body || {}, query: options.query || {} };
         const response = {
+            locals: {},
             statusCode: 200,
             status(code) { this.statusCode = code; return this; },
             json(body) { finish({ status: this.statusCode, body: JSON.parse(JSON.stringify(body)) }); return this; }
@@ -53,12 +54,12 @@ test('health and public Event reads remain anonymous', async context => {
     assert.equal((await dispatch('GET', `/events/${event._id}`)).body.event.title, 'Synthetic event');
 });
 
-test('registration and login stay public and reach their credential checks', async context => {
+test('registration and login stay public and reject missing credentials through validation', async context => {
     prepare(context);
     for (const url of ['/auth/register', '/auth/login']) {
         const result = await dispatch('POST', url);
         assert.equal(result.error.status, 400);
-        assert.equal(result.error.message, 'Email and password are required');
+        assert.equal(result.error.message, 'Invalid request data');
     }
 });
 
@@ -76,11 +77,11 @@ test('mounted auth login returns the existing public success contract', async co
     assert.equal(jwt.verify(result.body.token, signingSecret).id, user._id.toString());
 });
 
-test('mounted auth registration returns 201 without trusting client admin', async context => {
+test('mounted auth registration returns the existing non-admin 201 contract', async context => {
     prepare(context);
     context.mock.method(User.prototype, 'save', async function () { return this; });
     const result = await dispatch('POST', '/auth/register', { body: {
-        email: 'student@example.invalid', password: 'synthetic-password', admin: true
+        email: 'student@example.invalid', password: 'synthetic-password'
     } });
     assert.equal(result.status, 201);
     assert.equal(result.body.message, 'User registered successfully');
