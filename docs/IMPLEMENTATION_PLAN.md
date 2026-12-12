@@ -1,6 +1,6 @@
 # UniCon implementation plan
 
-Status: Session 01B approved major-phase direction, December 12, 2026. Session 01B changed documentation only; Sessions 02A-02D.1 now complete the bounded TS startup/build, database connector, existing-model and authentication/context slices recorded below. Phase scopes describe future work, not permission to install dependencies, change branches, commit, push or deploy automatically. Each coding session has a bounded review surface, acceptance checks and an independent proposed commit.
+Status: Session 01B approved major-phase direction, December 12, 2026. Session 01B changed documentation only; Sessions 02A-02D.2 now complete the bounded TS startup/build, database connector, existing-model, authentication/context and User-controller slices recorded below. Phase scopes describe future work, not permission to install dependencies, change branches, commit, push or deploy automatically. Each coding session has a bounded review surface, acceptance checks and an independent proposed commit.
 
 References: [Product](PRODUCT_SPEC.md), [Architecture](ARCHITECTURE.md), [Academic matrix](ACADEMIC_REQUIREMENTS.md), [AGENTS](../AGENTS.md). G1-G7/T1-T3 refer to rubric categories. Priority labels are **Critical**, **Core**, **Secondary**; P0-P14 are phase IDs, not priority levels. Actual deadline/team capacity remain unknown, so no calendar estimates are promised.
 
@@ -237,7 +237,7 @@ Release gates:
 
 ## Session 02A - Backend TypeScript Startup & Build Foundation
 
-Session 02A implements this startup/build scope; it was not started during Session 01B. Typecheck, backend build/six tests and frontend build pass. Runtime smoke results are recorded in the application/root READMEs. Session 02B also completes the connector conversion; Session 02C completes model migration; Session 02D.1 completes auth/context; P1 sessions 02D.2 and 02E remain unimplemented.
+Session 02A implements this startup/build scope; it was not started during Session 01B. Typecheck, backend build/six tests and frontend build pass. Runtime smoke results are recorded in the application/root READMEs. Session 02B also completes the connector conversion; Session 02C completes model migration; Session 02D.1 completes auth/context; Session 02D.2 completes the User controller; P1 session 02E remains unimplemented.
 
 The original scope below remains the acceptance reference. Keep the existing Node runtime; no Node upgrade, ESM, feature-folder refactor, environment redesign or API/business changes.
 
@@ -330,9 +330,19 @@ Sixteen new fake-persistence auth tests cover success/missing/incorrect credenti
 
 Additional one-off review checks outside repo: all sixteen cases pass against HEAD's original controller; Express RequestHandler compatibility and optional/unknown Request.auth checked by tsc. Body interfaces describe expected client inputs only; stricter request/claim/account checks remain P3/P5. Known raw error/account logging remains unchanged for that later scope.
 
-Next iteration **02D.2**: users.js -> users.ts for admin listing, self-profile, allowed profile/password updates and soft delete. Reuse current context with explicit narrowing; preserve API/status/allowlist behavior, add mocked DB regressions and verify both apps. No new JWT logic/dependencies expected. Keep OTP/refresh/Zod/new privacy rules out of this mechanical migration. Then 02E handles Event/history controller/router. No automatic commit/push or continuation.
+Subsequent iteration **02D.2** (now completed below): users.js -> users.ts for admin listing, self-profile, allowed profile/password updates and soft delete. Reuse current context with explicit narrowing; preserve API/status/allowlist behavior, add mocked DB regressions and verify both apps. No new JWT logic/dependencies expected. Keep OTP/refresh/Zod/new privacy rules out of this mechanical migration. Then 02E handles Event/history controller/router. No automatic commit/push or continuation.
 
 Suggested commit: `refactor(backend): type authentication and request context`.
+
+## Session 02D.2 - User controller
+
+Completed users.js -> users.ts only, with existing CommonJS exports and typed response documents, expected update body, editable-field allowlist and HTTP errors. Reuses optional/unknown AuthContext; currentUserId preserves legacy string/incomplete/raw ID and missing-context failure behavior without an AuthClaims cast or new authorization rules. No dependencies, compiler config, JWT/auth middleware, schemas or env changes.
+
+Preserved: list/self-profile JSON/messages, 404 behavior, original suspended-account handling, firstName/lastName/email update allowlist, query validators/options, optional password hash/save followed by separate profile update, and soft delete setting status/updated without physical removal. Password/profile consistency, revoked/disabled-account handling and request/claim validation remain later work, not silently fixed here.
+
+Added eighteen tests with mocked persistence; all 53 backend tests/typecheck/build and frontend build pass. The new suite also passes against HEAD's legacy User controller loaded temporarily outside the repo; an independent temporary tsc check verifies Express handler compatibility and optional/unknown request context. Development-only backend/frontend HTTP/proxy startup passed with no mutation endpoints, automatic index/collection creation or production access. Existing services left running; temporary test services stopped. No browser visual review; existing MapLibre bundle warning remains.
+
+Next: 02E Event/history controller and router TypeScript migration, preserving current API/business behavior. No automatic continuation/commit/push. Suggested commit: `refactor(backend): type user management controller`.
 
 ## Remaining decision register
 
