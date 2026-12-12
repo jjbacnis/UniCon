@@ -34,10 +34,12 @@ Approved direction: keep Node, Express, MongoDB, Mongoose, React and Vite; migra
 
 P2 Sessions 03A-03B implement validated startup configuration, environment/database-target guards and explicit settings for connector/auth. ATLASDB/SECRETKEY support is removed without fallbacks; existing local/cloud environment settings must use the new contract before startup. See [backend configuration](backend/README.md#p2-configuration-transition).
 
+Session 04A moves backend application sources unchanged into `backend/src/`. TypeScript still emits `dist/server.js`, `dist/config/` and `dist/app/`; existing startup/test imports remain valid. Nodemon now watches `src/`. Feature modules and behavior fixes remain future P3 iterations.
+
 ## Repository
 
 ```text
-backend/       Current API, config, models/controllers/router, tests and npm lockfile
+backend/       src/ application code, test/ suites and independent npm lockfile
 frontend/      Current React/Vite application and independent npm lockfile
 design/        Design reference PNGs and original assets; not production assets
 docs/          Product, academic, architecture and implementation documents
@@ -100,6 +102,8 @@ npm run build
 Frontend has no test script. Historical verification (Session 02E): backend typecheck, build from a clean dist and all 78 tests, frontend production build and development-only backend/frontend startup/proxy checks pass. Runtime checks disable automatic MongoDB collection/index creation through an external preload and call no data mutation endpoints; existing local services remain untouched. Controller/router suites were also checked against pre-migration HEAD modules to verify parity. The clean build emits exactly ten runtime JS files from TS, with no source JS/test/env copying. Known Event deletion/history/null-read defects remain documented and are not fixed by this migration. The existing large MapLibre bundle warning remains. No cloud deployment or browser visual review is asserted. Part 2 awards zero if either application cannot run: later coding sessions must check both apps regularly against safe development/test configuration.
 
 Session 03B verification: backend typecheck/build and all 95 database-free tests pass; frontend build passes with its existing bundle-size warning. Development-only backend startup/HTTP, npm run dev/watch restart and frontend/proxy checks pass on temporary ports, with automatic collection/index creation disabled and no mutation requests. No production access, cloud deployment or browser visual review was performed. Models, API contracts, dependencies and frontend source/config remain unchanged. The private local development .env was migrated without printing secrets; it remains ignored.
+
+Session 04A verification: backend typecheck, clean-output build and all 95 database-free tests pass; frontend build passes with the existing MapLibre warning. Source contents and generated runtime files are unchanged. Development rebuild/restart was checked using synthetic configuration and mocked database/HTTP effects; no real database connection, live HTTP/proxy check or browser review was performed.
 
 ## Deployment overview
 

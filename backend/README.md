@@ -5,32 +5,34 @@ CommonJS Express API backed by MongoDB/Mongoose. Sessions 02A-02E complete the i
 ## Structure and initialization
 
 ```text
-server.ts                   Exports start(); explicit startup loads dotenv, validates, connects/listens
-config/db.ts                mongoose.connect(MONGODB_URI, { dbName }) with safe failures
-config/environment.ts       Pure Zod parser and target guards used before connection
-config/express.ts           createApplication({ JWT_SECRET }); no startup side effects
-app/routers/index.ts        createRouter(config); same routes/protection order
-app/controllers/auth.ts     createAuthController(config); password login and JWT middleware
-app/types/auth.d.ts          Issued claims and optional Express request auth context
-app/controllers/users.ts    User listing and self account operations
-app/controllers/events.ts   Event CRUD and history reads/writes
-app/models/users.ts         User, bcrypt password virtual and admin/status fields
-app/models/events.ts        Event including required map coordinates
-app/models/eventHistory.ts  Event/user references, action string and timestamps
-test/events.test.js         Three database-free schema validation tests
-test/startup.test.js        Nine isolated compiled startup/import/fail-closed tests
-test/db.test.js             Three mocked connector/safe-error tests
-test/environment.test.js    Eleven pure configuration/import tests
-test/models.test.js         Ten compiled model/controller behavior regressions
-test/auth.test.js           Sixteen legacy auth/middleware regressions
-test/users.test.js          Eighteen User controller parity regressions
-test/event-controller.test.js  Eighteen Event/history controller parity cases
-test/routes.test.js         Seven real router/middleware dispatch cases
-tsconfig.json               Strict TS, TS-only runtime sources, no JS interoperability
-dist/                       Generated CommonJS runtime files (ignored)
+src/server.ts                   Exports start(); explicit startup loads dotenv, validates, connects/listens
+src/config/db.ts                mongoose.connect(MONGODB_URI, { dbName }) with safe failures
+src/config/environment.ts       Pure Zod parser and target guards used before connection
+src/config/express.ts           createApplication({ JWT_SECRET }); no startup side effects
+src/app/routers/index.ts        createRouter(config); same routes/protection order
+src/app/controllers/auth.ts     createAuthController(config); password login and JWT middleware
+src/app/types/auth.d.ts         Issued claims and optional Express request auth context
+src/app/controllers/users.ts    User listing and self account operations
+src/app/controllers/events.ts   Event CRUD and history reads/writes
+src/app/models/users.ts         User, bcrypt password virtual and admin/status fields
+src/app/models/events.ts        Event including required map coordinates
+src/app/models/eventHistory.ts  Event/user references, action string and timestamps
+test/events.test.js             Three database-free schema validation tests
+test/startup.test.js            Nine isolated compiled startup/import/fail-closed tests
+test/db.test.js                 Three mocked connector/safe-error tests
+test/environment.test.js        Eleven pure configuration/import tests
+test/models.test.js             Ten compiled model/controller behavior regressions
+test/auth.test.js               Sixteen legacy auth/middleware regressions
+test/users.test.js              Eighteen User controller parity regressions
+test/event-controller.test.js   Eighteen Event/history controller parity cases
+test/routes.test.js             Seven real router/middleware dispatch cases
+tsconfig.json                   Strict TS, TS-only runtime sources, no JS interoperability
+dist/                           Generated CommonJS runtime files (ignored)
 ```
 
-Layer-based architecture; controllers still call Mongoose directly. CommonJS exports now provide factories: config/express exports createApplication({ JWT_SECRET }), the router creates its own auth controller, and server exports async start(). Importing any of these modules loads no .env, validates no runtime config, connects to no database and starts no listener. Tests supply synthetic settings explicitly. Only start() loads dotenv quietly, validates process.env, constructs the app and awaits MongoDB before listening. No graceful shutdown/readiness redesign is implemented.
+Session 04A moves all application sources under `src/`, with `rootDir: "src"` and compiler input `src/**/*.ts`. Compiled paths remain `dist/server.js`, `dist/config/` and `dist/app/`; tests keep their existing compiled imports. `.env` stays at the backend package root and is not copied into `src/` or `dist/`.
+
+Layer-based architecture remains; controllers still call Mongoose directly. CommonJS exports now provide factories: config/express exports createApplication({ JWT_SECRET }), the router creates its own auth controller, and server exports async start(). Importing any of these modules loads no .env, validates no runtime config, connects to no database and starts no listener. Tests supply synthetic settings explicitly. Only start() loads dotenv quietly, validates process.env, constructs the app and awaits MongoDB before listening. No graceful shutdown/readiness redesign is implemented.
 
 ## Installation and running
 
@@ -41,7 +43,7 @@ From `backend/`, use `npm ci`, privately create `.env` from `.env.example` if ab
 | `npm run build` | `tsc -p tsconfig.json`, emits runtime files into dist |
 | `npm run typecheck` | `tsc -p tsconfig.json --noEmit` |
 | `npm start` | `node dist/server.js`; run build first |
-| `npm run dev` | nodemon watches server.ts/config/app (ts/js), runs build then start |
+| `npm run dev` | nodemon watches src/**/*.ts, runs build then start |
 | `npm test` | pretest builds, then `node --test` runs 95 database-free tests |
 
 Production-style local startup: `npm run build` followed by `npm start`. Keep the working directory at backend/; .env is not copied into dist. Development builds require development dependencies installed. Current local runtime observed: Node 22.19.0; Mongoose lockfile engine minimum is 20.19.0.
@@ -121,7 +123,7 @@ Proposed current-code Render configuration: root `backend`, build `npm ci && npm
 
 This section records historical migration checkpoints. Their preserved legacy environment/export behavior was intentionally replaced by the current 03B configuration/factory contract above.
 
-TypeScript 5.9.3, strict checking, ES2022 target and Node16 module/resolution settings retain CommonJS output because package type remains commonjs. import-equals/export-equals preserve direct require/module.exports behavior. The temporary allowJs/checkJs false setup used during migration has been removed: allowJs is now false and compiler includes only server.ts/config/**/*.ts/app/**/*.ts. No application JavaScript sources remain. Tests remain JavaScript outside the compiler input. skipLibCheck skips dependency declaration checking, not migrated TS source checks. Tests and node_modules are excluded from emit; dist must not be a nodemon watch source. Reuse existing nodemon; no TS runtime loader was added.
+TypeScript 5.9.3, strict checking, ES2022 target and Node16 module/resolution settings retain CommonJS output because package type remains commonjs. import-equals/export-equals preserve direct require/module.exports behavior. The temporary allowJs/checkJs false setup used during migration has been removed: allowJs is now false. Since Session 04A, compiler inputs are src/**/*.ts with rootDir src; the earlier server.ts/config/**/*.ts/app/**/*.ts inputs are historical. No application JavaScript sources remain. Tests remain JavaScript outside the compiler input. skipLibCheck skips dependency declaration checking, not migrated TS source checks. Tests and node_modules are excluded from emit; dist must not be a nodemon watch source. Reuse existing nodemon; no TS runtime loader was added.
 
 All application modules (server/config/models/controllers/router) are migrated; app/types/auth.d.ts provides type-only context. Their headers use owner-provided Student ID; remaining team headers are still incomplete. Existing schema definitions, endpoint behavior/permissions, ATLASDB/JWT behavior and all runtime dependency versions are unchanged. Runtime upgrade, ESM, directory refactoring, validation/security fixes and API changes stay separate.
 
@@ -162,3 +164,9 @@ P1 application migration is complete; frontend migration and test-source typing 
 ## Planned Part 2 changes
 
 Backend initial TypeScript migration and validated startup environment are implemented; feature modules; Zod request schemas; safe errors; ownership/account policies; public allowlist DTOs; no user Event deletion; complete lifecycle/history GUI; selected institutional OTP and rotating refresh/server sessions; onboarding/User foundation before new Event business logic; separate posts/events with optional Post.eventId and read-only Feed composition. Instructor OTP approval is not a blocking dependency; password auth stays until the planned cutover. Initial strict TypeScript migration preserves CommonJS and existing behavior; feature moves, API/business changes and Node runtime upgrade occur separately. Preserve useful startup separation, JWT algorithm restriction, bcrypt during transition and existing test intent. Audit unused uuid (code uses built-in crypto), dependency placement of nodemon, and future bcrypt removal only in the approved auth replacement. Do not remove packages now.
+
+## Session 04A - Backend source root
+
+All twelve application TypeScript files move unchanged into `src/`: `server.ts`, `config/` and `app/`. TypeScript uses `rootDir: "src"`, emits to the existing `dist/`, and nodemon watches `src/` for TypeScript changes. CommonJS, startup factories, configuration/database guards, API behavior and model schemas are unchanged. Feature-module extraction has not started. Dependencies, lockfiles, test sources, frontend sources and environment files are unchanged.
+
+Verification: backend typecheck, build from an absent dist and all 95 database-free tests pass; frontend production build passes with its existing MapLibre chunk-size warning. All eleven emitted runtime JS files are byte-identical to the previous local build; all twelve moved TS files are byte-identical to their originals. Output contains no tests, environment files or extra src directory. Existing startup/import tests pass, and npm run dev completes initial build/start plus one source-watch rebuild/restart outside the filesystem sandbox with synthetic configuration and mocked MongoDB/HTTP. No real database, live HTTP/proxy or browser smoke check was performed in 04A. The previous dist is preserved outside the repository.

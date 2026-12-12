@@ -38,6 +38,10 @@ Selected storage: independent `posts` and `events`, optional Post.eventId, Event
 
 Initial backend TS migration preserves CommonJS runtime behavior with temporary JS interoperability; ESM, feature-module refactor, business/API changes and runtime upgrades are separate stages. Node 24 LTS is the preferred later baseline, subject to isolated compatibility validation; keep the existing runtime initially.
 
+## Session 04A - Source-root transition
+
+Implemented: backend application sources now live in `backend/src/`, initially retaining the existing `server.ts`, `config/` and `app/` layout. TypeScript rootDir is src and inputs are src/**/*.ts; emitted paths remain dist/server.js, dist/config/ and dist/app/. Nodemon watches src for TypeScript changes. All source contents and CommonJS/API/model behavior are preserved. The target app.ts, database/connection.ts and feature modules below remain future structural steps; do not treat them as implemented. No dependencies or runtime versions changed.
+
 ## Significant decisions and retained alternatives
 
 ### Runtime and backend module system

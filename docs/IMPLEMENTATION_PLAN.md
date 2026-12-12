@@ -104,7 +104,15 @@ Release gates:
 - Tests: API/validation/authorization and error/log-redaction tests alongside changes; safe DB only where persistence must be proven; both apps/builds. Do not wait for P4 to write tests.
 - Risks: changing responses unnoticed, formatter-wide churn, old frontend delete controls, account status semantics. Any no-delete UI change coordinated without starting new Event domain redesign.
 - Academic: G1, G4-G7, T1-T2.
-- Small sessions / commits: 3A one feature extraction (`refactor(backend): isolate authentication module boundaries`); 3B validation/errors; 3C legacy ownership/account/no-delete fixes + matching current UI controls, each independently reviewed.
+- Small sessions / commits: 04A source-root move (implemented below); subsequent independently reviewed iterations extract existing feature modules before validation/errors and legacy ownership/account/no-delete fixes with matching current UI controls. Proposed next extraction commit: `refactor(auth): isolate legacy authentication module`.
+
+### Session 04A - Backend source root (implemented)
+
+Owner-approved adjustment: begin P3 with a mechanical source-root move before feature extraction. Move server.ts, config/ and app/ into backend/src/ without changing their contents. Set TypeScript rootDir to src and include src/**/*.ts, retain dist output and dist/server.js entry point, and watch src for TypeScript changes in nodemon. Environment files remain at the package root; existing test imports remain unchanged. No service extraction, validation/authorization/error fixes, model/API changes, dependencies, ESM or runtime upgrade belong to this iteration. Subsequent P3 feature extraction is separate work.
+
+Verification: typecheck, build from an absent dist and all 95 database-free tests pass; frontend production build passes with its existing chunk warning. All twelve moved source files and all eleven emitted runtime files match their pre-move contents. Existing import/startup tests pass. npm run dev initial build/start and one source-watch rebuild/restart pass outside the filesystem sandbox with synthetic configuration and mocked MongoDB/HTTP; no real database connection, live HTTP/proxy or browser check. Previous generated output is preserved outside the repository. No commit or push performed.
+
+Proposed commit: `refactor(backend): move application sources into src`.
 
 ## P4 - Testing infrastructure, ESLint, Prettier and CI
 
