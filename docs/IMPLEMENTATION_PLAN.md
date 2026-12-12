@@ -1,6 +1,6 @@
 # UniCon implementation plan
 
-Status: Session 01B approved major-phase direction, December 12, 2026. Session 01B changed documentation only; Sessions 02A-02C now complete the bounded TS startup/build, database connector and existing-model slices recorded below. Phase scopes describe future work, not permission to install dependencies, change branches, commit, push or deploy automatically. Each coding session has a bounded review surface, acceptance checks and an independent proposed commit.
+Status: Session 01B approved major-phase direction, December 12, 2026. Session 01B changed documentation only; Sessions 02A-02D.1 now complete the bounded TS startup/build, database connector, existing-model and authentication/context slices recorded below. Phase scopes describe future work, not permission to install dependencies, change branches, commit, push or deploy automatically. Each coding session has a bounded review surface, acceptance checks and an independent proposed commit.
 
 References: [Product](PRODUCT_SPEC.md), [Architecture](ARCHITECTURE.md), [Academic matrix](ACADEMIC_REQUIREMENTS.md), [AGENTS](../AGENTS.md). G1-G7/T1-T3 refer to rubric categories. Priority labels are **Critical**, **Core**, **Secondary**; P0-P14 are phase IDs, not priority levels. Actual deadline/team capacity remain unknown, so no calendar estimates are promised.
 
@@ -80,7 +80,7 @@ Release gates:
 - Tests: existing database-free model tests plus meaningful startup/export regression; backend typecheck/build, frontend build and safe startup smoke of both apps when authorized. Record unrun checks truthfully.
 - Risks: strict Mongoose/Express types, CommonJS interop, duplicate/stale JS output, rootDir/output paths, hidden runtime changes. Do not use any/casts to disguise missing types.
 - Academic: G7, T1-T2, both-app run gate.
-- Small sessions / proposed commits: **02A** tooling/app/server only (`refactor(backend): add TypeScript startup and build foundation`); **02B** database configuration module conversion without environment redesign; **02C** models with parity; **02D** auth/users controllers and request context; **02E** Event/history/router/tests. Split further if necessary; each must remain runnable and avoid directory refactoring.
+- Small sessions / proposed commits: **02A** tooling/app/server only (`refactor(backend): add TypeScript startup and build foundation`); **02B** database configuration module conversion without environment redesign; **02C** models with parity; **02D.1** authentication controller and request context; **02D.2** User controller; **02E** Event/history/router/tests. Split further if necessary; each must remain runnable and avoid directory refactoring.
 
 ## P2 - Centralized environment and database safety
 
@@ -237,7 +237,7 @@ Release gates:
 
 ## Session 02A - Backend TypeScript Startup & Build Foundation
 
-Session 02A implements this startup/build scope; it was not started during Session 01B. Typecheck, backend build/six tests and frontend build pass. Runtime smoke results are recorded in the application/root READMEs. Session 02B also completes the connector conversion; Session 02C completes model migration; P1 sessions 02D-02E remain unimplemented.
+Session 02A implements this startup/build scope; it was not started during Session 01B. Typecheck, backend build/six tests and frontend build pass. Runtime smoke results are recorded in the application/root READMEs. Session 02B also completes the connector conversion; Session 02C completes model migration; Session 02D.1 completes auth/context; P1 sessions 02D.2 and 02E remain unimplemented.
 
 The original scope below remains the acceptance reference. Keep the existing Node runtime; no Node upgrade, ESM, feature-folder refactor, environment redesign or API/business changes.
 
@@ -320,7 +320,19 @@ Existing Event coordinate tests now import the compiled model. Ten model/control
 
 A one-off comparison against pre-migration HEAD verified model/collection names, schema options/paths and index declarations; temporary compile-time checks verified raw User excludes virtuals/methods and hydrated model references/timestamps/methods have the expected types. These temporary review checks are outside the repository, separate from npm test.
 
-Next scope: Session 02D auth/users controllers and typed request context, preserving current API/business behavior; no automatic continuation, commit or push. Suggested commit: `refactor(backend): migrate Mongoose models to TypeScript`.
+Follow-up scope split into Session 02D.1 auth/context and 02D.2 User controller, preserving current API/business behavior; no automatic continuation, commit or push. Suggested commit: `refactor(backend): migrate Mongoose models to TypeScript`.
+
+## Session 02D.1 - Authentication controller and request context
+
+Completed: auth.js -> auth.ts, typed expected registration/sign-in bodies, success response/current hydrated User and local error metadata; unchanged CommonJS exports and password/JWT/middleware behavior. Added app/types/auth.d.ts: AuthClaims for issued id/email/admin and optional Express Request.auth with unknown decoded claim values or string payload. This is type augmentation, not runtime validation or authorization hardening; no claim cast asserts an unsupported shape. Only @types/jsonwebtoken added as development tooling; compiler config/runtime dependencies/User and Event controllers/router/models/env unchanged.
+
+Sixteen new fake-persistence auth tests cover success/missing/incorrect credentials, non-admin registration, duplicate/lookup errors, HS256/20-minute JWT, SECRETKEY fallback, token errors, admin access and preservation of legacy signed string/incomplete payload and truthy-admin behavior. All 35 tests plus backend typecheck/build, frontend build and development startup/proxy smoke pass; no real email, database mutation endpoints, automatic collection/index creation or production use. Existing local services preserved. No browser visual review.
+
+Additional one-off review checks outside repo: all sixteen cases pass against HEAD's original controller; Express RequestHandler compatibility and optional/unknown Request.auth checked by tsc. Body interfaces describe expected client inputs only; stricter request/claim/account checks remain P3/P5. Known raw error/account logging remains unchanged for that later scope.
+
+Next iteration **02D.2**: users.js -> users.ts for admin listing, self-profile, allowed profile/password updates and soft delete. Reuse current context with explicit narrowing; preserve API/status/allowlist behavior, add mocked DB regressions and verify both apps. No new JWT logic/dependencies expected. Keep OTP/refresh/Zod/new privacy rules out of this mechanical migration. Then 02E handles Event/history controller/router. No automatic commit/push or continuation.
+
+Suggested commit: `refactor(backend): type authentication and request context`.
 
 ## Remaining decision register
 

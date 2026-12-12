@@ -148,7 +148,7 @@ test('Event and EventHistory receive timestamps before mocked insertions', async
     }
 });
 
-test('unchanged JavaScript sign-in controller consumes the compiled User model', async context => {
+test('compiled sign-in controller consumes the compiled User model', async context => {
     const previousSecret = process.env.JWT_SECRET;
     process.env.JWT_SECRET = 'model-controller-test-only';
     context.after(() => {
