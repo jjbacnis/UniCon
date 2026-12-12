@@ -14,10 +14,10 @@ History shows incremental auth/security/comments/event/frontend work, event audi
 | --- | --- |
 | Public Event.find/findById serializes createdBy and all schema fields; no visibility/status filtering or pagination | Privacy leak under target rules, future fields exposed by default; separate public queries and explicit DTO allowlists |
 | Admin can physically delete Event and edit others | Coursework conflict; remove user delete operation, use cancel and owner-only field changes |
-| Update checks ownership then Object.assign(body); create spreads body | Mutable ownership/status/metadata and unauthorized field changes; strict request allowlists and immutable fields |
+| 04H restricts Event writes to validated mutable fields and a service allowlist | Ownership/internal field injection is closed; legacy status/admin/delete/lifecycle policy still needs 04I-04J |
 | validateToken trusts claims without current user/session state | Deleted/suspended users and stale admin claims remain effective; account/session policy on protected operations |
 | localStorage token, client-only logout, no refresh/revocation | XSS-readable credential and no immediate logout invalidation; review session alternatives below |
-| Unrestricted cors(), missing auth rate limits; auth/User request validation implemented in 04F-04G | Event validation, safe origin policy and throttles still pending |
+| Unrestricted cors(), missing auth rate limits; auth/User/Event request validation implemented in 04F-04H | Safe origin policy and throttles still pending |
 | 04E implements safe request errors and lifecycle logging; Morgan/controller raw logging removed | Fixed messages and genuine library categories; UUID correlation and one allowlisted completion/abort record; validation/access hardening still pending |
 | Event and history writes independent | Partial success and missing audit; transactional services with retry-safe operations |
 | History generic action/userId only, admin-only and no GUI | Incomplete actor/change evidence and access; snapshots/diffs and authorized history screen |
@@ -83,6 +83,12 @@ Typecheck, clean-output build, all 155 database-free tests and frontend build pa
 Implemented: all existing User routes validate explicit body/params/query sources after their unchanged authentication/admin gates. List, self-read and soft-delete share one bodyless schema accepting undefined or a strict empty object. PATCH and legacy-partial PUT share one strict profile schema for optional firstName, lastName, normalized email and exact minimum-six password. Unknown/internal fields and nonempty params/query are rejected with safe INVALID_INPUT before persistence.
 
 The update controller consumes typed parsed locals only; the service input derives from schema output and retains a separate defensive allowlist plus actor-scoped operations. Empty updates, email mutation, separate password/profile writes, soft deletion, response envelopes and account-status behavior are preserved. Typecheck, clean-output build, all 165 database-free tests and frontend build pass without database or listener use. Event validation, claims/current-account/authorization policies, Event fixes and DTO/API boundaries remain ordered as 04H-04K.
+
+## Session 04H - Runtime Event request boundary
+
+Implemented: strict schemas cover every Event body/params/query source. Bodyless operations accept undefined or an empty object; query is empty; IDs are exact 24-hex ObjectId strings. Create/update share trimmed text bounds, timezone-bearing ISO datetime, numeric coordinate limits and the current status enum. Create requires core Event fields; PATCH remains partial and permits `{}`. Unknown, ownership and internal fields are rejected.
+
+Event controllers consume typed parsed locals only and fail closed if validation is absent. Schema-derived service inputs are narrowed again through a defensive writable-field allowlist; createdBy remains actor-derived. Existing authentication/admin ordering, response envelopes, status lifecycle, missing-detail 500, admin override/delete and non-atomic audit behavior are unchanged. Typecheck/build, all 176 database-free tests and frontend build pass without database or listener use. Claims/current-account policies, behavior fixes and DTO/API boundaries remain 04I-04K.
 
 ## Significant decisions and retained alternatives
 

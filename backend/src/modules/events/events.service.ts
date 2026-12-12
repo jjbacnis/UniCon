@@ -6,23 +6,26 @@
 
 import Event = require('./events.model');
 import historyService = require('../event-history/event-history.service');
+import type { CreateEventInput, UpdateEventInput } from './events.validation';
 
 type EventDocument = ReturnType<typeof Event.hydrate>;
-
-interface EventInput {
-    title?: string;
-    description?: string;
-    location?: string;
-    date?: string;
-    lat?: number;
-    lng?: number;
-    status?: 'published' | 'cancelled' | 'deleted';
-    [field: string]: unknown;
-}
 
 interface EventActorContext {
     id?: unknown;
     admin?: unknown;
+}
+
+// Keep the command boundary defensive even when the service is called outside HTTP routing.
+function allowedEventFields(input: UpdateEventInput): Record<string, unknown> {
+    const fields: Record<string, unknown> = {};
+    if (input.title !== undefined) fields.title = input.title;
+    if (input.description !== undefined) fields.description = input.description;
+    if (input.location !== undefined) fields.location = input.location;
+    if (input.date !== undefined) fields.date = input.date;
+    if (input.lat !== undefined) fields.lat = input.lat;
+    if (input.lng !== undefined) fields.lng = input.lng;
+    if (input.status !== undefined) fields.status = input.status;
+    return fields;
 }
 
 type UpdateResult =
@@ -46,8 +49,10 @@ async function getEventById(eventId: string): Promise<EventDocument | null> {
     return await Event.findById(eventId);
 }
 
-async function createEvent(input: EventInput, actor: EventActorContext | undefined): Promise<EventDocument> {
-    const eventData: Record<string, unknown> = { ...input, createdBy: currentActor(actor).id };
+async function createEvent(input: CreateEventInput, actor: EventActorContext | undefined): Promise<EventDocument> {
+    const eventData: Record<string, unknown> = {
+        ...allowedEventFields(input), createdBy: currentActor(actor).id
+    };
     const event = await Event.create(eventData);
     await historyService.appendHistory({
         eventId: event._id, actorId: currentActor(actor).id, action: 'Event created'
@@ -56,7 +61,7 @@ async function createEvent(input: EventInput, actor: EventActorContext | undefin
 }
 
 async function updateEvent(
-    eventId: string, input: EventInput, actor: EventActorContext | undefined
+    eventId: string, input: UpdateEventInput, actor: EventActorContext | undefined
 ): Promise<UpdateResult> {
     const event = await Event.findById(eventId);
     if (!event) return { kind: 'not-found' };
@@ -65,8 +70,8 @@ async function updateEvent(
         return { kind: 'forbidden' };
     }
 
-    // Broad assignment and the admin override remain legacy behavior until scoped fixes.
-    Object.assign(event, input);
+    // The legacy admin override remains unchanged until authorization hardening.
+    Object.assign(event, allowedEventFields(input));
     await event.save();
     await historyService.appendHistory({
         eventId: event._id, actorId: currentActor(actor).id, action: 'Event updated'

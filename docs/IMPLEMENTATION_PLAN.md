@@ -104,7 +104,7 @@ Release gates:
 - Tests: API/validation/authorization and error/log-redaction tests alongside changes; safe DB only where persistence must be proven; both apps/builds. Do not wait for P4 to write tests.
 - Risks: changing responses unnoticed, formatter-wide churn, old frontend delete controls, account status semantics. Any no-delete UI change coordinated without starting new Event domain redesign.
 - Academic: G1, G4-G7, T1-T2.
-- Small sessions / commits: 04A source-root move, 04B authentication, 04C User, 04D Event/history, 04E safe errors/logging, 04F password-auth validation and 04G User validation are implemented below. The approved remaining order is 04H Event request validation; 04I JWT claims validation, current-account and authorization policies; 04J Event behavior fixes; 04K DTOs and public/authenticated API boundaries. Keep each independently reviewed and do not merge validation with business/access changes.
+- Small sessions / commits: 04A source-root move, 04B authentication, 04C User, 04D Event/history, 04E safe errors/logging, 04F password-auth validation, 04G User validation and 04H Event validation are implemented below. The approved remaining order is 04I JWT claims validation, current-account and authorization policies; 04J Event behavior fixes; 04K DTOs and public/authenticated API boundaries. Keep each independently reviewed and do not merge validation with business/access changes.
 
 ### Session 04A - Backend source root (implemented)
 
@@ -172,9 +172,16 @@ The update controller consumes parsed locals only and fails closed on missing va
 
 Verification: typecheck, build from an absent output directory and all 165 database-free tests pass; frontend build passes with the existing chunk warning. Ten added cases cover schema/request-source boundaries, parsed-controller flow, access ordering, persistence short-circuiting, normalization, password bytes and safe logs. Clean output has twenty-seven runtime files without tests/env. No database, network listener, live proxy/browser or watch check. Proposed commit: `feat(users): validate legacy account requests`.
 
+### Session 04H - Event request schemas and parsed input (implemented)
+
+Reuse validateRequest across every existing Event route. List/detail/delete/history accept an absent or strict empty body; query is empty; routes with `:id` require an exact 24-character hexadecimal ObjectId string. Create/update use strict field allowlists with trimmed title/description/location bounds, a timezone-bearing ISO datetime, numeric coordinate bounds and the existing status enum. Create requires title, description, date, lat and lng; PATCH stays partial and permits an empty operation. Ownership, identifiers, timestamps, version and unknown fields are rejected.
+
+Controllers consume parsed locals only and fail closed when validation is missing. Service inputs derive from schema outputs and pass through a separate writable-field allowlist; createdBy remains actor-derived. Preserve access-gate ordering, public reads, response envelopes, empty PATCH, status values, missing-detail 500, admin override/delete and sequential non-atomic audit behavior. Claims/current-account policy, Event behavior changes, DTOs, model/data migration, dependencies and frontend changes remain out of scope.
+
+Verification: backend typecheck/build and all 176 database-free tests pass; frontend build passes with the existing chunk warning. Eleven added cases cover schema/source/ID/text/date/coordinate boundaries, frontend payload compatibility, parsed-only controller flow, fail-closed wiring, invalid-write persistence short-circuiting and the service allowlist. Generated output has twenty-eight runtime files. No database, network listener, live proxy/browser or watch check. Proposed commit: `feat(events): validate legacy event requests`.
+
 ### Approved next P3 iterations
 
-- **04H — Event Request Validation:** strict Event body/params/query schemas and immutable request allowlists without behavior-policy changes.
 - **04I — JWT Claims Validation, Current Account & Authorization Policies:** validated claims, current account/session facts and reusable authorization checks.
 - **04J — Event Behavior Fixes:** missing-detail 404, owner-only editing, removal of physical Event deletion and coordinated legacy UI behavior.
 - **04K — DTOs & Public/Authenticated API Boundary:** explicit allowlist response mappers and separate public/authenticated surfaces without leaking identity/internal fields.

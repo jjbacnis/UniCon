@@ -125,7 +125,7 @@ test('unknown errors and forged library metadata cannot control public status or
         null
     ];
     for (failure of failures) {
-        const result = await dispatch(app, { url: `/api/events?token=${sentinel}`, headers: { cookie: sentinel, authorization: sentinel } });
+        const result = await dispatch(app, { url: '/api/events', headers: { cookie: sentinel, authorization: sentinel } });
         assertError(result, 500, 'Internal server error');
         assert.equal(logs.at(-1).errorCode, 'INTERNAL_ERROR');
     }

@@ -36,7 +36,13 @@ for (const operation of ['getEvents', 'getEventById', 'createEvent', 'updateEven
         } });
         let body;
         let status = 200;
+        const validated = operation === 'getEvents'
+            ? { body: undefined, params: {}, query: {} }
+            : operation === 'createEvent'
+                ? { body: input, params: {}, query: {} }
+                : { body: operation === 'updateEvent' ? input : undefined, params: { id: eventId }, query: {} };
         await controller[operation]({ params: { id: eventId }, body: input, auth: actor }, {
+            locals: { validated },
             status(code) { status = code; return this; },
             json(value) { body = value; return this; }
         }, error => { throw error; });
@@ -56,6 +62,7 @@ test('HTTP maps missing/forbidden mutation outcomes without forwarding an error'
         let actualStatus = 200;
         let body;
         await controller[operation]({ params: { id: 'synthetic-event' }, body: {} }, {
+            locals: { validated: { body: {}, params: { id: 'synthetic-event' }, query: {} } },
             status(code) { actualStatus = code; return this; },
             json(value) { body = value; return this; }
         }, () => { throw new Error('Unexpected error forwarding'); });
@@ -69,7 +76,13 @@ test('all Event HTTP handlers forward the same service failure once without a re
         const failure = new Error('Synthetic Event operation failure');
         const controller = createController({ [operation]: async () => { throw failure; } });
         const errors = [];
+        const validated = operation === 'getEvents'
+            ? { body: undefined, params: {}, query: {} }
+            : operation === 'createEvent'
+                ? { body: {}, params: {}, query: {} }
+                : { body: {}, params: { id: 'synthetic-event' }, query: {} };
         await controller[operation]({ params: { id: 'synthetic-event' }, body: {} }, {
+            locals: { validated },
             status() { throw new Error('Unexpected response'); },
             json() { throw new Error('Unexpected response'); }
         }, error => { errors.push(error); });

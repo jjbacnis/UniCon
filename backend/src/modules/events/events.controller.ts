@@ -8,11 +8,15 @@ import { asRequestError } from '../../shared/errors';
 import type { Request, RequestHandler } from 'express';
 import type eventsService = require('./events.service');
 import type {} from '../../app/types/auth';
+import { readValidatedRequest } from '../../middleware/validate-request';
+import type { ValidatedLocals } from '../../middleware/validate-request';
+import type {
+    CreateEventRequest, EventByIdRequest, EventListRequest, UpdateEventRequest
+} from './events.validation';
 
 type EventsService = typeof eventsService;
 type EventDocument = NonNullable<Awaited<ReturnType<EventsService['getEventById']>>>;
 type HistoryDocument = Awaited<ReturnType<EventsService['getEventHistory']>>[number];
-type EventInput = Parameters<EventsService['createEvent']>[0];
 type EventResponse =
     | { success: true; events: EventDocument[] }
     | { success: true; event: EventDocument }
@@ -20,18 +24,17 @@ type EventResponse =
     | { success: true; message: string }
     | { success: false; message: string };
 
-interface EventParams {
-    id: string;
-}
-
 // Claims remain unknown; missing context is handled lazily by the legacy operation.
 function currentAuth(req: Pick<Request, 'auth'>): Parameters<EventsService['createEvent']>[1] {
     return typeof req.auth === 'string' ? {} : req.auth;
 }
 
 function createEventsController(service: EventsService) {
-    const getEvents: RequestHandler<Request['params'], EventResponse> = async (req, res, next) => {
+    const getEvents: RequestHandler<
+        Request['params'], EventResponse, unknown, Request['query'], ValidatedLocals<EventListRequest>
+    > = async (req, res, next) => {
         try {
+            readValidatedRequest(res.locals);
             const events = await service.getEvents();
             res.json({ success: true, events });
         } catch (err) {
@@ -39,9 +42,12 @@ function createEventsController(service: EventsService) {
         }
     };
 
-    const getEventById: RequestHandler<EventParams, EventResponse> = async (req, res, next) => {
+    const getEventById: RequestHandler<
+        Request['params'], EventResponse, unknown, Request['query'], ValidatedLocals<EventByIdRequest>
+    > = async (req, res, next) => {
         try {
-            const event = await service.getEventById(req.params.id);
+            const { params } = readValidatedRequest(res.locals);
+            const event = await service.getEventById(params.id);
             if (event === null) {
                 // Preserve the known missing-detail failure until its separate P3 fix.
                 throw new TypeError("Cannot read properties of null (reading 'title')");
@@ -52,18 +58,24 @@ function createEventsController(service: EventsService) {
         }
     };
 
-    const createEvent: RequestHandler<Request['params'], EventResponse, EventInput> = async (req, res, next) => {
+    const createEvent: RequestHandler<
+        Request['params'], EventResponse, unknown, Request['query'], ValidatedLocals<CreateEventRequest>
+    > = async (req, res, next) => {
         try {
-            const event = await service.createEvent(req.body, currentAuth(req));
+            const { body } = readValidatedRequest(res.locals);
+            const event = await service.createEvent(body, currentAuth(req));
             res.status(201).json({ success: true, event });
         } catch (err) {
             next(asRequestError(err));
         }
     };
 
-    const updateEvent: RequestHandler<EventParams, EventResponse, EventInput> = async (req, res, next) => {
+    const updateEvent: RequestHandler<
+        Request['params'], EventResponse, unknown, Request['query'], ValidatedLocals<UpdateEventRequest>
+    > = async (req, res, next) => {
         try {
-            const result = await service.updateEvent(req.params.id, req.body, currentAuth(req));
+            const { body, params } = readValidatedRequest(res.locals);
+            const result = await service.updateEvent(params.id, body, currentAuth(req));
             if (result.kind === 'not-found') {
                 return res.status(404).json({ success: false, message: 'Event not found' });
             }
@@ -76,9 +88,12 @@ function createEventsController(service: EventsService) {
         }
     };
 
-    const deleteEvent: RequestHandler<EventParams, EventResponse> = async (req, res, next) => {
+    const deleteEvent: RequestHandler<
+        Request['params'], EventResponse, unknown, Request['query'], ValidatedLocals<EventByIdRequest>
+    > = async (req, res, next) => {
         try {
-            const event = await service.deleteEvent(req.params.id, currentAuth(req));
+            const { params } = readValidatedRequest(res.locals);
+            const event = await service.deleteEvent(params.id, currentAuth(req));
             if (!event) {
                 return res.status(404).json({ success: false, message: 'Event not found' });
             }
@@ -88,9 +103,12 @@ function createEventsController(service: EventsService) {
         }
     };
 
-    const getEventHistory: RequestHandler<EventParams, EventResponse> = async (req, res, next) => {
+    const getEventHistory: RequestHandler<
+        Request['params'], EventResponse, unknown, Request['query'], ValidatedLocals<EventByIdRequest>
+    > = async (req, res, next) => {
         try {
-            const history = await service.getEventHistory(req.params.id);
+            const { params } = readValidatedRequest(res.locals);
+            const history = await service.getEventHistory(params.id);
             res.json({ success: true, history });
         } catch (err) {
             next(asRequestError(err));

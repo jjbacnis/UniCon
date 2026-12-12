@@ -29,6 +29,7 @@ src/modules/users/users.validation.ts               Strict body/params/query sch
 src/modules/events/events.routes.ts                 Public reads and existing token/admin gates
 src/modules/events/events.controller.ts             HTTP responses and legacy actor context
 src/modules/events/events.service.ts                Event operations and audit orchestration
+src/modules/events/events.validation.ts             Strict Event request schemas and input types
 src/modules/users/users.model.ts                    User, bcrypt password virtual and admin/status fields
 src/modules/events/events.model.ts                  Event including required map coordinates
 src/modules/event-history/event-history.model.ts    Event/actor references, action and timestamps
@@ -41,7 +42,7 @@ test/models.test.js                                 Ten compiled model/controlle
 test/auth.test.js                                   Sixteen legacy auth/middleware regressions
 test/users.test.js                                  Eighteen User controller parity regressions
 test/event-controller.test.js                       Eighteen Event/history controller parity cases
-test/routes.test.js                                 Fourteen real router/middleware dispatch cases
+test/routes.test.js                                 Fifteen real router/middleware dispatch cases
 test/auth-boundaries.test.js                        Six auth service/controller boundary checks
 test/users-boundaries.test.js                       Seven User service/controller boundary checks
 test/event-boundaries.test.js                       Twelve Event/controller/service/audit checks
@@ -49,6 +50,7 @@ test/errors-http.test.js                            Eleven in-memory Express/par
 test/request-logging.test.js                        Eight request-lifecycle/timing/error cases
 test/auth-validation.test.js                        Nine schema/validator/parsed-controller boundary cases
 test/users-validation.test.js                       Eight User schema/parsed-controller boundary cases
+test/events-validation.test.js                      Ten Event schema/controller/service boundary cases
 tsconfig.json                                       Strict TS, TS-only runtime sources, no JS interoperability
 dist/                                               Generated CommonJS runtime files (ignored)
 ```
@@ -67,7 +69,7 @@ From `backend/`, use `npm ci`, privately create `.env` from `.env.example` if ab
 | `npm run typecheck` | `tsc -p tsconfig.json --noEmit` |
 | `npm start` | `node dist/server.js`; run build first |
 | `npm run dev` | nodemon watches src/**/*.ts, runs build then start |
-| `npm test` | pretest builds, then `node --test` runs 165 database-free tests |
+| `npm test` | pretest builds, then `node --test` runs 176 database-free tests |
 
 Production-style local startup: `npm run build` followed by `npm start`. Keep the working directory at backend/; .env is not copied into dist. Development builds require development dependencies installed. Current local runtime observed: Node 22.19.0; Mongoose lockfile engine minimum is 20.19.0.
 
@@ -116,13 +118,13 @@ Base `/api`; JSON successes generally contain `success: true`. Event reads use `
 | `GET /api/events` | Public | Every event, no visibility/status filter or pagination |
 | `GET /api/events/:id` | Public | Full serialized event; missing ID can trigger 500 before intended 404 |
 | `POST /api/events` | JWT | Creates event using body, overrides createdBy from token; separate history write |
-| `PATCH /api/events/:id` | JWT | Owner OR token admin; broad body assignment, separate history write |
+| `PATCH /api/events/:id` | JWT | Owner OR token admin; validated mutable-field allowlist, separate history write |
 | `DELETE /api/events/:id` | JWT + admin | Physical deletion, then separate history write; coursework conflict |
 | `GET /api/events/:id/history` | JWT + admin | Unpaginated history documents; no GUI |
 
 There is no API logout, participation, check-in, post, messaging, OTP or public DTO endpoint. Do not document planned routes as already available.
 
-Event creation schema requires title (<=150), description (<=2000), date, createdBy and geographic lat/lng. Location text is optional (<=250). Status enum is `published`, `cancelled`, `deleted`, default `published`; createdAt/updatedAt are automatic. There is no end time, activation enforcement, attendance or capacity model. PATCH permits changing fields that should be immutable, including createdBy.
+Event creation requests require title (<=150), description (<=2000), an ISO datetime with explicit timezone, and geographic lat/lng. Location text is optional (<=250). Status enum is `published`, `cancelled`, `deleted`, default `published`; createdBy comes only from the authenticated actor and createdAt/updatedAt are automatic. There is no end time, activation enforcement, attendance or capacity model.
 
 History stores eventId, userId, action and timestamps; generic action strings are not detailed diffs, and no actor-name snapshot is stored. Event and audit writes are not atomic.
 
@@ -130,11 +132,11 @@ History stores eventId, userId, action and timestamps; generic action strings ar
 
 Passwords are synchronously hashed with bcrypt cost 12 (minimum six characters); password hash is excluded from queries by default and removed by serialization. Registration does not verify institutional email. JWT HS256 includes ID, email and admin, expires after 20 minutes; Bearer header required. Verification restricts HS256 but trusts claims without loading current account status. Admin privileges can remain stale; deleted/suspended accounts can continue protected actions until expiry. No server-side logout/session revocation, request rate limiting or OTP security exists.
 
-Public events disclose createdBy. CORS is unrestricted. Session 04E removes raw request-error/account/content logs and returns fixed safe error messages. This does not filter successful User/Event response data. User serialization still includes internal qrToken/admin/status fields. Sessions 04F-04G validate auth and User requests through strict Zod schemas; invalid bodies, types, extra fields and queries fail before feature persistence. Event request validation is still pending; invalid types there can still cause safe 500s. Ownership checks precede Event mass assignment, allowing an owner to alter ownership. These are findings to fix in scoped sessions, not changes made here.
+Public events disclose createdBy. CORS is unrestricted. Session 04E removes raw request-error/account/content logs and returns fixed safe error messages. This does not filter successful User/Event response data. User serialization still includes internal qrToken/admin/status fields. Sessions 04F-04H validate auth, User and Event requests through strict Zod schemas; invalid bodies, params, types, extra fields and queries fail before feature persistence. Event ownership/internal fields are excluded at both request and service boundaries. Claims remain unvalidated and legacy admin/update/delete behavior remains. These are findings to fix in scoped sessions, not changes made here.
 
 ## Tests and deployment
 
-`npm test` runs 165 database-free cases: pure config/target guards, connector argument/awaiting/safe-error checks, isolated startup/import/config-failure cases, model/controller regressions and router/middleware behavior. Nine startup cases run in isolated children with fake dotenv/database/network effects. Auth tests supply explicit synthetic secrets and verify independent services/middleware retain their own signing/verification settings. No database connection or writes occur in these tests. Do not run future integration suites against production; use a guarded isolated test database and synthetic identities. Session 01 only inspected tests; Session 02A ran all six tests successfully, plus typecheck and backend/frontend builds. Development-only runtime smoke checks verified npm start, npm run dev/restart, root/health/401/404 responses and the frontend Vite proxy. Automatic collection/index creation was disabled through a temporary preload outside the repository; no data mutation requests were sent. These runtime checks are not part of npm test, and no production database or browser visual review was used.
+`npm test` runs 176 database-free cases: pure config/target guards, connector argument/awaiting/safe-error checks, isolated startup/import/config-failure cases, model/controller regressions and router/middleware behavior. Nine startup cases run in isolated children with fake dotenv/database/network effects. Auth tests supply explicit synthetic secrets and verify independent services/middleware retain their own signing/verification settings. No database connection or writes occur in these tests. Do not run future integration suites against production; use a guarded isolated test database and synthetic identities. Session 01 only inspected tests; Session 02A ran all six tests successfully, plus typecheck and backend/frontend builds. Development-only runtime smoke checks verified npm start, npm run dev/restart, root/health/401/404 responses and the frontend Vite proxy. Automatic collection/index creation was disabled through a temporary preload outside the repository; no data mutation requests were sent. These runtime checks are not part of npm test, and no production database or browser visual review was used.
 
 Session 02B additionally passed typecheck/build/all nine tests, frontend build and development-only backend/frontend startup/proxy checks. Existing services on ports 3000/5173 were preserved; temporary external configuration used 3100/5174 for the smoke check. Automatic MongoDB collection/index creation was disabled; no mutation requests were sent. At the historical 02B checkpoint, the connector loaded dotenv at import and required ATLASDB (superseded by 03B below); it returned Mongoose and rethrew failures; caught values are narrowed without unchecked casts. No dependencies, compiler configuration, environment files, models or API contracts changed.
 
@@ -249,3 +251,11 @@ Existing User list, self-read, self-update and soft-delete routes now reuse vali
 The update controller reads only typed res.locals.validated and treats missing validation as INTERNAL_ERROR. Its service input derives from the schema output while the service retains its explicit firstName/lastName/email allowlist, forced actor ownership and existing password handling. Empty profile updates, partial PUT, email mutation, soft deletion, suspended-account behavior and the non-atomic password-save/profile-update sequence remain unchanged. JWT claims/current-account checks, DTO filtering and Event behavior are not introduced.
 
 Verification: backend typecheck, build from an absent output directory and all 165 database-free tests pass; frontend build passes with the existing MapLibre warning. Ten added cases cover bodyless and update schemas, raw-body isolation, missing middleware, access-before-validation ordering, persistence short-circuiting, safe logs, normalized email and exact password hashing. Clean output contains twenty-seven runtime files without tests/env. No database, network listener, live proxy/browser or watch check was used. Sessions 04H-04K retain Event validation, claims/current-account and authorization policies, Event behavior fixes, and DTO/public-authenticated API boundaries respectively.
+
+## Session 04H - Event request validation
+
+All Event routes now reuse validateRequest. Public list/detail requests and protected delete/history requests accept only an absent or strict empty body and reject nonempty query data. Routes with an Event identifier require an exact 24-character hexadecimal ObjectId string. Authentication/admin gates retain their existing order before validation on protected routes.
+
+Create and update share strict field rules for title, description, optional location, ISO datetime with explicit offset, bounded numeric latitude/longitude and the existing status enum. Create requires title, description, date and coordinates; PATCH remains partial and permits the legacy empty operation. Unknown and internal fields, including createdBy and timestamps, are rejected. Controllers read only typed parsed locals, while the service independently allowlists writable fields and always derives ownership from the actor context.
+
+Verification: backend typecheck/build and all 176 database-free tests pass; frontend build passes with the existing MapLibre warning. Eleven added cases cover schema/source/ID/boundary/frontend-payload behavior, parsed-only controller flow, fail-closed wiring, persistence short-circuiting and the service allowlist. Generated output contains twenty-eight runtime files. No database, network listener, live proxy/browser or watch check was used. Claims/account policies, missing-detail behavior, owner/admin policy, physical deletion, non-atomic history and response DTO privacy remain for Sessions 04I-04K.

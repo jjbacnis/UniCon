@@ -12,6 +12,14 @@ const Event = require('../dist/modules/events/events.model');
 const History = require('../dist/modules/event-history/event-history.model');
 const User = require('../dist/modules/users/users.model');
 const signingSecret = 'router-test-only-secret-of-at-least-32-bytes';
+const syntheticEventId = '000000000000000000000001';
+const validEventInput = {
+    title: 'Synthetic event',
+    description: 'Synthetic event details',
+    date: '2030-01-15T18:00:00.000Z',
+    lat: 43.7855,
+    lng: -79.2272
+};
 const router = require('../dist/app/routers')({ JWT_SECRET: signingSecret });
 
 function prepare(context) {
@@ -120,9 +128,9 @@ test('current admin-only routes reject an authenticated non-admin', async contex
 test('admin listing and history still reach their handlers after authentication', async context => {
     prepare(context);
     context.mock.method(User, 'find', async () => []);
-    context.mock.method(History, 'find', async filter => { assert.deepEqual(filter, { eventId: 'synthetic' }); return []; });
+    context.mock.method(History, 'find', async filter => { assert.deepEqual(filter, { eventId: syntheticEventId }); return []; });
     assert.deepEqual((await dispatch('GET', '/users', { headers: bearer(true) })).body.data, []);
-    assert.deepEqual((await dispatch('GET', '/events/synthetic/history', { headers: bearer(true) })).body.history, []);
+    assert.deepEqual((await dispatch('GET', `/events/${syntheticEventId}/history`, { headers: bearer(true) })).body.history, []);
 });
 
 test('mounted self-profile read uses the token actor and keeps its response contract', async context => {
@@ -181,10 +189,23 @@ test('authenticated Event creation attaches the token actor and reaches the audi
     const event = new Event({ title: 'Synthetic event' });
     context.mock.method(Event, 'create', async data => { assert.equal(data.createdBy, 'synthetic-user'); return event; });
     const audit = context.mock.method(History, 'create', async data => { assert.equal(data.userId, 'synthetic-user'); });
-    const result = await dispatch('POST', '/events', { headers: bearer(), body: { title: 'Synthetic event' } });
+    const result = await dispatch('POST', '/events', { headers: bearer(), body: validEventInput });
     assert.equal(result.status, 201);
     assert.equal(result.body.event._id, event._id.toString());
     assert.equal(audit.mock.callCount(), 1);
+});
+
+test('Event validation rejects invalid authenticated writes before persistence', async context => {
+    prepare(context);
+    for (const [method, url, body] of [
+        ['POST', '/events', { title: 'Incomplete' }],
+        ['PATCH', `/events/${syntheticEventId}`, { createdBy: 'ffffffffffffffffffffffff' }],
+        ['PATCH', '/events/not-an-object-id', { title: 'Changed' }]
+    ]) {
+        const result = await dispatch(method, url, { headers: bearer(), body });
+        assert.equal(result.error.status, 400);
+        assert.equal(result.error.message, 'Invalid request data');
+    }
 });
 
 test('mounted Event PATCH retains owner update and sequential history', async context => {

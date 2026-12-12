@@ -31,6 +31,11 @@ function makeEvent(overrides = {}) {
 async function invoke(handler, request) {
     const result = { status: 200, body: undefined, error: undefined, nextCalls: 0 };
     const response = {
+        locals: { validated: {
+            body: request.body,
+            params: request.params || {},
+            query: request.query || {}
+        } },
         status(code) { result.status = code; return this; },
         json(body) { result.body = JSON.parse(JSON.stringify(body)); return this; }
     };
@@ -74,7 +79,7 @@ test('Event creation overrides client ownership and writes history after creatio
     const actorId = event.createdBy.toString();
     const operations = [];
     context.mock.method(Event, 'create', async data => {
-        assert.deepEqual(data, { title: 'Test', createdBy: actorId, legacyExtra: true });
+        assert.deepEqual(data, { title: 'Test', createdBy: actorId });
         operations.push('create');
         return event;
     });
@@ -189,7 +194,7 @@ test('history failure after update does not pretend the legacy save was rolled b
     assert.equal(result.error, failure);
 });
 
-test('legacy broad update can still assign ownership after its access check', async context => {
+test('Event update allowlist preserves ownership after its access check', async context => {
     const events = loadEvents(context);
     const event = makeEvent();
     const originalOwner = event.createdBy.toString();
@@ -199,7 +204,7 @@ test('legacy broad update can still assign ownership after its access check', as
     context.mock.method(History, 'create', async () => {});
     const result = await invoke(events.updateEvent, { params: { id: event._id.toString() }, auth: { id: originalOwner }, body: { createdBy: reassignedOwner } });
     assert.equal(result.error, undefined);
-    assert.equal(result.body.event.createdBy, reassignedOwner.toString());
+    assert.equal(result.body.event.createdBy, originalOwner);
 });
 
 test('legacy delete calls physical removal before its audit and retains the response', async context => {
