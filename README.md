@@ -4,11 +4,11 @@ COMP229 Group Project: MERN stack backend for student campus and event map app (
 
 **Be part of what happens next**
 
-UniCon is evolving into a student social network connecting colleges and universities. Events remain the primary coursework entity and are planned as a special publication type alongside regular posts.
+UniCon is evolving into a student social network connecting colleges and universities. Events remain the primary coursework entity and have an independent lifecycle and collection. Posts may optionally reference Events; shared visual components do not require shared storage or identity.
 
 ## Status and documentation
 
-Session 01 baseline: December 12, 2026, branch `chore/project-setup`, HEAD `3302be3`. This is a documentation and architecture planning milestone. Part 2 is not implemented. The owner reports successful local backend/frontend startup and development Atlas connection; these were not repeated during this read-only application review.
+Session 01 source baseline: December 12, 2026, HEAD `3302be3`; Session 01B documentation review starts from `48f617c` on `chore/project-setup`. This is a documentation and architecture planning milestone. Part 2 is not implemented. The owner reports successful local backend/frontend startup and development Atlas connection; these were not repeated during this read-only application review.
 
 Part 1 currently implements password registration/login, JWT bearer authentication, public event API reads, authenticated event forms, a MapLibre map, and basic event audit records. The UI requires login even to reach its event views. Admin event deletion and incomplete audit access conflict with coursework; see the compliance document.
 
@@ -30,7 +30,7 @@ Priority: academic PDFs > explicit product decisions > design details. Proposed 
 
 Current: JavaScript; Node.js/Express 5 (CommonJS), Mongoose 9/MongoDB; React 18/Vite 5 (ES modules), MapLibre GL; bcryptjs, jsonwebtoken; Node built-in test runner. Independent npm lockfiles use lockfileVersion 3. No root npm package, TypeScript, CI or lint configuration exists.
 
-Approved direction: keep Node, Express, MongoDB, Mongoose, React and Vite; migrate both apps incrementally to TypeScript; rewrite the map UI, remove MapLibre in that later rewrite, introduce Zod configuration/request validation, better authorization, testing, ESLint, Prettier and CI. Email OTP plus JWT is preferred, pending instructor review. Runtime/module/library/provider proposals are in Architecture.
+Approved direction: keep Node, Express, MongoDB, Mongoose, React and Vite; migrate both apps incrementally to TypeScript; rewrite the map UI, remove MapLibre in that later rewrite, introduce Zod configuration/request validation, better authorization, testing, ESLint, Prettier and CI. Session 01B approves feature modules/thin controllers/services, separate posts/events collections, Email OTP, in-memory access JWT plus rotating HttpOnly refresh/server sessions, reusable policies/explicit DTOs, separate public/authenticated APIs, React Router, TanStack Query and Bootstrap grid/utilities with custom UI. These remain unimplemented. Backend TS migration preserves CommonJS initially; Node 24 LTS compatibility/pinning is a separate later change. Provider choices and session configuration remain open in Architecture. OTP instructor approval is not a blocker and no formal approval is claimed.
 
 ## Repository
 

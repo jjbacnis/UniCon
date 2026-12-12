@@ -1,234 +1,305 @@
 # UniCon implementation plan
 
-Status: proposed sequence, December 12, 2026. This session authorizes documentation only. Phase scopes are plans, not authorization to implement every phase or automatic dependency installation, Git actions or deployment. Each coding session starts with owner-selected bounded scope and ends with review, appropriate checks and a proposed commit message.
+Status: Session 01B approved major-phase direction, December 12, 2026. This session changes documentation only. Phase scopes describe future work, not permission to install dependencies, change branches, commit, push or deploy automatically. Each coding session has a bounded review surface, acceptance checks and an independent proposed commit.
 
-References: [Product](PRODUCT_SPEC.md), [Architecture decisions](ARCHITECTURE.md), [academic matrix](ACADEMIC_REQUIREMENTS.md), [AGENTS](../AGENTS.md). G1-G7/T1-T3 refer to the matrix. P0 highest priority; P1 product core; P2 secondary. No deadline/capacity was supplied, so phase IDs express dependencies, not promised dates.
+References: [Product](PRODUCT_SPEC.md), [Architecture](ARCHITECTURE.md), [Academic matrix](ACADEMIC_REQUIREMENTS.md), [AGENTS](../AGENTS.md). G1-G7/T1-T3 refer to rubric categories. Priority labels are **Critical**, **Core**, **Secondary**; P0-P14 are phase IDs, not priority levels. Actual deadline/team capacity remain unknown, so no calendar estimates are promised.
 
-## Delivery strategy and gates
+## Delivery order and gates
 
-The academic vertical slice must ship before social breadth. Introduce frontend foundations early, then build both sides of each Event journey together. Do not complete all backend modules before starting frontend. Preserve runnable apps at each phase and keep old UI available until the replacement handles its critical journeys. No giant backend or frontend rewrite commit.
+Authentication and User foundation precede **new** Event business logic. This supersedes Session 01's password-first Event vertical-slice sequence. Keep existing Part 1 apps runnable during migration, preserving the current password API/UI until coordinated OTP cutover. OTP instructor approval is not a blocking dependency. External-code interpretation and source-header requirements remain academic caveats, not invented OTP approval requirements.
+
+P1 is mechanical TS conversion; P2 configuration; P3 structural/business boundary improvements. Do not combine these with ESM/API/runtime migration. Tests accompany each changed feature from P1 onward; P4 expands and automates infrastructure rather than postponing testing until then. P7 starts frontend foundations/auth before Events/Posts/messaging backend completion. Basic responsive layout starts there. P8 includes Event GUI sessions as backend contracts become ready; P9 closes the early end-to-end academic gate. Social breadth, Messaging and Notifications cannot displace this gate.
+
+| Phase | Major scope | Main prerequisites |
+| --- | --- | --- |
+| P0 | Documentation and architecture decisions | Repository, PDFs, design and owner review |
+| P1 | Incremental backend TypeScript, CommonJS parity | P0; retain current runtime initially |
+| P2 | Central environment and database safety | P1 |
+| P3 | Feature modules, validation, auth baseline, errors | P2 |
+| P4 | Testing infrastructure, ESLint, Prettier and CI | P3; existing feature tests already present |
+| P5 | Institutions, OTP and JWT/refresh sessions | P2-P4; reviewed session/domain/provider configuration |
+| P6 | Minimal onboarding and User foundation | P5; uses restricted proof before full access |
+| P7 | Frontend TS, routing/layouts and shared auth UI | P5-P6 for live integration; non-API shell tasks may begin after P4 |
+| P8 | Independent Events and Event History, incremental GUI | P5-P7; Event/status/history contract review |
+| P9 | Participation, Guest API and integrated academic workflow | P8; P7 frontend foundation |
+| P10 | Social connections, blocking and privacy | P6-P9; reviewed privacy/block semantics |
+| P11 | Posts, walls, shared interactions, Feed/discovery | P8-P10; Feed/interaction decisions |
+| P12 | Messaging (time permitting) | P10, P7; P11 only for related links/UI, not a hard domain dependency |
+| P13 | Notifications and settings (time permitting) | Relevant P5-P11 business operations, P10 policies; P12 not required |
+| P14 | Integration, responsive completion, cloud and coursework | P9 minimum, selected P10-P13 scope |
 
 ```mermaid
 flowchart TD
-  P0[P0 Documentation and decisions] --> P1[P1 TS backend parity]
-  P1 --> P2[P2 Config and DB safety]
-  P2 --> P3[P3 Validation policies tests CI]
-  P3 --> P4[P4 Frontend TS and guest foundation]
-  P4 --> P5[P5 Event and audit backend]
-  P5 --> P6[P6 Integrated academic GUI gate]
-  P6 --> P7[P7 Participation and optional check-in]
-  P6 --> P8[P8 OTP onboarding and profiles]
-  P8 --> P9[P9 Follow blocking privacy]
-  P9 --> P10[P10 Posts walls feed]
-  P10 --> P11[P11 Messaging notifications if time]
-  P7 --> P12[P12 Responsive integration and audit]
-  P10 --> P12
-  P11 --> P12
-  P12 --> P13[P13 Cloud release]
-  P13 --> P14[P14 Submission verification]
+  P0[P0 Documentation] --> P1[P1 Backend TS parity]
+  P1 --> P2[P2 Environment and DB safety]
+  P2 --> P3[P3 Modules validation policies errors]
+  P3 --> P4[P4 Tests lint format CI]
+  P4 --> P5[P5 Institutions OTP sessions]
+  P5 --> P6[P6 Onboarding and User foundation]
+  P6 --> P7[P7 Frontend TS layouts auth]
+  P7 --> P8[P8 Events and history plus GUI]
+  P8 --> P9[P9 Participation guest and academic gate]
+  P9 --> P10[P10 Social blocking privacy]
+  P10 --> P11[P11 Posts walls interactions Feed]
+  P10 --> P12[P12 Messaging optional]
+  P10 --> P13[P13 Notifications settings optional]
+  P11 --> P13
+  P9 --> P14[P14 Integration responsive deployment submission]
+  P11 --> P14
+  P12 -.-> P14
+  P13 -.-> P14
 ```
 
-P8 OTP can begin sooner after P3/P4 if approvals are ready, but must not delay P6. P7 and P8 need not run in parallel; choose by time and owner priorities. Dependency arrows describe implementation readiness, not permission to spawn agents.
+Dashed edges are selected optional scope, not mandatory release dependencies. P14 can close the academic release from P9 if social scope is deliberately reduced. Delivery order does not authorize parallel agents. Early P7 shell preparation may be moved before P6 completion without introducing new Event logic on old user models.
 
-Three release gates:
+Release gates:
 
-1. **Academic slice (P6):** current or approved new JWT auth, editable profile basics, owned Event creation/edit/status, public list/details, dashboard/management/status badges and full authenticated history GUI; both apps and MongoDB persistence work end-to-end in development/test.
-2. **Product core (P10):** institutional OTP if approved, minimal onboarding, privacy-aware profile, follow/block, unified publications/feed, capacity-safe Event participation and basic regular posts. Scope can be reduced to gate 1 if academic stability is at risk.
-3. **Release (P14):** responsive framework demonstrated, both apps deploy/run, all academic evidence and archives/links ready. Secondary features never block this gate.
+1. **Identity foundation (P7):** supported email -> OTP -> institution -> minimal onboarding -> session; reload restores valid session, logout revokes; both apps run. Old password flow retires only after coordinated reviewed UI/API cutover and compatibility decisions.
+2. **Academic Event slice (P9):** new authenticated user creates Event, guest sees permitted list/details, owner edits/cancels with status indicators, authorized user reads complete history GUI; persistence/participation and negative access checks verified. No Posts/Feed/social graph dependency for this journey.
+3. **Core social expansion (P11):** follow/block/privacy, regular Posts and approved combined Feed; only after safe policy implementation. If schedule is tight, reduce this scope before compromising academic functionality.
+4. **Submission (P14):** both applications live/runnable, responsive framework, documentation, Git evidence, separate ZIPs and links. Secondary features never block submission readiness.
 
-## P0 - Foundation and documentation
+## P0 - Documentation and architecture planning
 
-- Objective / priority: establish trustworthy requirements and decisions; P0.
-- Scope: inspect PDFs/design/code/Git, create the eight requested Markdown documents, separate present/proposed behavior and record security/academic gaps. Out of scope: application/config/dependency/data changes and runtime operations.
-- Dependencies: current repository and owner brief.
-- Expected changes: root/application READMEs, AGENTS, four docs only.
-- Acceptance: source traceability, exact scripts/endpoints, reviewed alternatives, explicit unknowns, no non-document changes introduced.
-- Verification: link/consistency check, Git diff/status and baseline hashes; no DB or email.
-- Risks: treating designs/proposals as approval, real-looking mock data, unknown student IDs/deadline.
-- Academic: all categories mapped; does not itself complete missing application features.
-- Review outcome needed: instructor questions, actual deadline, selected next scope. Suggested commit: `docs: establish Part 2 product architecture and delivery plan` (owner commits).
+- Objective / priority: establish trustworthy requirements and record approved decisions; **Critical**.
+- Scope: original source/design/PDF analysis, Session 01B corrections and eight requested documents. Out of scope: code/config/dependencies/data changes.
+- Dependencies: owner's current requirements and review. Expected changes: READMEs, AGENTS, Product/Academic/Architecture/Plan only.
+- Acceptance: separate current/target behavior, selected posts/events architecture and auth/session direction consistent; open decisions explicit; exact next session scope.
+- Verification: links, decision/phase cross-references, Git diff/check/status and non-document baseline hashes; no application/DB/email operations.
+- Risks: stale discriminator/OTP approval statements, personal mockup data, unknown IDs/deadline.
+- Academic: all rubric categories mapped, without claiming application compliance.
+- Sessions/commits: Session 01 foundation (already committed); Session 01B decision update. Proposed commit: `docs: record approved architecture and auth-first implementation plan`.
 
-## P1 - Backend TypeScript parity in small slices
+## P1 - Backend TypeScript migration with behavior parity
 
-- Objective / priority: typed build foundation without behavior changes; P0.
-- Scope: after runtime/module approval add TS/compiler/dev tooling, explicit app/startup types; convert bounded source slices preserving current endpoints, schemas and auth. Out of scope: OTP, model redesign, status changes and frontend rewrite.
-- Dependencies: P0; runtime/CommonJS-versus-ESM decision; real developer IDs and external-code guidance where required.
-- Expected changes: approved compiler/scripts/development dependencies and lockfile, converted backend files, documentation; temporary JS interoperability only as needed.
-- Acceptance: current API parity, startup guard/app import separation, strict checking, production JS output runs; no hidden casts or accidental DB import connections.
-- Tests: inspect first, run three existing DB-free tests, add meaningful startup/module parity test if necessary, backend build/typecheck, frontend build and owner-authorized safe startup smoke of both apps.
-- Risks: require.main semantics, output paths, Mongoose typing, incompatible imports/engines; avoid changing runtime/module/API simultaneously.
-- Academic: G7, T1-T2, hard run gate.
-- Sessions/commits: 1A TS build/app/server boundary; 1B models; 1C controllers/router/tests. Each limited conversion preserves parity. Example: `refactor(backend): add TypeScript startup foundation`.
+- Objective / priority: strict typed build foundation while preserving current CommonJS behavior; **Critical**.
+- Scope: compiler/scripts/types, temporary allowJs interoperability, then bounded existing-file conversion. No feature-folder moves, ESM, Node upgrade, API/schema redesign, OTP or business fixes in mechanical migration commits.
+- Dependencies: P0; CommonJS behavior is approved. Keep existing Node runtime initially; Node 24 LTS validation/pinning is a separate later scope. Obtain actual developer IDs for required headers; never invent them.
+- Expected changes: compiler config, development dependencies/lockfile, migrated TS files at existing locations, tests/docs; JS emit copied into dist for unmigrated modules.
+- Acceptance: app/server exports/start guard, dotenv/ATLASDB loading order, response shapes, auth/models and default port preserved; strict checking for migrated TS; build artifact has complete runtime imports; no DB on app import.
+- Tests: existing database-free model tests plus meaningful startup/export regression; backend typecheck/build, frontend build and safe startup smoke of both apps when authorized. Record unrun checks truthfully.
+- Risks: strict Mongoose/Express types, CommonJS interop, duplicate/stale JS output, rootDir/output paths, hidden runtime changes. Do not use any/casts to disguise missing types.
+- Academic: G7, T1-T2, both-app run gate.
+- Small sessions / proposed commits: **02A** tooling/app/server only (`refactor(backend): add TypeScript startup and build foundation`); **02B** database configuration module conversion without environment redesign; **02C** models with parity; **02D** auth/users controllers and request context; **02E** Event/history/router/tests. Split further if necessary; each must remain runnable and avoid directory refactoring.
 
-## P2 - Central configuration and database safety
+## P2 - Centralized environment and database safety
 
-- Objective / priority: fail closed before connecting to wrong environment; P0.
-- Scope: Zod environment config; NODE_ENV mapping; MONGODB_URI/name split; explicit dbName; startup redaction, readiness and bounded shutdown. Out of scope: schema/data migration and new business features.
-- Dependencies: P1; owner agrees environment transition and safe local test setup.
-- Expected changes: config/database modules, examples/docs, tests; intentional ATLASDB replacement with clear migration instructions. No real secrets committed.
-- Acceptance: dev/test cannot target `unicon`; URI path/name mismatch rejected; invalid config fails before connection; services use typed config; no sensitive logging. Distinct secrets provisioned by environment, not falsely claimed detectable by one parser.
-- Tests: pure table-driven config/URI cases, startup connector mock proving no connection on invalid config; safe authorized development smoke only after guards pass. Frontend still builds.
-- Risks: authSource versus target database, URI encoding, developer env transition and old secret fallback; never inspect/print credentials.
+- Objective / priority: reject unsafe/mismatched config before connection; **Critical**.
+- Scope: Zod config, NODE_ENV mapping, URI/dbName split, redacted startup errors, readiness and graceful shutdown in separate sessions. Out of scope: schema/data migration and feature creation.
+- Dependencies: P1 and owner-reviewed environment transition. Expected changes: typed config/database modules, examples/docs and guard tests; intentional ATLASDB replacement only here.
+- Acceptance: development -> unicon_dev, test -> unicon_test, production -> unicon; URI database/name conflicts rejected; explicit dbName; no business process.env reads after migration; secrets not logged. Separate-secret provisioning documented without pretending one parser can compare environments.
+- Tests: pure invalid/missing/URI encoding/name mismatch cases, connector spy proving failure before connect, controlled shutdown/readiness; both builds. Any actual safe-development connection needs task authorization.
+- Risks: authSource versus target DB, URI decoding, old env contract, credential privilege assumptions. Database grants are independent defense; config does not prove them.
 - Academic: G7, T1, T3.
-- Sessions/commits: 2A config parser/guards; 2B connector/lifecycle/examples. `feat(backend): validate environment and database targets`.
+- Small sessions / commits: 2A environment parser/guards (`feat(config): validate environment and database targets`); 2B connector/examples/transition; 2C readiness/shutdown with targeted tests. Node 24 compatibility can be a separate reviewed session, never folded into TS conversion.
 
-## P3 - Request boundaries, authorization baseline and verification infrastructure
+## P3 - Backend feature architecture, validation and authorization baseline
 
-- Objective / priority: secure and test current functionality before broad domain changes; P0.
-- Scope: module boundary extraction one feature at a time, Zod request validation, explicit editable fields, current account checks, safe errors/logs; isolated integration runner, lint/format and CI. Out of scope: full social policy engine, new publication schema and auth replacement.
-- Dependencies: P2; test database/container permission and tooling decisions.
-- Expected changes: services/policies/middleware, request schemas, tests; npm scripts, ESLint/Prettier and GitHub Actions in separate reviewed sessions.
-- Acceptance: owner IDs immutable; invalid body/params/query receive controlled errors; missing Event 404 regression fixed; inactive users denied; unit suites cannot connect implicitly; integration target guards pass before any write.
-- Tests: validation/authorization/API error regressions; safe replica-set DB for unique indexes and persistence; both builds. CI uses npm ci, typecheck/lint/format/tests/builds, fake email and explicit isolated DB config.
-- Risks: behavior fixes mixed with refactors, default .env loaded by test imports, formatter-wide churn, suspended-account decisions.
-- Academic: G1, G4-G7, T1-T3.
-- Sessions/commits: 3A extraction with parity; 3B input/errors/security fixes; 3C isolated test infrastructure; 3D lint/Prettier/CI. `fix(backend): enforce Event ownership and request boundaries`; `ci: verify both applications with isolated tests`.
+- Objective / priority: clear module boundaries and safe request handling before new auth/domain work; **Critical**.
+- Scope: extract one existing feature at a time into approved modules; thin controllers/services; Zod body/query/params schemas, explicit update allowlists, reusable active-account/ownership checks and safe centralized errors/logs. Out of scope: new Event lifecycle/Post schemas, ESM and social graph.
+- Dependencies: P2; old auth remains during transition. Expected changes: feature folders/policies/middleware/service boundaries, validation/error contracts coordinated with current client when changed, regression tests and docs.
+- Acceptance: immutable ownership, owner-only edit/no user Event physical deletion as separately reviewed legacy fixes; missing Event 404 bug addressed; inactive accounts denied; controlled errors; no placeholder privacy allows. Refactor parity and behavior changes are different commits.
+- Tests: API/validation/authorization and error/log-redaction tests alongside changes; safe DB only where persistence must be proven; both apps/builds. Do not wait for P4 to write tests.
+- Risks: changing responses unnoticed, formatter-wide churn, old frontend delete controls, account status semantics. Any no-delete UI change coordinated without starting new Event domain redesign.
+- Academic: G1, G4-G7, T1-T2.
+- Small sessions / commits: 3A one feature extraction (`refactor(backend): isolate authentication module boundaries`); 3B validation/errors; 3C legacy ownership/account/no-delete fixes + matching current UI controls, each independently reviewed.
 
-## P4 - Frontend TypeScript, routing and public boundary
+## P4 - Testing infrastructure, ESLint, Prettier and CI
 
-- Objective / priority: start real frontend early and expose safe public Events; P0.
-- Scope: TS/Vite foundation, approved routing/responsive framework, shared shells/UI tokens, typed fetch/auth state, initial PublicEventDTO endpoint and guest list. Out of scope: full Figma rewrite, complex recommendations and OTP delivery.
-- Dependencies: P3; review framework/router/query choices and publication visibility meaning.
-- Expected changes: src/app/layouts/styles/assets structure moved in small commits, current screen still usable, separate public DTO mapper/query and tests. Copy approved brand assets without moving originals.
-- Acceptance: current auth still works, both builds pass, guest page opens without login and shows no author identity; denied actions prompt shared auth entry, server rejects bypass.
-- Tests: recursive DTO allowlist including injected future sensitive fields; guest negative API cases; route/loading/error/empty accessibility checks. Cross-app safe smoke.
-- Risks: old frontend expects _id/createdBy, proxy versus production URL, TS transpile mistaken for typecheck, visual framework overrides.
-- Academic: G3, G6-G7, T1-T2.
-- Sessions/commits: 4A TS/router skeleton; 4B framework/shell/components; 4C public endpoint and guest Event list. `feat(frontend): add typed public Event browsing foundation`.
+- Objective / priority: automate existing quality checks and safe integration setup; **Critical**.
+- Scope: preserve node:test, add selected API testing support, isolated replica-set test target and cleanup guards, ESLint/Prettier, GitHub Actions npm ci/typecheck/tests/builds. Frontend test tooling can be completed with P7. Out of scope: real email, production tests, whole-tree formatting or automatic deployment.
+- Dependencies: P3 and approved database/test tooling setup; feature tests from P1-P3 already exist.
+- Expected changes: test helpers/config/scripts, justified development dependencies, workflow/lint/format config and documentation; no real secrets in CI.
+- Acceptance: invalid/production targets rejected before connection; unit jobs cannot connect accidentally; integration suite uses synthetic namespaced data and transaction-capable DB; CI verifies both apps. Typecheck remains separate from Vite transpilation.
+- Tests: run existing regression suites, prove guard failure paths, test workflow equivalent commands; fake email adapter contract ready for P5.
+- Risks: .env import side effects, shared test cleanup, Mongo service without replica set, overlapping runners and unjustified dependencies.
+- Academic: G7, T1-T3; supports every later phase.
+- Small sessions / commits: 4A isolated tests/helpers (`test: establish guarded backend integration infrastructure`); 4B ESLint/Prettier without unrelated reformats; 4C CI (`ci: verify both applications with isolated tests`).
 
-## P5 - Event publication foundation and atomic audit
+## P5 - Institutions, Email OTP and JWT sessions
 
-- Objective / priority: complete academic Event lifecycle backend; P0.
-- Scope: approved publication storage alternative, Event subtype commands, text location/start/end/status, cancellation, owner-only edit, durable audit actor snapshot/descriptions and authorized history API. Out of scope: regular Post interactions, recommendation ranking and social graph.
-- Dependencies: P3-P4, owner approval of storage/status/history audience; any legacy data migration/backfill separately reviewed before DB operations.
-- Expected changes: publication/Event/history modules and validated contracts; preserve existing IDs where feasible; compatibility adapter or explicit cutover to current UI; no user Event delete route. Update client in same bounded contract stage.
-- Acceptance: every Event mutation and audit atomically commit; users/admin cannot edit others or delete Event; status/end time valid; history persists across cancellation/archive. Event remains clearly demonstrated primary entity.
-- Tests: lifecycle boundaries, ownership, no-delete, DTOs and history actor/diff; isolated DB transaction rollback and retry cases; both builds/startup.
-- Risks: old required coordinates/status semantics, accidental generic deletion of Event, audit gaps, background state transitions, existing records. Never silently drop old collections/data.
-- Academic: G2, G4-G5, G7.
-- Sessions/commits: 5A reviewed model/compatibility contract; 5B create/edit+audit; 5C cancel/lifecycle/history. `feat(events): preserve lifecycle changes with atomic history`.
+- Objective / priority: establish new identity/session foundation before Event business logic; **Critical** for selected product direction.
+- Scope: curated supported domains, code challenge/resend/verify, fake/email-provider adapter, per-email/IP throttling; selected in-memory JWT/rotating HttpOnly refresh/server sessions, revocation/logout/reuse detection and reload refresh API. Out of scope: mandatory password creation, social/Event redesign, retiring old password UI before P7 cutover.
+- Dependencies: P2-P4. OTP instructor approval is not a gate. Review supported domains/email provider/sender and session lifetimes/expiration/concurrency/devices/topology/cookies/CORS/CSRF/rotation failure semantics before dependent implementation. External-code rules remain documented independently.
+- Expected changes: auth/institutions/session modules, validated endpoints/DTOs/indexes after review, typed config/examples, fake delivery tests and narrow User identity primitives shared with P6. Keep legacy auth operational until coordinated replacement, never let it bypass new full-access eligibility.
+- Acceptance: no enumeration before proof; supported domain determines institution; six-digit single-use challenge enforces expiry/resend/attempt limits atomically; refresh digest only in DB; minimal JWT claims; session/account state checked; logout revokes and clears cookie. Auth refresh can restore session after browser reload without OTP.
+- Tests: wrong/expired/consumed code, concurrent verify/resend, attempt/email/IP limits, fake send failure, digest/log safety; refresh rotation/reuse/revoke and selected concurrent/lost-response semantics using isolated DB. No real email except separately authorized provider smoke.
+- Risks: email delivery, normalization/domain mistakes, resettable rate limits, cross-site browser cookies, race falsely detected as compromise and temporary legacy compatibility.
+- Academic: G1, G4, G7, T1-T2.
+- Small sessions / commits: 5A institutions/domain mapping; 5B challenge + fake email (`feat(auth): verify institutional email with single-use challenges`); 5C rate/resend/failure controls; 5D session persistence/refresh/logout; 5E deployment-cookie/CSRF integration. Initial verified identity can use narrow P6 operations; auth and user services must not import each other cyclically.
 
-## P6 - Integrated academic vertical slice GUI
+## P6 - Minimal onboarding and User foundation
 
-- Objective / priority: achieve end-to-end academic gate before social expansion; P0.
-- Scope: auth/profile basics, Event create/edit, guest details/list, authenticated dashboard/management/statuses, cancellation and history GUI. Out of scope: social discovery/messaging and advanced profile content.
-- Dependencies: P4-P5; current password auth may remain if OTP pending.
-- Expected changes: shared forms/cards, actual routes and relevant API integration; replace enough old map UI for event journeys, retain only useful fallback until parity.
-- Acceptance: synthetic user logs in, edits profile, creates Event, guest views redacted record, owner edits/cancels and authorized authenticated viewer reads full audit; unauthorized viewer denied. Refresh/reload confirms persistence. Both applications run.
-- Tests: few browser E2E journeys with isolated DB, API negative access tests, keyboard/forms/status labels, responsive shell checks and both builds. No production test data.
-- Risks: frontend delayed behind backend, history authorization ambiguous, status colors mistaken for complete GUI.
-- Academic: G1-G7; T1-T2; hard run gate.
-- Sessions/commits: 6A Event forms/details; 6B dashboard/management; 6C profile basics/history GUI and E2E. `feat(frontend): complete Event management and audit journey`.
+- Objective / priority: define new user identity/full-access eligibility before Events; **Critical**.
+- Scope: verified email/institution, first-name-only required onboarding, optional last name/photo, restricted onboarding token/session and safe resume; account state, self-profile read/update, basic field privacy and edit interface contract. Out of scope: mandatory extended profile wizard, social graph, full avatar/storage UI and final retention policy.
+- Dependencies: P5; shared auth/User ownership boundaries and initial privacy defaults reviewed. Expected changes: User domain/schema migration plan and validated self-profile/onboarding APIs, DTOs/policies/tests; no unapproved data backfill.
+- Acceptance: incomplete users only access completion/proof operations; institution cannot be edited via ordinary profile update; completion idempotent and full session issued only after eligibility; fresh OTP resumes one account without duplication; optional fields never block use.
+- Tests: token purpose/audience bypass, expired/resumed onboarding, duplicate completion races, verified institution immutability, field allowlist/privacy and session/account state. Both apps remain runnable during temporary compatibility.
+- Risks: cyclic auth/users imports, old users without verified institution, unique email migration, legacy tokens bypassing onboarding. Decide old account transition explicitly before cutover.
+- Academic: G1, G4, G7, T1-T2.
+- Small sessions / commits: 6A user identity/account transition contract; 6B restricted completion/resume (`feat(users): establish verified minimal onboarding`); 6C basic profile/privacy. Optional image storage/crop work can follow after P9 without delaying registration.
 
-## P7 - Participation and optional attendance
+## P7 - Frontend TypeScript, layouts, routing and authentication UI
 
-- Objective / priority: reliable Event join/leave; P1, optional check-in P2.
-- Scope: unique participation, capacity-safe transaction/count/audit, Hosted/Joined lists, optional selected check-in method and participant management. Out of scope: QR infrastructure unless separately approved.
-- Dependencies: P5-P6; host membership/join windows/capacity/status rules and check-in decision.
-- Expected changes: participant module/model/indexes, transaction operations, card/management controls and audit entries.
-- Acceptance: duplicate joins prevented, concurrent requests never exceed limit, leave/count/history consistent; guest receives totals only. Check-in only if enabled and permitted.
-- Tests: race/load-at-small-scale integration cases, duplicate/retry/leave/rejoin boundaries, blocked or unauthorized access and audit rollback; UI action states.
-- Risks: count drift, retries causing repeated notifications, host removal/capacity reduction semantics.
-- Academic: G2, G4-G5, G7.
-- Sessions/commits: 7A join/leave; 7B Hosted/Joined GUI; 7C optional attendance. `feat(events): enforce atomic capacity-safe participation`.
+- Objective / priority: usable new identity flow and frontend foundation before complete Event backend; **Critical**.
+- Scope: incremental TS with current UI preserved, React Router, TanStack Query, Bootstrap grid/utilities/custom UI, typed API/auth bootstrap; shared AuthPage/AuthModal email/OTP/onboarding state machine; basic profile editor; early responsive/accessibility. Out of scope: full social Feed, map removal before replacement and independent duplicate auth implementations.
+- Dependencies: P5-P6 for live integration; TS shell/design-token work may start after P4 to avoid frontend delay. Review optional modal/cropper/form libraries separately; approved core libraries need compatible versions, not repeated general selection approval.
+- Expected changes: src/app/pages/layouts/features/components/assets/styles, frontend compiler/scripts/dependencies/test setup, query/cache/session coordination and brand asset copies. Design originals unchanged.
+- Acceptance: keyboard/paste/resend OTP works; loading/error/disabled states; optional onboarding fields; full session only after completion; reload refresh bootstraps auth without OTP, invalid/revoked session falls back safely; modal preserves route and refreshes state without automatically performing a protected action. Auth API/UI cutover and old flow retirement occur together after regression checks.
+- Tests: frontend typecheck/build, component/auth-state tests, fake-email isolated E2E, tab/reload/logout/401/refresh coordination, narrow/tablet/desktop shell checks and backend build/tests. Keep both apps runnable at every commit.
+- Risks: cookie configuration, stale user/cache after logout, duplicate providers/modal focus, old frontend API compatibility and framework styling overrides.
+- Academic: G1, G6-G7, T1-T2.
+- Small sessions / commits: 7A TS foundation with parity; 7B router/layout/grid; 7C API/query/auth bootstrap; 7D shared email/OTP forms; 7E onboarding/profile and coordinated cutover. Example: `feat(frontend): integrate shared passwordless authentication flow`.
 
-## P8 - Institutions, approved OTP, onboarding and profile foundation
+## P8 - Independent Events and Event History with incremental GUI
 
-- Objective / priority: establish preferred student account experience; P1, G1 profile remains P0.
-- Scope: curated domains/institutions; code request/verify, rate limits, fake/real provider adapter, scoped onboarding, selected JWT refresh/logout; shared AuthPage/AuthModal and minimal first-name onboarding; optional profile fields/edit/privacy. Out of scope: deleting old password flow before reviewed cutover, mandatory extended profile wizard, unapproved provider sends.
-- Dependencies: P2-P4; instructor passwordless/external-code clarification, verified domain list, session topology and provider approval. Can follow P6 to protect academic delivery.
-- Expected changes: auth/institution/session modules, indexes/TTL, provider config/examples, frontend state machine and restricted routes. Profile changes delivered separately; optional image provider/cropper later if time permits.
-- Acceptance: account-neutral request; OTP one-use/expiry/resend/attempt limits atomic; only verified supported email assigns institution; incomplete onboarding denied full API; existing unfinished account resumes; successful modal auth updates feed without reload; logout revokes as designed.
-- Tests: complete auth negative matrix, concurrent verification/resend and refresh/revoke DB cases; fake delivery/failure; OTP keyboard/paste; onboarding bypass attempts; both-app E2E/builds. Real provider smoke only when explicitly authorized.
-- Risks: deliverability, resend race, school domains, browser cookies, account migration, unknown external-code permission.
-- Academic: G1, G4, G6-G7, T1-T2.
-- Sessions/commits: 8A institutions; 8B challenges/fake email; 8C approved session transport; 8D shared auth forms; 8E onboarding/cutover; 8F profile/privacy; 8G optional image/cropper. Each independently reviewable. `feat(auth): verify institutional email with single-use challenges`.
+- Objective / priority: complete owned Event lifecycle/audit on new auth/User foundation; **Critical**.
+- Scope: independent events collection/identity, text location/start/end/status, create/edit/cancel/archive semantics, atomic actor/time/description history, authorized history API/GUI. Add frontend Event form/detail/management as corresponding backend contracts stabilize. Out of scope: Post creation, Event-linked announcements, Events Hub/map and participation until P9.
+- Dependencies: P5-P7 completed; approved Event/status/history audience and data transition contracts. Feature/new business logic cannot start on legacy auth models. Schemas/indexes reviewed in this phase, not prescribed by planning docs.
+- Expected changes: Event/history modules, approved old-coordinate/status compatibility path and current UI replacement slices, transaction-backed commands and Event DTOs; no discriminator/publications base.
+- Acceptance: standalone Event needs no Post; only owner edits, no user/admin physical deletion; cancellation/status/history survive archive; every command and audit commit consistently. Before P10, do not expose functional friends-only settings backed by missing policies: deny/defer them and ship only approved supported audience options.
+- Tests: new session/account/onboarding checks, lifecycle boundaries, owner/admin negative cases, no-delete, atomic audit rollback, actor rename snapshot and UI management/history behavior; both builds/startup.
+- Risks: existing data transition, automatic status history actor, accidental deletion through common helpers, privacy audience ambiguity. No destructive migration without owner permission.
+- Academic: G2, G4-G7, T1-T2.
+- Small sessions / commits: 8A reviewed Event/time/status contract; 8B create/edit+audit; 8C cancel/lifecycle/read history; 8D matching form/detail/management GUI; 8E history GUI. Example: `feat(events): preserve standalone Event lifecycle and audit history`.
 
-## P9 - Social graph, blocking and centralized privacy
+## P9 - Participation, Guest API and integrated academic workflow
 
-- Objective / priority: enforce relationship-based access before friends-only content/walls; P1.
-- Scope: follow/unfollow/back, derived friends, lists, blocks and settings; common access facts/query predicates/field filtering. Out of scope: ML suggestions and unresolved retention changes.
-- Dependencies: P8 users/profile and reviewed block/private-header semantics; can use current verified-equivalent test identities during service development.
-- Expected changes: follow/block indexes/services/policies, profile relationship UI and settings.
-- Acceptance: self/duplicate follow forbidden; mutual friendship accurate; blockers excluded in reads/writes/search/counts/recommendations; fields hidden per policy; unblock does not restore data contrary to chosen rules.
-- Tests: policy matrix for stranger/follower/friend/self/blocked; DB uniqueness; Event/publication history audience regressions; field visibility and direct endpoint bypass.
-- Risks: asymmetric blocking, cache invalidation, old participation/messages and audit preservation.
-- Academic: strengthens G1, G4, G7; not a substitute for mandatory Event work.
-- Sessions/commits: 9A edges; 9B blocking; 9C field/wall privacy integration. `feat(social): apply friendship and blocking access rules`.
+- Objective / priority: close early end-to-end Event gate before social modules; **Critical** academic journey, **Core** participation, **Secondary** optional check-in.
+- Scope: direct Event participant records, join/leave/capacity transactions+history, Guest PublicEventDTO/list/details, secure dashboard and complete Event management/history; Hosted/Joined views. Guest Event listing works without a combined Feed or Post. Out of scope: complex discovery/QR infrastructure and social-dependent friends-only behavior.
+- Dependencies: P8 plus P7 frontend, reviewed join windows/capacity/host/check-in and public audience semantics. Proposed public endpoints/contracts reviewed here.
+- Expected changes: participant/API/DTO policies and tests; public/auth cards and routes, dashboard and missing GUI pieces. New Post fields cannot leak through shared render components.
+- Acceptance: duplicate participation prevented, concurrent capacity never exceeded, leave/count/history consistent; guest author placeholder static, no participant/comment/history/profile identities; owner creates/edits/cancels with visible statuses, permitted authenticated viewer reads full audit. Direct API bypass rejected. Full synthetic-user journey persists after reload.
+- Tests: race/idempotency/rollback, recursive DTO key allowlist including future sensitive fields, guest forbidden endpoints, scoped audience checks; isolated E2E OTP/onboarding -> create -> guest view -> owner update/cancel -> history; both builds/startups and responsive controls.
+- Risks: widening guest responses for UI reuse, count drift and unimplemented social policies. Reject/defer friends-only operations until P10, rather than temporary allow-all checks.
+- Academic: G1-G7; T1-T2 and both-app run gate. Record remaining deployment/docs gaps for P14.
+- Small sessions / commits: 9A public listing/details + DTO tests; 9B atomic join/leave; 9C dashboard/Hosted/Joined; 9D integrated GUI/E2E gap closure; optional 9E approved check-in. Example: `feat(events): complete guest-safe academic Event workflow`.
 
-## P10 - Posts, walls and unified feed/discovery
+## P10 - Social connections, blocking and privacy
 
-- Objective / priority: deliver recognizable social product after event stability; P1 basic posts/feed, interactions P2.
-- Scope: own regular Post create/edit/delete, public/auth cards and DTOs, access-aware cursor feeds/tabs, copied links; friend walls/archive and likes/comments/replies in later optional sessions; simple accessible Event suggestions/tags/user recommendations.
-- Dependencies: P5 storage, P6 UI, P9 privacy/social; publication Everyone/public semantics approved.
-- Expected changes: Post/interaction modules and indexes, shared composer/cards, wall/Hosted/Joined/owner Archive routes, query invalidation; remove MapLibre dependency/code only when final map removal approved and replacements work.
-- Acceptance: one feed combines Event/Post consistently; all filters apply before pagination; no private data via counts/cursors; Post author edits, wall owner only removes placement as agreed; Event deletion remains impossible; secondary actions omitted clearly if deferred.
-- Tests: stable pagination/ties, cross-type filters, public allowlists, wall owner/author/friend matrix; comments/replies authorization if added; archive retention and blocked cache regression.
-- Risks: overlarge interaction scope, visibility mismatch, counter drift, copy/share access widening.
-- Academic: G3-G4, G6-G7; Event still primary evidence.
-- Sessions/commits: 10A basic Post; 10B feed/tabs; 10C wall/archive; 10D likes/comments/replies if approved; 10E simple discovery; 10F map cleanup. `feat(feed): combine access-filtered Posts and Events`.
+- Objective / priority: real relationship policies before enabling friends-only content/walls; **Core**.
+- Scope: follow/unfollow/back, mutual friendship, relationship lists, blocking, centralized profile/field/content visibility/query predicates; enable previously deferred Event friends-only features only after policy coverage. Out of scope: ML suggestions and unresolved retention changes.
+- Dependencies: P6 identity and P9 Event baseline; owner decisions on private/blocked previews, old relationships/interactions/participants and unblock.
+- Expected changes: follows/blocks, narrow access-fact helpers and shared policy/query adapters, profile controls and cross-module cache invalidation. User privacy baseline already exists from P6.
+- Acceptance: no self/duplicate follow; mutual friendship derived; blocks enforced for read/write/search/counts/recommendations; field/wall/relationship privacy consistent; Event history retained without exposing forbidden fields. No permissive fallbacks for unimplemented policies.
+- Tests: self/follower/friend/stranger/blocked access matrix, DB uniqueness, cache/session changes, Event/public/participant/history regressions and future target-policy contract tests.
+- Risks: asymmetric blocks, stale eligibility, old participants/audit interpretation and unblocking expectations.
+- Academic: G1, G4, G7; supports product rules beyond minimum coursework.
+- Small sessions / commits: 10A follow/friend facts; 10B reviewed blocking; 10C cross-domain privacy/field/wall rules; 10D enable friends-only Event UX. `feat(social): enforce friendship and blocking policies`.
 
-## P11 - Messaging and notifications (secondary gate)
+## P11 - Posts, walls, shared interactions, Feed and discovery
 
-- Objective / priority: social communication if academic schedule permits; P2.
-- Scope: direct text persistence, unique pair, list/search, cursor messages/read/unread, per-user pin/mute; polling first or approved Socket.IO; notification list/filter/read-all/link behavior; settings preferences. Out of scope: groups/voice/video/media, broker/Redis, advanced grouping/reminders.
-- Dependencies: P8-P10 and approved non-friend/block/presence/retention rules; realistic time remaining.
-- Expected changes: conversation/message/notification models/services and dedicated messaging layout; post-commit delivery adapter, reconnect and session checks if real-time added.
-- Acceptance: only participants read/send; deduped sends, accurate read position; blocked traffic denied; presence honors privacy; pin/mute private to user; notifications respect visibility and no message duplication.
-- Tests: pair uniqueness, send retries/read counters, membership/block/session/socket tests; notification read-all cutoff and unavailable target; UI reconnect/failed send state. Both builds and safe E2E.
-- Risks: scope explosion, unauthorized rooms, lost broadcasts, counter races, sleep/restart behavior. Defer entire phase if mandatory gaps remain.
-- Academic: G4, G6-G7 support; not intrinsically required by PDFs.
-- Sessions/commits: 11A REST messages/layout; 11B unread/pin/mute; 11C optional real-time/presence; 11D persisted notifications; 11E notification/settings GUI. `feat(messages): persist authorized direct conversations`.
+- Objective / priority: social publications without coupling Event existence to Posts; **Core** basic Posts/Feed, **Secondary** richer interactions/discovery.
+- Scope: independent posts, optional eventId link, own/wall permissions, public/auth DTOs, read-only Feed combining two sources with deterministic pagination/dedup; copy links/archive, simple discovery. Likes/comments/replies/views/shares added as selected bounded sessions. Out of scope: materialized feed/feed collection, Events Hub/map, complex ranking or implicit shared Event/Post interactions.
+- Dependencies: P8-P10, owner review of exact Feed eligibility/representation/dedup, public visibility and independent/shared interaction ownership. No schemas/indexes/endpoints finalized before that review.
+- Expected changes: Post services/model, viewer-aware Event lookup/preview, typed-target interaction helpers/collections if selected, Feed query/DTO layer, shared cards/composer/wall routes. No authoritative Event field copies in Posts.
+- Acceptance: Event can exist/be discoverable without Feed/Post; deleting linked Post preserves Event/participants/history; Event edits appear on refreshed linked previews; public Post never expands Event access. Feed filters and canonical dedup apply before cursor/limit with stable type/ID ties; avoid repeated Event plus announcement across pages under unchanged data. Document current-access mutation limitations honestly. Wall owner cannot edit another author's text.
+- Tests: two-collection pagination/ties/tab cursors/dedup/canonical representative beyond page boundary; private Event link/preview leak tests, Post delete invariants, typed target collision/reply/access cases, policy-filtered counters and query invalidation. Both apps/E2E remain green.
+- Risks: hidden-link identity leaks, O(n) overscans/global sort, merging counters without product decision, privacy widening through wall/sharing and scope expansion.
+- Academic: G3-G4, G6-G7; Event remains primary coursework evidence independently of Feed.
+- Small sessions / commits: 11A reviewed link/DTO/interaction policy contract; 11B basic Post CRUD; 11C friend wall/archive; 11D mixed Feed + pagination/dedup; 11E optional likes/comments/replies; 11F discovery/tags; 11G approved old map/code/dependency removal only after parity. `feat(feed): compose authorized Posts and standalone Events`.
 
-## P12 - Responsive completion, integration and documentation audit
+## P12 - Messaging
 
-- Objective / priority: eliminate release-blocking gaps; P0.
-- Scope: narrow/tablet/desktop layouts, keyboard/contrast/focus/loading/errors/empty states; end-to-end negative security/guest tests; required source headers/attribution; About/Contact and accurate draft legal pages/settings links. Out of scope: invented legal retention policy and new feature breadth.
-- Dependencies: P6 minimum, selected P7-P11 scope; actual team IDs and final policy decisions.
-- Expected changes: responsive CSS/components, tests and current docs, missing internal comments; final remove-only-if-safe unused dependencies with rationale.
-- Acceptance: academic matrix evidence complete locally, no guest identity leaks; both apps runnable from clean setup; no missing required GUI; chosen framework demonstrably used; all developers understand reviewed code.
-- Tests: both typechecks/lint/format/tests/builds, isolated persistence/race suites, key browser journeys on multiple viewports; inspect runtime errors and redacted logs.
-- Risks: delaying responsive work too late, privacy regression from UI shortcuts, docs drifting from code. Basic responsive checks already required in earlier phases.
-- Academic: all categories, especially G5-G7/T1-T2 and run gate.
-- Sessions/commits: 12A responsive/a11y; 12B security/E2E; 12C comments/docs/source audit. `fix(frontend): complete responsive academic workflows`.
+- Objective / priority: direct text communication if academic schedule permits; **Secondary**.
+- Scope: unique direct conversation, messages/list/search/cursors, read/unread, per-user pin/mute, REST polling first or reviewed Socket.IO, privacy-aware presence. Out of scope: groups/voice/video/media, Redis/broker and advanced message operations.
+- Dependencies: P6/P7 identity/layout and P10 policies; non-friend/block/presence/retention reviewed. P11 may provide links/UI integration but is not necessary for direct-message persistence. Do not block P14 on this phase if deferred.
+- Expected changes: conversation/message modules and test indexes, dedicated compact layout, retry/dedupe and post-commit transport delivery.
+- Acceptance: participant-only read/send, one direct pair, persisted ack/dedup sends, correct read positions, private pin/mute/presence and enforced blockers/session state for every transport action.
+- Tests: duplicate pair/send races, unread/read boundaries, membership and socket-room injection, revocation/block/reconnect/failed-send; both builds and isolated E2E.
+- Risks: counter races, unauthorized broadcasts, transient delivery, cold starts and too much scope. REST persistence is source of truth.
+- Academic: G4, G6-G7 support, not independently mandated by PDFs.
+- Small sessions / commits: 12A REST messages/list; 12B responsive chat UI; 12C read/pin/mute; optional 12D real-time/presence. `feat(messages): persist authorized direct conversations`.
 
-## P13 - Separate cloud deployment
+## P13 - Notifications and settings
 
-- Objective / priority: verified live frontend/backend and online DB; P0.
-- Scope: prepare reviewable deployment config/commands and production env checklist, then owner-authorized deployment via Git; HTTPS/CORS/cookies, public API URL, health/readiness and provider settings. Out of scope: automatic push/deploy or new repositories.
-- Dependencies: P12, production credentials provisioned privately, chosen hosts/domain topology and academic monorepo clarification.
-- Expected changes: documented service roots/build/start/static fallback/runtime settings; actual cloud configuration only after authorization.
-- Acceptance: independent services work together; frontend refresh/deep links and API calls succeed; JWT/logout/email/image features work as shipped; no production test suite or destructive seed.
-- Tests: staging first if available, build/start parity, read-only production health/public browser smoke; any production account/write test requires explicit owner approval. Verify live URLs and Git deployment evidence.
-- Risks: cross-site cookies, Atlas network rules, cold starts, CORS typo, build-time API URL and provider delivery/storage permissions.
-- Academic: T3 (20-mark category with explicit Git-deployment 10-mark subclause), T1 and run gate.
-- Sessions/commits: 13A deployment preparation; 13B authorized deploy/verification. `docs: record verified frontend and backend deployment setup`.
+- Objective / priority: activity awareness/preferences after core flow; **Secondary**.
+- Scope: simple business-service notification writer, persisted list/filter/read/unread/read-all/navigation, unavailable target handling and notification/blocked/presence settings. Basic account/profile/privacy settings already arrive in P6/P10. Out of scope: broker/microservices, duplicate message notices, grouping/reminders unless separately selected, invented legal/retention policy.
+- Dependencies: relevant domain operations from P5-P11 and P10 policies; no hard Messaging dependency. Event audit cannot depend on notification availability.
+- Expected changes: notification module/DTOs/queries, narrow writer invoked by feature services, post-commit optional real-time delivery and settings forms. Domain services do not call back through notification readers.
+- Acceptance: idempotent operation notifications, correct read-all cutoff, target/block/visibility recheck at read/delivery/navigation, missing target neutral response, preferences honored. No message notification duplication.
+- Tests: write retry/read-all races, inaccessible target and preference/policy matrix, pagination and settings behavior; both builds.
+- Risks: duplicate notifications on transaction retry, leaked target identity, notification failure causing mandatory audit inconsistency.
+- Academic: G4, G6-G7 support; subordinate to required Event release.
+- Small sessions / commits: 13A writer and persistence; 13B center/read state; 13C settings; optional 13D grouped/reminder features only with time and approval. `feat(notifications): persist privacy-aware activity updates`.
 
-## P14 - Final coursework verification and submission artifacts
+## P14 - Integration, responsive completion, deployment and academic verification
 
-- Objective / priority: evidence-based submission; P0.
-- Scope: recheck every criterion, both live apps, Git stages, source documentation, separate archives and four links; record instructor approvals. Out of scope: last-minute speculative features or fabricated compliance.
-- Dependencies: P13 and confirmed submission rules/deadline.
-- Expected changes: final compliance/checklist/docs and frontend/backend ZIPs when separately authorized; exclude secrets and dependencies/caches appropriately.
-- Acceptance: both apps run, every mandatory GUI demonstrated; source and deployment correspond to submitted revision; all unresolved academic approvals addressed; owner approves upload/submission.
-- Tests: clean install/build/test in authorized safe environment, smoke both cloud apps, inspect ZIP contents and link access, final secret/reference-data audit without displaying personal values.
-- Risks: stale archive, inaccessible links, accidentally included .env, not testing backend run gate. No automatic submission.
-- Academic: all ten categories and Part 2 checklist.
-- Sessions/commits: 14A final audit; 14B packaging and owner submission. `docs: finalize Part 2 verification and submission evidence`.
+- Objective / priority: verified runnable submission; **Critical**.
+- Scope: complete responsive/a11y/integration/security checks, headers/attribution/docs, About/Contact and accurate reviewed Privacy/Terms drafts; prepare separate cloud services; owner-authorized Git deployment, final live verification/archives/links. Out of scope: speculative features, automatic commit/push/deploy/submission and invented legal policy.
+- Dependencies: P9 academic slice minimum; explicitly selected P10-P13 work; actual IDs/deadline, deployment domains/providers/credentials and academic monorepo-link clarification. Responsive basics already required from P7 onward.
+- Expected changes: release fixes/tests/docs, reviewable deployment commands/config; separate backend/frontend ZIPs when authorized. Atlas remains online DB; credentials provisioned privately.
+- Acceptance: every academic matrix criterion has evidence/status; both apps run from clean install and live; frontend route reload/API/CORS/cookies/email/images work as shipped; private/public negative cases hold; Git shows sequential changes and deployment; both ZIPs plus separate GitHub/live links prepared. No secrets/caches/dependencies accidentally packaged.
+- Tests: typecheck/lint/format/tests/builds for both apps, isolated replica-set race/transaction suites, browser auth/Event/history/guest flows and narrow/tablet/desktop layouts; safe cloud health/public smoke. Any production write test needs separate authorization; never run test suites against production.
+- Risks: stale archives, third-party cookie restrictions, Atlas network/CORS/build URL settings, unavailable links, omitted source headers and last-minute scope. No promise of hosting price/free tier/SLA.
+- Academic: all G1-G7/T1-T3, explicit 10-mark Git deployment subclause and Part 2 zero-if-not-runnable gate.
+- Small sessions / commits: 14A integration/security; 14B responsive/a11y; 14C internal docs/attribution/legal copy; 14D prepare deployment; 14E authorized staging/cloud deployment; 14F final matrix/archives/link audit and owner submission. Example: `docs: finalize verified Part 2 release and submission evidence`.
 
-## Exact recommended next coding session
+## Session 02A - Backend TypeScript Startup & Build Foundation
 
-**Session 02A: Backend TypeScript startup/build foundation only**, after owner reviews Node/module choices and instructor external-code guidance.
+This is the exact next proposed coding scope, **not started by Session 01B**. Keep the existing Node runtime; no Node upgrade, ESM, feature-folder refactor, environment redesign or API/business changes.
 
-1. Read AGENTS and relevant docs, capture status, confirm allowed scope and developer header IDs.
-2. Keep current CommonJS runtime behavior; add approved TypeScript build/typecheck tooling and minimal temporary JS interoperability.
-3. Convert only app construction and HTTP startup boundary (current config/express.js and server.js responsibilities); keep database/auth/Event schemas/controllers/routes in JS, imported without changing behavior. Avoid unrelated renames/moves.
-4. Preserve exports/start guard, npm start/dev intent, default port, current ATLASDB contract, endpoints and existing error responses. Do not fix security/business behavior in this mechanical session; schedule P3/P5 fixes explicitly.
-5. Run database-free tests/typecheck/backend build and frontend build; authorize safe development startup checks only within that coding session. Do not connect to production or run database-writing tests. If runtime pin is selected, compatibility validation is a distinct change/check.
-6. Update READMEs for actual scripts, report diff/risks/check results. No branch change/commit/push/deploy.
+### File review surface
 
-Expected review surface: compiler/tooling/scripts/lockfile and the two startup/app files, plus matching documentation. No OTP, environment contract rename, models, social functions, map removal or complete backend conversion. Proposed commit: `refactor(backend): add TypeScript startup and build foundation`.
+| File | Proposed change in Session 02A |
+| --- | --- |
+| `backend/tsconfig.json` | New strict compiler config; temporary allowJs/checkJs false; explicit source/output boundaries and no emit on errors |
+| `backend/server.js` -> `backend/server.ts` | Mechanical typed conversion only, at current directory location; preserve require.main guard/export, DB-before-listen and current errors/port |
+| `backend/config/express.js` -> `backend/config/express.ts` | Mechanical typed app/middleware construction, unchanged routes/order/JSON/error behavior |
+| `backend/package.json` | Development type/compiler deps, build/typecheck and compiled start/dev scripts; keep type commonjs; main points to dist/server.js if retained |
+| `backend/package-lock.json` | Intentional npm update for the approved tooling only |
+| `backend/test/startup.test.js` | Small node:test regression proving emitted app/server import exports the app without connecting/listening; stub connector rather than real DB |
+| `backend/README.md`, root `README.md` | Document actually implemented scripts/build/import boundaries; adjust plan progress if completed |
 
-## Decisions to resolve without blocking documentation
+Do not relocate files into src/modules yet. The renamed source files replace their old JS source, not duplicate parallel implementations; generated JS belongs only in ignored dist. Leave `config/db.js`, app/models/controllers/router and existing coordinate test code unchanged. No frontend source/config/manifest edits; frontend build/start verification only. No .env/example/.gitignore/CI or design/PDF changes in this session.
 
-Instructor: passwordless acceptability, AI/external-code treatment, monorepo links, actor-name interpretation. Owner: final MVP cut, deadline/capacity, Node/module format, publication storage/status, session deployment topology, public visibility/privacy/blocking defaults, supported domains and providers. Resolve each before its dependent phase; do not treat unanswered questions as consent.
+### Dependencies and compiler intent
+
+Proposed development dependencies: `typescript`, `@types/node` (aligned to the retained runtime), `@types/express` (Express 5), `@types/cors`, `@types/morgan`, `@types/http-errors`, `@types/debug`. Confirm compatible versions and whether any library bundles its own definitions during implementation; no versions/installations performed now. Reuse existing nodemon. No ts-node/tsx/Babel, new framework/runtime library or dependency cleanup is necessary for this small compile-then-run approach.
+
+Use strict type checking for migrated TS, temporary allowJs with checkJs false for existing JS, rootDir at backend root and outDir dist, noEmitOnError, and CommonJS runtime output with suitable Node module resolution. Exact compatible compiler/module flags are reviewed in Session 02A; Node-aware compiler resolution does not require switching package runtime to ESM. Include only startup/config/app runtime sources; exclude dist/node_modules/tests from emit so every unmigrated require target is copied into matching dist paths. Keep .env loading relative to the backend working directory, not dist. Use typed imports/CommonJS-compatible exports, explicit Express error middleware and Node listener types; avoid unrelated logic changes.
+
+[TypeScript allowJs](https://www.typescriptlang.org/tsconfig/allowJs.html) supports mixed JS/TS migration; [compiler options](https://www.typescriptlang.org/docs/handbook/compiler-options.html) cover build/noEmit checks. These are references, not a config file created here.
+
+### Proposed scripts and startup
+
+| Script | Intended command / behavior |
+| --- | --- |
+| `build` | `tsc -p tsconfig.json` |
+| `typecheck` | `tsc -p tsconfig.json --noEmit` |
+| `start` | `node dist/server.js` after build; production installs/builds before startup |
+| `dev` | Reuse nodemon watching server.ts/config/app with extensions ts,js; execute build then start, excluding generated output from watches |
+| `test` | Preserve `node --test`; add `pretest: npm run build` if the startup regression imports compiled output |
+
+A concrete proposed dev command is `nodemon --watch server.ts --watch config --watch app --ext ts,js --exec "npm run build && npm start"`; verify watcher restarts and failure behavior rather than assume correctness. Build can copy untouched JS through allowJs; it must not connect to MongoDB. Do not add tsc incremental output or clean scripts that delete source directories. No lint/format/CI setup until P4.
+
+### Acceptance and verification commands
+
+From backend in that coding session, after authorized tooling installation:
+
+```sh
+npm run typecheck
+npm run build
+npm test
+```
+
+Verify emitted `dist/server.js`, `dist/config/express.js`, copied `dist/config/db.js` and required `dist/app/` imports; import/export regression uses a connector stub and never connects to MongoDB. Check no duplicate test discovery from dist. Existing three schema tests stay database-free.
+
+In a separate frontend terminal:
+
+```sh
+npm run build
+npm run dev
+```
+
+For explicitly authorized development startup only, from backend run `npm start` after build; verify `/` and `/api/health`, then inspect current frontend login screen/proxy integration without mutations. Also run `npm run dev`, check one watcher restart, and stop servers cleanly. These commands connect to the current development DB through unchanged ATLASDB; they are **not** permission to run them in documentation Session 01B. Before startup, validate the target privately as development without printing secrets. No register/create/edit/delete requests, DB writes, real email or production checks. If safe target authorization is unavailable, report startup unverified while completing database-free checks.
+
+Check Git status/diff/check, limit changes to listed files and preserve API/auth/schema/env contracts. Do not treat known security fixes as mechanical migration. No branch change, commit, push or deployment automatically. If source conversion reveals a defect, record it for P3/P8 unless fixing it is separately agreed.
+
+Suggested Session 02A commit: `refactor(backend): add TypeScript startup and build foundation`.
+
+## Remaining decision register
+
+Approved and not blockers for reselection: stack/feature structure, thin controllers/services, Zod/policies/DTO boundaries, core frontend libraries, separate posts/events, Email OTP, preferred session pattern, initial CommonJS behavior and auth/User-before-Event ordering.
+
+Open before dependent work: exact compatible tooling/runtime patch, student IDs/external-code interpretation/deadline, domains/provider/sender, session lifetimes/expiration/concurrent refresh/devices/cookies/topology/CORS/CSRF/failure handling, legacy-account cutover, Event lifecycle/history audience/check-in, public audience semantics/privacy/blocking, Feed eligibility/canonical dedup, Event/Post interaction ownership and inaccessible-link behavior, storage provider, message/presence/retention policies and academic monorepo links. Resolve each before its dependent session, never infer consent from an unanswered question.

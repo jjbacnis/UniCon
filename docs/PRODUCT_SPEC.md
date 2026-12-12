@@ -1,10 +1,10 @@
 # UniCon product specification
 
-Status: Session 01, December 12, 2026. This specifies Part 2 target behavior; it is not a description of implemented features. Approved rules come from the owner's brief, subject to [academic requirements](ACADEMIC_REQUIREMENTS.md). Physical storage and technical proposals belong in [Architecture](ARCHITECTURE.md). Delivery scope belongs in [Implementation plan](IMPLEMENTATION_PLAN.md).
+Status: Session 01B review, December 12, 2026. This specifies Part 2 target behavior; it is not a description of implemented features. Approved rules come from the owner's brief, subject to [academic requirements](ACADEMIC_REQUIREMENTS.md). Physical storage and technical proposals belong in [Architecture](ARCHITECTURE.md). Delivery scope belongs in [Implementation plan](IMPLEMENTATION_PLAN.md).
 
 ## Product and core concepts
 
-UniCon connects students across institutions to meet, publish, communicate and organize events. Slogan: **Be part of what happens next**. An Event is the primary coursework record and a special publication type. A regular Post and Event share feed/wall representation, identity, author, visibility, timestamps and interactions, while Event owns lifecycle, participation and history rules.
+UniCon connects students across institutions to meet, publish, communicate and organize events. Slogan: **Be part of what happens next**. Event is the primary coursework record and an independent entity with its own identity, lifecycle, participants, status and history. Posts and Events have separate storage and can share frontend presentation/policies/interaction helpers without sharing identity. A Post may optionally reference an Event; several Posts may announce the same Event. Event can exist without a Post or any Feed/Wall appearance.
 
 Approved direction does not make every feature mandatory for the first release. Keep both apps running and deliver the academic event flow before social breadth.
 
@@ -19,9 +19,9 @@ Approved direction does not make every feature mandatory for the first release. 
 
 Institutional email control is not proof of current student enrollment. Institution support and domains must be curated; `.edu` suffix checks are insufficient. Administrative roles are not academically mandated. Minimal moderation privileges require review and cannot override owner-only editing or no Event deletion.
 
-## Preferred authentication and onboarding
+## Selected authentication and onboarding
 
-Email OTP plus JWT is preferred, pending instructor review of the example registration fields in the PDF. Existing password auth stays until the approved replacement stage. No separate registration/login product journeys are needed.
+Email OTP plus JWT is the approved product direction. The owner reports OTP was covered in COMP229; separate instructor OTP approval is not a blocking dependency, and no formal approval is asserted. The PDF registration example remains an academic caveat. Existing password auth stays until the planned coordinated replacement stage. No separate registration/login journeys or mandatory password creation are planned.
 
 1. Enter student email; backend validates format and supported domain.
 2. Request a six-digit email code using an account-neutral response.
@@ -32,7 +32,7 @@ Email OTP plus JWT is preferred, pending instructor review of the example regist
 
 Resume unfinished onboarding through fresh email proof or a valid restricted onboarding session. It must not provide full network access. Names/fields are provisional: email, emailVerifiedAt, institutionId, firstName, lastName, profilePhoto, onboardingCompletedAt. Date of birth, education details, lifestyle and bio are never prerequisites for joining.
 
-Provisional security parameters: six digits, cryptographic generation, ten-minute expiry, 60-second resend cooldown, five attempts per challenge, single use, resend invalidates previous code, no plaintext storage. Rate limit both normalized email and IP. Exact endpoints and session transport are technical proposals, not approved API contracts.
+Provisional security parameters: six digits, cryptographic generation, ten-minute expiry, 60-second resend cooldown, five attempts per challenge, single use, resend invalidates previous code, no plaintext storage. Rate limit both normalized email and IP. Exact endpoints remain provisional. Selected preferred session architecture: short-lived access JWT in frontend memory, rotating refresh credential in Secure HttpOnly cookie, hashed server-side session records in MongoDB, revocation/server logout/reuse detection and session/account validation. Restore a valid session after page reload through refresh without requiring OTP again. Lifetimes, expiration/concurrency/multi-device behavior, cookie/domain topology/CORS/CSRF and rotation failures remain open configuration decisions.
 
 AuthPage and AuthModal share forms, validation and state machine. States: email entry, verification, onboarding; include loading, disabled, validation failure and success. Welcome shows branding, slogan, student email, Continue, Continue as a guest, About/Privacy/Terms/Contact. Verification shows destination email, six-digit input, Verify, countdown, resend and Change email. Onboarding shows optional photo, required first name, optional last name and Join UniCon.
 
@@ -44,12 +44,12 @@ Guest may browse public Posts and Events, For you / Events / Posts tabs, public 
 
 Author presentation is static: default UniCon avatar, `UniCon user`, `Members only`, with no clickable profile and no values derived from the author. Guest sidebar contains Don't just watch, Don't miss out (public events), Trending event tags (public events). No Expand your circle.
 
-Backend explicit allowlist DTOs are approved: PublicPostDTO and PublicEventDTO, separate from authenticated DTOs. Never serialize a full document then hide fields or subtract known private keys.
+Backend explicit allowlist DTOs are approved: PublicPostDTO, PublicEventDTO, Authenticated Post DTO and Authenticated Event DTO. Never serialize a full document then hide fields or subtract known private keys.
 
 | DTO | Provisional permitted content |
 | --- | --- |
-| PublicPostDTO | Publication ID/type, public text, publication time, approved aggregate counters |
-| PublicEventDTO | Publication ID/type, title/description, public location, start/end, status, tags, participant count/limit, approved aggregate counters |
+| PublicPostDTO | Post ID/type, public authored text, creation time, approved aggregate counters; optional Event presentation only after independent access check |
+| PublicEventDTO | Event ID/type, title/description, public location, start/end, status, tags, participant count/limit, approved aggregate counters |
 
 Never return author ID/name/avatar/email/institution, participant/comment/friend identities or internal authorization data. An Event/Post ID can be public for navigation. Public counts do not grant list access. Profile “Everyone” means authenticated users; publication “Everyone” and guest visibility need separate, explicit agreement.
 
@@ -79,17 +79,23 @@ Friends may place regular posts on each other's walls and view permitted friends
 
 Unresolved blocking semantics: remove or retain follow edges; freeze/read or hide existing conversations; retain/hide old likes/comments/wall posts; handling shared events and existing participants; restoration after unblock. Proposed safe direction: remove both follows, stop new interactions, preserve records/history, do not automatically restore relationships after unblock. This is not yet approved. Blocking must not erase mandatory audit records; their authorized presentation must reconcile audit and privacy.
 
-## Publications, posts and walls
+## Posts, Events and walls
 
-Shared publication behavior: identifier, author, text, visibility, created/updated times, likes, comments/replies, links/sharing, views, archive, authorization and feed/wall representation. Shared capability does not imply every interaction ships in academic MVP.
+Approved relationship: Posts and Events are independent entities. Post may carry optional eventId pointing to an existing Event; multiple Posts may link the same Event. Event alone owns its title/description/schedule/location/status and other Event facts. Linked Posts may have their own announcement text, but do not duplicate authoritative Event data. All linked previews resolve current Event data under viewer permissions, so edits are reflected on refetch rather than requiring copied fields to synchronize. Deleting a regular linked Post never deletes Event, participants or history; those reference Event directly.
 
-Regular Post: create/edit/delete own content, provisional 300-character text limit. A friend can post to another friend's wall; Event creation on another person's wall is disallowed. Author edits own content; wall owner may remove a foreign regular post from their wall but cannot edit its text. Whether removal deletes the post or only its wall placement must be decided; recommend placement removal.
+A public Post does not make its referenced Event public. Apply separate Event access checks and public/authenticated Event mapping inside any permitted preview. Never expose hidden Event data or identifiers through a link/preview; neutral unavailable-link behavior requires review. Generic frontend cards can reuse content/actions/layout, without a shared MongoDB entity or identity.
+
+Shared capabilities: likes/comments/replies, sharing/views, authorization/privacy and archiving. Shared interaction collections using targetType POST/EVENT plus targetId are a technical option. **Open product decision:** whether Event and linked Post interactions are independent or shared. No implicit merging of likes/comments/counts is approved. Archiving remains entity-aware and cannot remove Event/history. Shared capability does not mean every interaction is academic MVP.
+
+Regular Post: create/edit/delete own content, provisional 300-character text limit. A friend can post to another friend's wall; Event creation on another person's wall is disallowed; friend-wall Post links/announcements require the usual wall permissions and separate Event access. Author edits own content; wall owner may remove a foreign regular post from their wall but cannot edit its text. Whether removal deletes the post or only its wall placement must be decided; recommend placement removal.
 
 Effective visibility must account for content visibility, wall/profile privacy, friendship and blocking. Proposed rule: intersect access constraints, never widen visibility through placement or sharing. Exact guest visibility of an otherwise public post on a private wall needs approval. Copying a link never grants access.
 
 Context menu is permission/type-aware: edit, copy link, archive, remove from wall or delete regular Post as applicable. Not interested, unfollow shortcuts, pinning, hiding and reports are secondary. Share may initially mean copy link; repost semantics need definition. Likes/comments/replies use protected identities; guest cannot read comment bodies. View uniqueness and counters need definition, including whether guest views are persisted.
 
 ## Events and lifecycle
+
+Event visibility is independent of Feed eligibility: a public Event can be absent from Feed/Wall and still be accessible through Event listing/details. Future Events Hub and interactive map may read Events independently, but are not current-release requirements. Exact inclusion/placement rules will be agreed before Feed implementation.
 
 Create/edit: title, description, text location, start date/time, duration/end, optional capacity, tags, check-in enabled and visibility. Times must be consistent and timezone handling explicit. Proposed statuses Upcoming, Ongoing, Completed, Cancelled; a stored status field is academically required. Stored-versus-derived lifecycle approach is an architectural decision.
 
@@ -107,7 +113,9 @@ Record creation, edits with changed fields, lifecycle/status changes, cancellati
 
 ## Feed and discovery
 
-Tabs For you, Events, Posts; filter and paginate after access control, including profile/wall privacy, friendship, blocking and publication visibility. Proposed first For you: stable recent eligible publications; friends/followed authors can receive a simple explicit priority later. Guest sees eligible public records in stable recent order. Avoid machine learning/embeddings.
+Feed is a separate read-composition module combining Posts and Events, with eligibility/filtering/sort/pagination, privacy/blocking and public/authenticated mapping. It does not create or manage either entity. Tabs: For you, Events, Posts. Event visibility does not automatically enroll it in Feed. Guest sees only permitted public data; friendship/blocking/profile/wall checks apply to authenticated results. Before social policies are implemented, friends-only features stay disabled or denied, never temporarily public.
+
+Proposed ordering is stable creation time plus a fixed type and ID tie-breaker, with a cursor anchored at the first request. Proposed mixed-feed deduplication selects one eligible representative per Event: direct Event first, otherwise latest eligible linked announcement, selected before continuation/limit across the eligible source scope. This is a proposal, not approved eligibility or suppression policy: decide whether all linked Posts are announcements and when repeated authored announcements should remain visible. It must not use hidden Event data to suppress public content or reveal Event existence. Filtering tabs changes the candidate scope. See Architecture for two-collection query options, current-access checks and mutation limitations; no materialized feed or feed collection planned. Avoid ML/embeddings or unstable random ranking.
 
 Authenticated sidebar: Expand your circle (mutual friends/institution), Don't miss out (accessible upcoming/ongoing Events, friends/popularity/start time), Trending event tags (accessible active Events only). Exclude self and blocked users; exclude already-followed recommendations as a proposed rule requiring review. Guest recommendations and trends use public Events only. Define ranking/count windows before implementation; sidebar recommendations never bypass policies.
 
@@ -128,12 +136,13 @@ Settings cover profile/field visibility, notification preferences, blocked users
 | Tier | Scope |
 | --- | --- |
 | Mandatory academic | Both apps runnable, JWT/user/profile management, owned Event create/edit/status workflow, public Event GUI, secure dashboard/management/status indicators, complete persisted history GUI, validation, responsive framework, documentation, Git/cloud submission |
-| Core product MVP after academic slice | Approved institutional OTP/onboarding, safe Guest feed, basic profile/privacy, follow/block, shared publication feed, regular posts, capacity-safe join/leave |
+| Required foundation before new Event logic | Selected institutional OTP/session management, minimal onboarding and User foundation (P5-P6), frontend foundation/auth UI (P7) |
+| Core product expansion after academic slice | Safe Guest feed, richer profile/privacy, follow/block, combined Post/Event feed, regular posts, capacity-safe join/leave |
 | Secondary; implement only if time allows | Comments/replies/likes, friend wall posts, richer discovery, direct messaging, notification center, optional check-in, avatar editing, broader settings; exact promotion to MVP requires review |
 | Optional future | Reposts, pin/hide/report tools, grouping/reminders, message media/edit/delete/reply/forward, richer recommendations |
-| Out of main scope | Maps, group chat, voice/video, microservices, complex moderation, ML recommendations, premature scaling |
+| Out of main scope | Events Hub and maps (future architectural possibilities only), group chat, voice/video, microservices, complex moderation, ML recommendations, premature scaling |
 
-This is a proposed cut of the broader target specification. If time is short, ship the academic slice with current password auth while OTP approval is pending; do not sacrifice mandatory work for social features.
+This is a proposed cut of the broader target specification. New Authentication and User foundation precede new Event business logic; the integrated academic Event flow is the P9 gate. If time is short, reduce social/messaging/notification breadth rather than restoring the superseded password-first delivery order. Existing Part 1 password auth remains operational during transition until cutover.
 
 ## Inspected design inventory and implications
 
@@ -155,4 +164,4 @@ Conflicts/additional candidates: blocked/private profile headers retain personal
 
 ## Decision register
 
-Before dependent implementation, review: OTP/instructor approval; supported institutions/domains; publication Everyone/public consent; private/blocked header defaults; wall privacy intersection/removal; blocking old relationships/interactions/events/messages; Event lifecycle/history audience and check-in method; message initiation/presence; account/email/institution change and retention; share/view semantics; final MVP cut and schedule. No session deadline or verified student IDs were provided.
+Approved: Email OTP, preferred memory-JWT/rotating-HttpOnly-refresh/server-session architecture and separate Post/Event collections. Still review: session lifetimes/expiration/devices/concurrency/cookies/topology/CORS/CSRF/rotation failure handling; Feed eligibility/canonical dedup and repeated-announcement rules; independent versus shared Event/Post interactions; linked inaccessible Event presentation; supported institutions/domains; publication Everyone/public consent; private/blocked header defaults; wall privacy intersection/removal; blocking old relationships/interactions/events/messages; Event lifecycle/history audience and check-in method; message initiation/presence; account/email/institution change and retention; share/view semantics; final MVP cut and schedule. No session deadline or verified student IDs were provided.

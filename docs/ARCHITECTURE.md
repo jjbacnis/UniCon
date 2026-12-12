@@ -1,6 +1,6 @@
 # UniCon preliminary architecture
 
-Status: proposed for owner review, December 12, 2026. Approved directions are identified explicitly; recommendations below are not final implementation decisions. No new schemas, configuration or code were created. [Product rules](PRODUCT_SPEC.md), [academic constraints](ACADEMIC_REQUIREMENTS.md) and [delivery phases](IMPLEMENTATION_PLAN.md) remain separate concerns.
+Status: Session 01B architecture review, December 12, 2026. Approved directions are identified below; configuration details and remaining proposals are not final decisions. Session 01 source findings remain valid; documentation review baseline is commit `48f617c`. No new schemas, configuration or code were created. [Product rules](PRODUCT_SPEC.md), [academic constraints](ACADEMIC_REQUIREMENTS.md) and [delivery phases](IMPLEMENTATION_PLAN.md) remain separate concerns.
 
 ## Current system and findings
 
@@ -30,7 +30,15 @@ History shows incremental auth/security/comments/event/frontend work, event audi
 
 Keep useful app/startup separation, error middleware concept, JWT algorithm restriction, password hash exclusion, self-update allowlist, independent deployment boundaries and tests as baseline. Refactor services/policies and contracts. Rewrite frontend map-specific UI in slices. Audit unused uuid (built-in crypto is used); nodemon belongs in development tooling later. MapLibre becomes removable only with map rewrite. bcrypt becomes removable only after approved password transition. Retain cors/morgan/debug/http-errors/dotenv as justified or consolidate later; avoid package churn without benefit.
 
-## Significant decision proposals
+## Decision status after Session 01B
+
+Approved target (not yet implemented): Node/Express/MongoDB/Mongoose, React/Vite, strict TypeScript, feature modules, thin controllers/services, Zod config/request validation, centralized errors, reusable authorization/privacy policies, explicit DTOs and separate public/authenticated API boundaries; React Router, TanStack Query, Bootstrap grid/utilities plus custom UI; ESLint/Prettier/GitHub Actions and separate deployments. No repository layer or DI container without a concrete need. Proposed folder structure is approved in principle, with small feature-specific adjustments allowed.
+
+Selected storage: independent `posts` and `events`, optional Post.eventId, Event as single source of event-specific data. Selected product authentication: Email OTP with institution identification/minimal onboarding. Selected preferred session architecture: in-memory short-lived access JWT and rotating Secure HttpOnly refresh credential backed by hashed MongoDB session records, revocation/logout/reuse detection. These choices no longer await general architectural or instructor OTP approval. No separate formal instructor approval is asserted. Specific schemas/indexes/API contracts, OTP implementation details and session deployment/security configuration still require review.
+
+Initial backend TS migration preserves CommonJS runtime behavior with temporary JS interoperability; ESM, feature-module refactor, business/API changes and runtime upgrades are separate stages. Node 24 LTS is the preferred later baseline, subject to isolated compatibility validation; keep the existing runtime initially.
+
+## Significant decisions and retained alternatives
 
 ### Runtime and backend module system
 
@@ -44,13 +52,13 @@ Problem: consistent local/CI/hosting runtime and a safe TS transition.
 | TypeScript emits CommonJS first | Matches current backend, isolates typing from module migration | ESM-only packages may need explicit interop/replacement |
 | TypeScript NodeNext/ESM now | Consistent import syntax/runtime ESM ecosystem | Changes require/import, __dirname, extension resolution and test/startup guards together |
 
-Recommendation: agree a current supported Node 24 LTS patch for all environments during foundation, or retain Node 22 briefly for parity before an isolated upgrade. Do not claim current Node 22.19.0 is a secure latest patch. Verify runtime availability and dependencies before pinning. Prefer CommonJS output for first backend TypeScript migration, with a later ESM decision only if a dependency/operational need appears. ESM is reasonable but not necessary for academic scope. Frontend stays ESM. Status: owner review required; neither pin nor module conversion applied.
+Decision: preserve CommonJS runtime behavior during initial incremental TypeScript migration. ESM is deferred for separate review after that migration. Node 24 LTS is the preferred future baseline, not an instruction to upgrade runtime with TS. Keep the observed runtime initially and validate the chosen Node 24 patch independently before pinning local/CI/hosting. No runtime pin has been applied; do not call observed Node 22.19.0 a current secure patch. Frontend stays ESM. Status: initial module behavior approved; exact compiler configuration is scoped to Session 02A, runtime patch/upgrade remains open.
 
 Use `tsc` for production builds, explicit `strict` typing and build output in dist; a lightweight TS development runner may be justified later. Begin with mixed JS/TS interoperability, convert config/app/types/models/controllers one bounded slice at a time, then remove temporary allowJs. Never use type assertions to hide invalid environment/request values. Mongoose raw document, hydrated document, ObjectId and lean DTO types must stay distinct. Express async errors and typed auth context require deliberate tests. Preserve endpoint behavior during mechanical conversion; change contracts in later reviewed commits.
 
 ### Backend organization
 
-Problem: growing related logic across layer folders. Options: retain layers (minimal moves, scattered feature changes), feature modules (related code together, import discipline required), service/repository/DI architecture (test seams, excessive abstraction here). Recommend feature modules plus a small shared foundation; no generic repositories/DI container by default. Status: proposed.
+Problem: growing related logic across layer folders. Options: retain layers (minimal moves, scattered feature changes), feature modules (related code together, import discipline required), service/repository/DI architecture (test seams, excessive abstraction here). Decision: feature modules plus a small shared foundation, approved in principle; no generic repositories/DI container without concrete need. Mechanical TS conversion happens before this structural refactor.
 
 ```text
 backend/src/
@@ -62,14 +70,14 @@ backend/src/
   policies/                   Reusable access facts and pure decision helpers
   shared/                     Errors, pagination, small utilities/types
   modules/
-    auth/ institutions/ users/ social/ publications/ events/
+    auth/ institutions/ users/ social/ posts/ events/ interactions/
     event-history/ feed/ messaging/ notifications/
 backend/test/                 Integration/API suites; unit tests may be colocated
 frontend/src/
   app/                        Providers, router, app initialization
   layouts/                    Social, guest, auth and messaging shells
   pages/                      Route composition
-  features/                   Auth, profiles, social, publications, events, feed, messaging, notifications, settings
+  features/                   Auth, profiles, social, posts, events, feed, messaging, notifications, settings
   components/ui/              Shared accessible UI primitives
   lib/                        API client, query client, small shared helpers
   assets/ styles/             Production brand/images and CSS
@@ -82,15 +90,16 @@ Feature files as needed: routes, controller, service, model, validation, DTO/map
 | institutions | Curated institution and verified domain mapping | No auth dependency; users/auth consume domain lookup |
 | users | Profile, onboarding completion, settings and account state | Institution reference; identity/profile read helpers for policies |
 | auth | OTP, session issuance/refresh/revoke, restricted onboarding authorization | Institutions, narrow users operations, email adapter; never imports feed |
-| social | Follow/block edges, friendship/access facts | User IDs/account lookup; does not call publication controllers |
-| publications | Common identity/content/visibility, regular Post operations and interactions | Policy facts, user/wall facts; no generic Event mutations |
-| events | Event-owned fields, lifecycle/participation and commands | Publication foundation, policy facts, history append, notification writer |
+| social | Follow/block edges, friendship/access facts | User IDs/account lookup; does not call Post/Event controllers |
+| posts | Regular Post content/placement/visibility and optional Event reference; owns Post commands only | User/wall/policy facts; narrow authorized Event read helper for linking, never Event lifecycle mutation |
+| interactions | Reusable likes/comments/replies/views/share operations by typed target | Target-specific authorized resolution through small adapters; target policies, not Feed; no implied shared Event/Post counters |
+| events | Independent Event identity/details, lifecycle/participation and commands | New auth/User foundation, policy facts, history append; optional notification writer later; no Post dependency |
 | event-history | Append/read audit records, safe actor snapshots | Does not call Event commands; access verified by caller/policy |
-| feed | Read-only composition/filtering/ranking and DTOs | Publication/Event reads and policy facts, no domain writes |
+| feed | Read-only Post/Event eligibility, composition, filters/sort/cursors/dedup and public/authenticated mapping | Authorized Post/Event queries and reusable policy facts; no creation/management logic and no feed collection |
 | messaging | Direct pairs, messages, per-user read/pin/mute and presence | User/social policy facts; no dependency on feed |
 | notifications | Persist/read notification items/preferences | Narrow writer called by domain services; no callbacks into those services |
 
-Avoid cycles by keeping publication storage primitives independent of Event service, access facts independent of consuming modules and notification/history writers without reverse service imports. Feed orchestrates read composition. Pass IDs/facts or transaction session into narrow functions instead of importing controllers across modules. Shared policies accept facts and return allow/deny; query builders reuse compatible access predicates. Recheck resource-specific permissions after lookup, not only route-role checks.
+Avoid cycles by keeping Event commands independent of Post/Feed, Post linking limited to narrow authorized Event lookup, access facts independent of consumers, and notification/history writers without reverse service imports. A small shared typed-target resolver/adapters can dispatch policies without making Event/Post services call interaction services in a cycle. Do not add a general repository or DI abstraction for this. Feed orchestrates read composition. Pass IDs/facts or transaction session into narrow functions instead of importing controllers across modules. Shared policies accept facts and return allow/deny; query builders reuse compatible access predicates. Recheck resource-specific permissions after lookup, not only route-role checks.
 
 ```mermaid
 flowchart LR
@@ -111,42 +120,84 @@ Actual middleware ordering: request ID/logging, safe CORS/body limits, route-spe
 
 Proposed API success `{ success: true, data, meta? }`; errors `{ success: false, error: { code, message, fieldErrors?, requestId } }`. This is a future breaking contract; migrate frontend with it. Use 200/201, 204 only without body, 400 invalid input, 401 invalid/no session, 403 known forbidden operation, 404 absent or intentionally concealed resource, 409 duplicate/conflict, 429 throttle, safe 500/503 for internal/unavailable conditions. Do not reveal whether hidden profiles/records exist. Error mapping must not echo Mongo/SMTP credentials or raw errors.
 
-## Unified publication storage alternatives
+## Post and Event storage alternatives (decision retained)
 
-Problem: common feed/wall/interaction identity while preserving Event as primary academic entity.
+Problem: combine content in feed/wall views while Events also exist independently of the social feed. The Session 01 discriminator recommendation is superseded by the owner's Session 01B decision. All options remain documented for their trade-offs.
 
-| Approach | Feed, wall, pagination and indexes | Validation and TS | Integrity, privacy and existing code | Assessment |
+| Approach | Feed, wall, pagination and indexes | Validation and TS | Integrity, privacy and existing code | Decision |
 | --- | --- | --- | --- | --- |
-| 1. Single collection, type + event subdocument | One sort/cursor and common visibility/author/wall indexes; type-specific indexes possible | Natural TS discriminated union, Zod discriminated request union; conditional Mongoose requirements must be carefully maintained | Single ID; bounded Event data embedded atomically; easy DTO routing; risk of invalid field combinations; existing Events need migration | Simplest viable alternative, fewer Mongoose mechanisms |
-| 2. Mongoose Discriminators, common publication collection | Same efficient common feed and wall query; partial/type indexes; single stable ID | Base + Event/Post schemas enforce subtype fields; TS generic/hydrated/lean typing needs a small proof | No extra join; shared likes/comments targets; separate DTO allowlists; Event deletion must be protected at service boundary; migration still required | Recommended provisionally: small fixed subtype set and clear schema ownership |
-| 3. Publication base + separate Event detail collection | Base feed sort simple; Event detail lookup adds joins/batching; Event filters may require lookup | Clear separate schemas/types, duplicated identity contract | Shared `_id` as publicationId or unique event publicationId; cross-document create/edit consistency requires transaction; public mapper must merge safely | More complexity than current course needs |
-| 4. Separate posts/events collections, shared logic | Union/merge and globally stable cursor/ranking/index rules harder; walls need two queries or aggregation | Simple independent schemas/types; reusable validators/policies still possible | Closest to existing Event model; IDs need publication type + ID for polymorphic interactions or common ID convention; cross-type DTO policies can drift | Good migration fallback, weaker unified feed simplicity |
+| 1. Single collection, type + event subdocument | One sort/cursor and common visibility/author/wall indexes; type-specific indexes possible | Natural TS discriminated union, Zod discriminated request union; conditional Mongoose requirements must be carefully maintained | Single ID; bounded Event data embedded atomically; easy DTO routing; risk of invalid field combinations; existing Events need migration | Viable simple alternative with fewer mechanisms; rejected for independent Event direction |
+| 2. Mongoose Discriminators, common publication collection | Same efficient common feed and wall query; partial/type indexes; single stable ID | Base + Event/Post schemas enforce subtype fields; TS generic/hydrated/lean typing needs a small proof | No extra join; shared likes/comments targets; separate DTO allowlists; Event deletion must be protected at service boundary; migration still required | Previously recommended in Session 01; rejected in Session 01B because independent Events should not depend on a common publication base |
+| 3. Publication base + separate Event detail collection | Base feed sort simple; Event detail lookup adds joins/batching; Event filters may require lookup | Clear separate schemas/types, duplicated identity contract | Shared `_id` as publicationId or unique event publicationId; cross-document create/edit consistency requires transaction; public mapper must merge safely | Rejected: more complexity than current course needs, and base-publication coupling remains |
+| 4. Separate posts/events collections, shared logic | Union/merge and globally stable cursor/ranking/index rules harder; walls need two queries or aggregation | Simple independent schemas/types; reusable validators/policies still possible | Closest to existing Event model; IDs use entity type + ID for polymorphic interactions; cross-type DTO policies can drift | Selected in Session 01B for independent Events Hub/map potential; accepts additional Feed union/dedup complexity |
 
-All variants can meet coursework if Event CRUD/status/history/GUI stay explicit. Collection name is not an academic criterion. Likes/comments/participants/history should be referenced in all variants; their growth makes embedding all interactions unsafe. Authorization/privacy quality depends on policies/queries/DTOs, not discriminator choice.
+All options can meet coursework with explicit Event lifecycle/history/GUI. Collection naming is not a grade criterion. Selected collections are not yet implemented; concrete schemas, indexes and API contracts will be reviewed in their coding sessions.
 
-Recommendation: one `publications` collection using base fields and `type` discriminator `POST`/`EVENT`; Event owns bounded event-specific data, one ObjectId used by feed, wall, participants, history and links. Event service accepts only EVENT records. Separate Event command API remains understandable for coursework. Prevent subtype conversion and prohibit Event delete in every user-facing service; generic delete must only match POST. Approval required before schema work. If discriminator typing becomes disproportionate in a small spike, choose option 1 explicitly rather than force complexity.
+### Selected relationship and identity
 
-Embedded: bounded configuration, field visibility, crop metadata and Event details. Referenced: comments/replies, likes, participants, history, follows, messages and notifications. Counters may be materialized carefully; source relationship records remain authoritative. Indexes and transactions must support their invariants; no unbounded ID arrays on User or Publication.
+Event is an independent aggregate and single source of title, description, schedule, location, status, capacity/tags/check-in and other Event data. It can exist without any Post and be absent from Feed/Wall while remaining accessible by its visibility rules. A regular Post can optionally reference one existing Event; multiple Posts may reference the same Event. A Post may have its own authored announcement text, but must not store copied Event facts as synchronization fields or treat a copy as authoritative.
 
-## Conceptual collections, relationships and index candidates
+Use distinct Event/Post IDs and typed identity `(targetType, targetId)` where both are possible. There is no required base publication or shared Event/Post ID. Event participants/history always reference Event ID directly. Deleting or removing a linked Post never deletes Event, participation or history. No user, including admin, physically deletes Event. Future Events Hub and map can read Event directly; neither is a current-release deliverable.
 
-These are provisional query-driven candidates, not schemas or approved collection contracts.
+On read, resolve the Event through viewer-aware access checks and map its current data; a link cannot expand permissions. On Event edits, invalidate/refetch linked card/detail/feed query representations as well as Event queries. Existing browser caches need normal invalidation/refetch semantics; do not promise all already-open clients update instantly without a delivery mechanism. Do not reveal an inaccessible eventId or hidden Event facts by nested DTO, preview, link text, counters or errors. A visible Post with an inaccessible Event may show a neutral unavailable attachment while keeping only its independently permitted authored content; exact fallback requires product review.
 
-| Collection / concept | Relationships and likely indexes |
+```mermaid
+flowchart LR
+  P[Posts: own ID and text] -->|optional eventId, many to one| E[Events: own ID and authoritative details]
+  EP[Participants] -->|eventId| E
+  EH[Event history] -->|eventId| E
+  I[Shared interactions] -->|POST plus targetId| P
+  I -->|EVENT plus targetId| E
+  P --> F[Feed: authorized read composition]
+  E --> F
+  E -.-> H[Future Events Hub or map]
+```
+
+### Shared interactions and bounded data
+
+Consider separate shared likes/comments/replies/views/sharing records using `targetType: POST | EVENT` and `targetId`. Typed resolution must check target existence, audience, owner/wall rules and blocking before reads/writes/counts; do not rely on ObjectId alone or assume polymorphic references enforce integrity. Replies inherit the parent's authorized target; no cross-target reply injection. Archiving can reuse policy/helpers while Event archive preserves lifecycle/history and Post archive follows its own contract.
+
+Open product decision: Event and linked announcement may have independent interactions or use a common Event interaction target. Do not aggregate/merge their likes/comments implicitly. If shared interactions are selected, define canonical resolution, UI attribution, deletion behavior and counts before schemas; deletion of a Post cannot remove Event-owned interactions. Sharing/view semantics, guest aggregation and cleanup of deleted Post interactions also need review. Participants/history never use the Post target under either option.
+
+Embed bounded per-entity settings, field visibility and crop metadata; reference unbounded comments/likes/participants/history/follows/messages/notifications. Counters are optional derived optimizations, not a reason to embed growing ID arrays. Event facts stay in Event, not a Post subdocument.
+
+## Conceptual collections and query needs
+
+Collection/relationship roles below update the conceptual model; they are not concrete schema or index definitions. Final indexes follow approved contracts and measured query needs.
+
+| Concept | Relationship / query and constraint needs |
 | --- | --- |
-| institutions | Display name + supported domain records; unique normalized domain ownership, enabled flag; no arbitrary email-regex rules |
-| users | Unique normalized verified email; institutionId; onboarding/profile/privacy; index institutionId only if recommendation query needs it |
-| verificationChallenges | Opaque challenge ID, keyed email/code digest, generation, expiry, attempts/consumed state; TTL expiresAt; unique active identity slot or generation control to serialize resend |
-| sessions | User/device session, refresh digest/rotation state/revokedAt/expiresAt; unique token digest; userId; TTL cleanup with explicit expiry checks |
-| follows / blocks | Unique compound followerId+followeeId / blockerId+blockedId; reverse lookup index; no self edges |
-| publications | Common ID/type/author/wall/visibility/timestamps; candidates visibility+createdAt+_id, authorId+createdAt+_id, wallOwnerId+createdAt+_id, type+event.startAt+_id; test actual plans before adding all |
-| eventParticipants | Unique eventId+userId; eventId+state; userId+state for Joined; optional checkedInAt |
-| eventHistory | eventId+createdAt+_id, actorId; append-only actor display snapshot and details |
-| likes | Unique publicationId+userId; userId only if needed |
-| comments | publicationId+createdAt+_id; parentId for bounded-depth replies; authorId |
-| conversations | Unique canonical direct pair key (ordered two IDs), membership; conversation/user state for read/pin/mute |
-| messages | conversationId+createdAt+_id; unique senderId+clientMessageId for retry deduplication |
-| notifications | recipientId+createdAt+_id, recipientId+readAt; dedupe key for retried business operation if needed |
+| institutions | Curated unique normalized domain ownership, enabled mapping; exact/subdomain policy reviewed |
+| users | Unique normalized identity email; institution reference, onboarding/profile/privacy and account state |
+| verificationChallenges | Purpose/generation/digest/attempts/expiry/consumption; TTL cleanup plus atomic identity reservation and explicit expiry checks |
+| sessions | User/session identity, hashed refresh credential and rotation/revocation/expiry; lookup/reuse detection and cleanup |
+| follows / blocks | Unique directed user pair, reverse lookups, no self edges |
+| posts | Own author/text/wall/visibility/timestamps; optional eventId; source-order/filter, wall and Event-link lookup needs |
+| events | Independent owner/Event facts/status/schedule/visibility; source-order/filter and Event discovery needs; Feed presence separate from visibility |
+| eventParticipants | Direct Event/user relationship; duplicate prevention, capacity transaction, Hosted/Joined/count queries |
+| eventHistory | Direct Event/actor relationship, actor snapshot/details, stable chronological reads and immutable audit |
+| likes / comments / optional views/shares | Typed target identity; per-user duplicate constraints where applicable, per-target chronological reads, reply parent belonging to same target |
+| conversations / participant state | Unique canonical direct pair; membership, per-user read/pin/mute state |
+| messages | Conversation reference, ordered pagination and client-send deduplication |
+| notifications | Recipient/related typed entity, read status, pagination and optional operation deduplication |
+
+## Feed architecture across two collections
+
+Feed is a read module: combine authorized Posts and Events; enforce eligibility, visibility, profile/wall privacy and blocks; filter, sort, paginate/deduplicate; choose public/authenticated DTO mapping. It owns no Post/Event create/edit/cancel operation. Event visibility answers who may read it; Feed eligibility answers where it may appear. A public Event omitted from Feed can still be visible through public Event listing/details. The Event inclusion mechanism, wall presence and announcement semantics remain open; do not invent a stored feed flag/schema now.
+
+Options: (a) on-demand Mongo aggregation over two sources with `$unionWith`, (b) two indexed source queries plus deterministic bounded merge. Recommend (a) provisionally when cross-source dedup/filtering is needed; simple source-only views can use direct queries. Aggregation centralizes canonical selection before page limit but global sort/lookups may cost more than a single collection; apply indexed source predicates early, measure explain plans and cap page sizes. A two-query merge is valid if it continues fetching until enough authorized canonical items exist and preserves the same global ordering; fixed overfetch followed by filtering is not a correct pagination algorithm. No materialized feed, extra feed collection, Redis or other scaling layer is justified now.
+
+Proposed mixed-feed algorithm, requiring product review before implementation:
+
+1. Establish one server-controlled creation-time upper bound on the first request and carry it in a validated opaque cursor. Build candidates from both sources using the same viewer access facts and approved source/type/search/eligibility filters. Resolve linked Event permissions independently. Do not let a public Post preview reveal a friends-only Event.
+2. Order candidates by immutable source creation time descending, fixed type tie-breaker, then source ID descending. Use `(type, id)` as identity; ObjectIds from different collections are not assumed globally unique. Exact sort-field/DTO/cursor contracts remain for P11 review. Updating Event facts does not change its chronology merely through updatedAt.
+3. Deduplicate before applying the continuation cursor/limit, across the full eligible source scope under the initial upper bound, not only the current fetched page. Proposed representative for an Event group: an eligible direct Event first; otherwise the most recent eligible linked announcement using the same deterministic tie-breakers. Unlinked Posts remain separate. Suppression must never depend on a hidden or filtered-out Event/Post. Group membership uses only authorized Event references; hidden IDs must not escape. Whether all event-linked Posts count as announcements, whether multiple authored announcements should remain visible, and whether a representative Post previews or only links Event are open product choices.
+4. Apply the strict tuple continuation predicate to canonical representatives and return a bounded page plus next cursor. Source tab/filter choices are part of cursor context; an Events-only or Posts-only view builds its own candidate scope. Reject cursor reuse for another tab/filter/viewer context, or restart. Never select a different older announcement after its canonical representative merely falls before the cursor: that would repeat the Event on a later page.
+5. Map each entity through its access-specific allowlist mapper; apply the appropriate nested Event mapper only after its own access check. Count/tag/recommendation queries must follow the same audience rules without revealing participant/friend identities.
+
+A creation-time upper bound prevents newly created ordinary records/announcements from moving earlier pages, but this is not a long-lived database snapshot. Edits to visibility/eligibility, blocks, deletion, backdated records or a changed canonical representative can remove/reposition items between requests. Always recheck current access and prefer security to snapshot completeness. Under unchanged candidate data the tuple/canonical rules give deterministic gap/duplicate-free pagination; for mutable data document refresh semantics and dedupe displayed typed IDs/Event groups on the client. If a strict frozen feed is later required, review a snapshot design explicitly rather than claiming cursor pagination provides it. Default eligibility, canonical precedence, tabs/search, ranking and cross-page mutation behavior need owner review and tests before P11 implementation.
+
+## Event lifecycle, participation and audit
 
 Store timestamps in UTC; derive/display with explicit timezone policy and validate end > start. Duration should not become an independently drifting value: derive end from duration or vice versa. Store original timezone only if product requires preserving local schedule semantics.
 
@@ -157,6 +208,8 @@ Status alternatives: (a) persist all lifecycle states with scheduler/read reconc
 History write and critical Event operation use one transaction. Snapshot minimal actor display label; distinguish action occurredAt from audit writtenAt for automatic transitions. Store meaningful changed fields and human-readable description. Histories immutable through user API. Read authorization follows Event access, not admin-only. Access to participant actor names, private fields and retained records after block/account change needs product review; never expose history publicly.
 
 ## Authentication, institutions and onboarding
+
+Decision: Email OTP is selected, not merely preferred. No distinct Login/Registration journeys or mandatory password creation. Flow: student email -> OTP proof -> automatic institution mapping -> minimal onboarding for new/incomplete users -> authenticated session. The owner reports OTP was covered in COMP229; instructor OTP approval is not a blocking dependency. Keep the PDF registration example caveat in Academic requirements without claiming formal instructor approval. Existing password authentication remains until coordinated migration/cutover; new Event business logic depends on the new auth/User foundation (P5-P6).
 
 Institution domain normalization: parse valid email, trim outer whitespace, normalize domain case/IDNA; decide local-part case policy explicitly and apply consistently to identity/limits. Do not strip dots/plus suffixes globally, and reject ambiguous Unicode/control input. Domain match uses exact curated domain; subdomains allowed only by explicit institution configuration with boundary-safe comparison. Unique domain ownership prevents conflicting institution assignment. Seed domains must be verified with institutions, not copied from mockups. Domain possession alone is not enrollment proof.
 
@@ -182,9 +235,11 @@ Incomplete onboarding: short-lived narrowly scoped JWT or opaque onboarding sess
 | In-memory access JWT + rotating refresh in HttpOnly cookie with Mongo session | Short access life, renewal and server logout/revocation | More endpoints/state/reuse detection; browser cookie restrictions across sites |
 | Opaque server session cookie alone | Easy revocation, simple claims | Does not alone satisfy mandatory JWT session requirement |
 
-Preferred proposal: short-lived access JWT in memory, rotating opaque refresh credential in Secure HttpOnly cookie, hashed refresh records in Mongo; session ID in JWT lets protected middleware reject revoked sessions immediately. Pin algorithm, issuer/audience, token purpose, expiry and session/account status; don't put email/admin authority in browser token unnecessarily. Refresh rotate atomically, detect reuse, revoke session family; serialize concurrent client refreshes and define lost-response behavior. Logout revokes session and clears cookie. Exact access/refresh lifetimes require review.
+Selected preferred architecture (Session 01B): short-lived access JWT in frontend memory, rotating opaque refresh credential in Secure HttpOnly cookie, hashed refresh records in Mongo; session ID in JWT lets protected middleware reject revoked sessions immediately. Pin algorithm, issuer/audience, token purpose, expiry and session/account status; don't put email/admin authority in browser token unnecessarily. Refresh rotate atomically, detect reuse, revoke session family; serialize concurrent client refreshes and define lost-response behavior. Logout revokes session and clears cookie. Exact access/refresh lifetimes require review.
 
-Simpler HttpOnly JWT with session lookup is a viable reduced MVP option. Cookie choice must follow deployment topology: frontend/backend separate services can share a same-site custom domain, otherwise cross-site cookie rules/third-party blocking may make refresh unreliable. SameSite policy, credentials CORS allowlist, Origin/CSRF protection and HTTPS are essential. Verify actual browsers/hosting domains before choosing. HttpOnly reduces extraction, not all XSS actions. No final session strategy approved.
+The alternatives above remain useful trade-off history, but changing to them requires a new decision. On application reload, bootstrap calls the refresh endpoint with cookie credentials to obtain a new in-memory access token, then loads session/profile state; no new OTP for a valid refresh session. Treat startup as pending until restoration succeeds/fails, and do not mistake a missing memory token for a definitive logout.
+
+Configuration must follow deployment topology: frontend/backend separate services can share a same-site custom domain, otherwise cross-site cookie rules/third-party blocking may make refresh unreliable. SameSite policy, credentials CORS allowlist, Origin/CSRF protection and HTTPS are essential. Verify actual browsers/hosting domains before choosing. HttpOnly reduces extraction, not all XSS actions. Preferred session architecture is approved; before implementation agree access/refresh lifetimes, absolute/idle session expiration, concurrent refresh coordination, multi-device/session-family behavior, cookie attributes/local development handling, frontend/backend domains, CORS/CSRF and rotation failure/lost-response handling. Reuse detection must distinguish the selected legitimate concurrency/retry behavior from compromise; these details are not silently decided here.
 
 ## Authorization, privacy and public interfaces
 
@@ -196,7 +251,7 @@ Privacy constraints must also govern tags/counts/search/recommendations/cache ke
 
 ## Frontend decisions and data flow
 
-Problem: custom Figma visual language, academic responsive framework and growing server state. Keep React/Vite and use feature folders/layouts above. Recommendations, all awaiting dependency review:
+Problem: custom Figma visual language, academic responsive framework and growing server state. React/Vite, feature folders/layouts, React Router, TanStack Query and Bootstrap grid/responsive utilities with custom UI are approved target decisions. Specific versions and optional libraries still require implementation-time dependency review:
 
 | Need / options | Recommendation and trade-offs |
 | --- | --- |
@@ -213,7 +268,7 @@ Auth state machine shared by AuthPage/AuthModal; countdown based on server retry
 
 Profile read/edit share field definitions and formatting, not raw unfiltered documents. Shared avatar/cropper outputs metadata; shared navigation primitives support social/guest/compact message shells. Error boundary and route fallbacks cover missing/unavailable content. Responsive grid collapses discovery first, then navigation; messaging switches list/chat panes on small screens. Build keyboard, contrast, labels, touch targets, reduced motion, text status indicators and OTP paste support from foundation. No finalized mobile reference exists.
 
-For You first version: access-filtered stable chronological order `(createdAt desc, _id desc)`, no unstable random rank. Opaque validated cursor includes type/filter/sort context and last tuple; enforce bounded page size and correct tie handling. Compute policy filters before limit; never expose hidden IDs in cursors. Personalized tiers/rank can be added with a stable snapshot strategy later. Recommendations are separate simple queries, not mandatory feed ranking. Full-text search should start with bounded normalized search and proper indexes after query needs are known, not raw unescaped regex or external search infrastructure.
+For You follows the two-collection Feed proposal above: stable source creation time + type + ID ordering, canonical Event-group deduplication before pagination and viewer-aware cursor context; no unstable random rank. Eligibility/canonical policy is not yet approved. Enforce bounded page sizes, filter before limit and never expose hidden IDs in cursors. Personalized tiers/rank can be added with a stable snapshot strategy later. Recommendations are separate simple queries, not mandatory feed ranking. Full-text search should start with bounded normalized search and proper indexes after query needs are known, not raw unescaped regex or external search infrastructure.
 
 ## Messaging and notifications
 
@@ -235,7 +290,7 @@ Approved direction: central Zod parse at startup, no process.env in business log
 
 Fail before connecting when NODE_ENV/name mismatch: development -> unicon_dev, test -> unicon_test, production -> unicon. If URI contains database path, decode/normalize and require same name; accept absent path only with explicit dbName. Account for connection query options such as authSource separately from target database. Never log URI. Driver connects with explicit dbName. Credential grants remain independent defense; configuration cannot prove Atlas privileges. Tests must also guard host/target test authorization, not only name; do not automatically clear an entire shared test DB.
 
-Distinct JWT secrets per environment are a deployment requirement. A single process cannot prove secrets differ across environments without external secret management; do not claim Zod guarantees this. Validate presence/strength locally and document separate provisioning. Future justified variables: allowed frontend origins (CORS), OTP HMAC key + sender/provider credential (OTP), refresh/session config if selected, storage credentials/host policy (images). Defaults for TTL/cooldowns can live in typed config, no unnecessary env variable per constant. Frontend only public API origin; .env.example updated alongside actual configuration implementation.
+Distinct JWT secrets per environment are a deployment requirement. A single process cannot prove secrets differ across environments without external secret management; do not claim Zod guarantees this. Validate presence/strength locally and document separate provisioning. Future justified variables: allowed frontend origins (CORS), OTP HMAC key + sender/provider credential (OTP), selected refresh/session configuration, storage credentials/host policy (images). Defaults for TTL/cooldowns can live in typed config, no unnecessary env variable per constant. Frontend only public API origin; .env.example updated alongside actual configuration implementation.
 
 Structured logging with request ID and operation metadata; omit tokens/codes/passwords/cookies/email/URIs and raw request bodies/provider errors. Safe startup error messages; never echo connection errors without redaction. Liveness endpoint is process-only; proposed readiness checks connection availability without revealing config. Graceful SIGTERM/SIGINT: stop accepting requests, drain bounded HTTP/socket work, close DB and exit, with timeout fallback.
 
@@ -247,9 +302,9 @@ Without MongoDB: env parser and database-name guards, Zod request schemas, pure 
 
 With isolated replica-set test DB: unique email/follow/participant/direct-pair indexes, transactional Event/history rollback, concurrent capacity/join/leave, atomic OTP attempts/resend/consume, refresh reuse/revocation and stored account state, query privacy/pagination and persisted messages/unread counters. Mock-only tests cannot prove race or transaction correctness. Local replica-set container or separately authorized Atlas test DB are alternatives; network-free CI with Mongo service must initialize replica set. No database-backed suite may import production startup or real .env. Use fake email, synthetic data and task-specific cleanup only after safe target validation.
 
-Critical acceptance suites: unsupported domain; bad/expired/consumed/resent codes; attempt/IP/email throttles; incomplete onboarding blocked; auth/session expiration/revocation; recursive public allowlists and forbidden endpoints; private fields/friends/blocking; self/duplicate follows; owner-only Event editing/no deletion; duplicate joins/concurrent capacity; audit on all mutations/rollback; lifecycle boundary times and archive retention; startup guard/log redaction.
+Critical acceptance suites: linked public Post cannot reveal inaccessible Event; linked Post deletion retains Event/participants/history; independent Event without Post; two-source Feed tuple/canonical dedup including cross-page and mutation behavior; typed interaction target enforcement; unsupported domain; bad/expired/consumed/resent codes; attempt/IP/email throttles; incomplete onboarding blocked; auth/session expiration/revocation; recursive public allowlists and forbidden endpoints; private fields/friends/blocking; self/duplicate follows; owner-only Event editing/no deletion; duplicate joins/concurrent capacity; audit on all mutations/rollback; lifecycle boundary times and archive retention; startup guard/log redaction.
 
-CI proposal: separate backend/frontend jobs with same pinned Node, npm ci in app directory, typecheck, ESLint, Prettier check, unit/API tests, isolated integration DB where needed, backend compile, frontend production build; E2E after builds with fake email/safe DB. No secrets for unit/build jobs. Check both apps even when one changes at migration gates; do not auto-deploy merely because tests pass. Typecheck scripts must use tsc --noEmit separately from Vite (Vite transpilation alone is not checking). No CI file created now.
+CI implementation proposal (tooling direction approved): separate backend/frontend jobs with same pinned Node, npm ci in app directory, typecheck, ESLint, Prettier check, unit/API tests, isolated integration DB where needed, backend compile, frontend production build; E2E after builds with fake email/safe DB. No secrets for unit/build jobs. Check both apps even when one changes at migration gates; do not auto-deploy merely because tests pass. Typecheck scripts must use tsc --noEmit separately from Vite (Vite transpilation alone is not checking). No CI file created now.
 
 ## Deployment and release
 
@@ -259,20 +314,24 @@ Render supports separate services in one repository; academic acceptance of dire
 
 ## Decision status and risks
 
-Review before dependent coding: runtime pin/CommonJS TS output; discriminator versus plain type/subdocument; status reconciliation/history actor; session topology/refresh model; public publication scope/privacy defaults; framework/router/query dependencies; image/email providers; blocking/messaging/retention; actual deadline/IDs/instructor approvals. Approved stack/direction does not approve these specifics.
+Approved: feature architecture/stack and core frontend libraries; separate posts/events; Email OTP; preferred JWT/refresh/server-session pattern; initial CommonJS TS behavior. Do not reopen these as blocking selection questions or treat them as implemented.
+
+Open before dependent coding: compiler details and later Node 24 patch validation; Event status reconciliation/history actor/audience; OTP email/domain provider configuration; session lifetimes/concurrency/devices/expiration/topology/cookie/CORS/CSRF/failure rules; Post/Event interaction ownership; Feed eligibility/canonical dedup rules; publication audience labels and privacy/blocking defaults; image storage; messaging/retention; actual deadline/IDs/external-code interpretation and academic monorepo links. Concrete schemas, indexes and API contracts require phase-specific review. Events Hub/map are future possibilities only.
 
 Main migration risks: losing required Event/history behavior; old lat/lng/status/data compatibility; ObjectId/DTO typing errors; module resolution/startup changes; API response shape breakage; stale UI auth/cache after permission changes; weak test isolation; race conditions; cookie topology; overlarge social scope and frontend deferred too long. Mitigate with small parity commits, safe fixtures/backfill plan reviewed separately, early integrated GUI slice, fail-closed DB guards and repeated both-app verification.
 
 ## External technical references
 
-Checked during planning; library/provider details must be rechecked when implementing. Recommendations are project judgments, not guarantees of compatibility or cost.
+Checked during planning; library/provider details must be rechecked when implementing. Approved decisions and remaining recommendations are project judgments, not guarantees of compatibility or cost.
 
 - [Node release schedule](https://github.com/nodejs/Release): choose a supported LTS and pin one patch after compatibility checks.
-- [Mongoose discriminators](https://mongoosejs.com/docs/discriminators.html): schema inheritance in one collection; basis for option 2.
+- [Mongoose discriminators](https://mongoosejs.com/docs/discriminators.html): schema inheritance in one collection; background for retained but rejected option 2.
 - [Mongoose transactions](https://mongoosejs.com/docs/transactions.html): transaction helper/retry behavior and restrictions; basis for audit consistency.
 - [OWASP HTML5 security](https://cheatsheetseries.owasp.org/cheatsheets/HTML5_Security_Cheat_Sheet.html) and [session management](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html): browser token storage and cookie/session defenses.
-- [Bootstrap customization](https://getbootstrap.com/docs/5.3/customize/overview/): customizable framework candidate for custom visual design.
+- [Bootstrap customization](https://getbootstrap.com/docs/5.3/customize/overview/): customization reference for the approved responsive framework choice.
 - [Render monorepo support](https://render.com/docs/monorepo-support) and [Express deployment](https://render.com/docs/deploy-node-express-app): separate service roots and deployment setup.
 
-- [TanStack Query overview](https://tanstack.com/query/latest/docs/framework/react/overview), [React Router routing](https://reactrouter.com/start/declarative/routing) and [Zod](https://zod.dev/): candidates for server-state caching, URL routing and runtime validation. Select compatible versions during the respective coding phase.
+- [TanStack Query overview](https://tanstack.com/query/latest/docs/framework/react/overview), [React Router routing](https://reactrouter.com/start/declarative/routing) and [Zod](https://zod.dev/): references for approved server-state caching, URL routing and runtime validation choices. Select compatible versions during the respective coding phase.
 - [Socket.IO introduction](https://socket.io/docs/v4/): optional later bidirectional transport; persistence and authorization remain application responsibilities.
+
+- [TypeScript allowJs](https://www.typescriptlang.org/tsconfig/allowJs.html), [module output](https://www.typescriptlang.org/tsconfig/module.html) and [compiler options](https://www.typescriptlang.org/docs/handbook/compiler-options.html): mixed-source compilation/CommonJS output background for the scoped Session 02A plan, not configuration created here.
