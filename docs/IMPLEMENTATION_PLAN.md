@@ -91,7 +91,9 @@ Release gates:
 - Tests: pure invalid/missing/URI encoding/name mismatch cases, connector spy proving failure before connect, controlled shutdown/readiness; both builds. Any actual safe-development connection needs task authorization.
 - Risks: authSource versus target DB, URI decoding, old env contract, credential privilege assumptions. Database grants are independent defense; config does not prove them.
 - Academic: G7, T1, T3.
-- Small sessions / commits: 2A environment parser/guards (`feat(config): validate environment and database targets`); 2B connector/examples/transition; 2C readiness/shutdown with targeted tests. Node 24 compatibility can be a separate reviewed session, never folded into TS conversion.
+- Small sessions / commits: **03A** independent environment parser/guards (`feat(config): validate environment and database targets`); **03B** startup/connector/auth integration, examples and complete legacy-variable removal. These are the two main P2 stages. Readiness/shutdown may be a separately reviewed follow-up; Node 24 compatibility remains separate.
+- **03A implemented:** pure parseEnvironment(variables), no process.env/dotenv/network access; required NODE_ENV (no default), PORT integer 1..65535 with absent-only default 3000, JWT_SECRET minimum 32 UTF-8 bytes, both MongoDB URI schemes, environment/name/path checks and safe errors. Zod plus a direct dependency on MongoDB's existing connection-string parser; 11 new database-free cases. This parser is not yet invoked by startup.
+- **03B boundary:** load dotenv and parse only at actual startup, then supply validated config to connector/auth without requiring configuration on Express app import. Explicit dbName; remove ATLASDB and SECRETKEY support completely, without fallbacks. Coordinate private environment transition, .env.example, README and regression tests; never print actual credentials. Generate secrets cryptographically, separately per environment. Do not combine this with OTP, schemas or feature refactoring.
 
 ## P3 - Backend feature architecture, validation and authorization baseline
 

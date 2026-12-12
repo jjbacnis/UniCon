@@ -7,6 +7,7 @@ CommonJS Express API backed by MongoDB/Mongoose. Sessions 02A-02E complete the i
 ```text
 server.ts                   Loads app/config, awaits MongoDB, starts HTTP listener
 config/db.ts                dotenv + mongoose.connect(ATLASDB)
+config/environment.ts       Independent Zod parser and target guards (not wired yet)
 config/express.ts           CORS, Morgan, parsers, /api router, 404/error handler
 app/routers/index.ts        All API routes and route protection
 app/controllers/auth.ts     Registration, login, JWT/admin middleware
@@ -40,7 +41,7 @@ From `backend/`, use `npm ci`, privately create `.env` from `.env.example` if ab
 | `npm run typecheck` | `tsc -p tsconfig.json --noEmit` |
 | `npm start` | `node dist/server.js`; run build first |
 | `npm run dev` | nodemon watches server.ts/config/app (ts/js), runs build then start |
-| `npm test` | pretest builds, then `node --test` runs 78 database-free tests |
+| `npm test` | pretest builds, then `node --test` runs 89 database-free tests |
 
 Production-style local startup: `npm run build` followed by `npm start`. Keep the working directory at backend/; .env is not copied into dist. Development builds require development dependencies installed. Current local runtime observed: Node 22.19.0; Mongoose lockfile engine minimum is 20.19.0.
 
@@ -52,6 +53,18 @@ Production-style local startup: `npm run build` followed by `npm start`. Keep th
 | `PORT` | Listener port, defaults to 3000; example uses 3000 |
 
 No `NODE_ENV` guard, explicit database-name option, URI consistency check, secret-strength validation or CORS origin allowlist currently exists. Never display real values. The database mapping and proposed replacement variables are documented in the [root README](../README.md#database-separation) and Architecture. Do not rename `ATLASDB` before a separate migration.
+
+### P2 configuration transition
+
+Session 03A adds pure parseEnvironment(variables) in config/environment.ts and 11 database-free tests. Startup does not use it yet; the variables above remain the current runtime contract. New runtime dependencies: Zod and mongodb-connection-string-url (already transitive through MongoDB, now declared directly). Existing dependency versions and scripts are unchanged.
+
+The parser requires NODE_ENV (development/test/production), MONGODB_URI, MONGODB_DATABASE_NAME and JWT_SECRET. PORT is an integer string from 1 to 65535, defaulting to 3000 only when absent. JWT_SECRET requires at least 32 UTF-8 bytes. Provision cryptographically random secrets independently per environment, for example using Node crypto.randomBytes(32).toString('base64url'), saving the result privately without exposing it in logs or Git. Length validation cannot establish randomness or cross-environment uniqueness.
+
+Both mongodb:// and mongodb+srv:// are supported, including seed lists and encoded database names. Target mapping: development -> unicon_dev, test -> unicon_test, production -> unicon. A URI database path, if present, must match MONGODB_DATABASE_NAME; authSource is separate. Errors omit raw input, URI and secret. Never log the returned frozen config.
+
+Session 03B will supply validated config to startup, connector and auth; use explicit dbName; update examples and remove ATLASDB and SECRETKEY completely without fallbacks. The new parser already has no legacy fallbacks. Express app imports must work without valid config, a real .env or any database connection. Actual .env files/examples and runtime consumers remain untouched in 03A. Readiness/shutdown can be reviewed separately.
+
+03A verification: backend typecheck and build pass; all 89 database-free tests pass; frontend production build passes with its existing large-chunk warning. App import is tested with empty configuration and stubbed dotenv/connection. No actual database connection, runtime startup smoke or browser review was performed in this parser-only session. Existing lockfile package entries/versions are unchanged; only Zod was newly installed.
 
 ## Actual API contract
 

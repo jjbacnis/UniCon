@@ -32,6 +32,8 @@ Current: TypeScript for all backend application code, with CommonJS output and n
 
 Approved direction: keep Node, Express, MongoDB, Mongoose, React and Vite; migrate both apps incrementally to TypeScript; rewrite the map UI, remove MapLibre in that later rewrite, introduce Zod configuration/request validation, better authorization, testing, ESLint, Prettier and CI. Session 01B approves feature modules/thin controllers/services, separate posts/events collections, Email OTP, in-memory access JWT plus rotating HttpOnly refresh/server sessions, reusable policies/explicit DTOs, separate public/authenticated APIs, React Router, TanStack Query and Bootstrap grid/utilities with custom UI. The initial backend application TS migration is implemented; the product/architecture changes and frontend TS migration remain planned. Backend TS migration preserves CommonJS initially; Node 24 LTS compatibility/pinning is a separate later change. Provider choices and session configuration remain open in Architecture. OTP instructor approval is not a blocker and no formal approval is claimed.
 
+P2 Session 03A adds a pure Zod environment parser and database-target guards, not yet wired to runtime. Session 03B will integrate startup/connector/auth and completely remove ATLASDB/SECRETKEY without fallbacks. Existing launch instructions remain valid until that transition. See [backend configuration](backend/README.md#p2-configuration-transition).
+
 ## Repository
 
 ```text

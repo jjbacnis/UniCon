@@ -286,7 +286,11 @@ Validate file size/MIME/signature/dimensions server-side, strip EXIF, limit deco
 
 ## Environment and operations
 
-Approved direction: central Zod parse at startup, no process.env in business logic; database URI separate from name. Proposed required backend config NODE_ENV (development/test/production), PORT, MONGODB_URI, MONGODB_DATABASE_NAME, JWT_SECRET. Preserve current ATLASDB until an explicit migration.
+Approved direction: central Zod parse at startup, no process.env in business logic; database URI separate from name. Required config: NODE_ENV (development/test/production, no default), MONGODB_URI, MONGODB_DATABASE_NAME and JWT_SECRET. PORT is optional, defaults only when absent to 3000, and must be an integer from 1 to 65535. JWT_SECRET must contain at least 32 UTF-8 bytes; generate it using crypto.randomBytes, independently per environment. Length validation cannot prove randomness.
+
+Session 03A implements config/environment.ts as pure parseEnvironment(variables), returning a frozen typed allowlisted object. It reads neither process.env nor dotenv and performs no network access. Zod validates inputs; MongoDB's mongodb-connection-string-url parses URI structure (including SRV/seed lists) without resolving hosts or validating credentials, grants or connectivity. Errors contain fixed field requirements only; raw Zod/URI errors and input objects are never attached as causes. Never log the returned config, URI or secret.
+
+Integration is Session 03B: parse explicitly at actual server startup and supply validated configuration to consumers. Importing Express app for tests must require neither valid environment nor a real .env, and must not connect to MongoDB. Current runtime still uses ATLASDB and SECRETKEY fallback until that transition; 03B removes both completely without legacy fallbacks. The new parser never uses either legacy variable. Actual environment files and examples remain unchanged in 03A.
 
 Fail before connecting when NODE_ENV/name mismatch: development -> unicon_dev, test -> unicon_test, production -> unicon. If URI contains database path, decode/normalize and require same name; accept absent path only with explicit dbName. Account for connection query options such as authSource separately from target database. Never log URI. Driver connects with explicit dbName. Credential grants remain independent defense; configuration cannot prove Atlas privileges. Tests must also guard host/target test authorization, not only name; do not automatically clear an entire shared test DB.
 
