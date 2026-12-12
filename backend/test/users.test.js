@@ -23,7 +23,11 @@ function makeUser(overrides = {}) {
 
 async function invoke(handler, request) {
     const result = { body: undefined, error: undefined, nextCalls: 0 };
-    await handler(request, { json: body => { result.body = JSON.parse(JSON.stringify(body)); } }, error => {
+    const validated = { body: request.body, params: request.params || {}, query: request.query || {} };
+    await handler(request, {
+        locals: { validated },
+        json: body => { result.body = JSON.parse(JSON.stringify(body)); }
+    }, error => {
         result.error = error;
         result.nextCalls += 1;
     });

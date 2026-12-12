@@ -8,6 +8,9 @@ import { asRequestError } from '../../shared/errors';
 import type { Request, Response, NextFunction } from 'express';
 import type usersService = require('./users.service');
 import type {} from '../../app/types/auth';
+import { readValidatedRequest } from '../../middleware/validate-request';
+import type { ValidatedLocals } from '../../middleware/validate-request';
+import type { UpdateProfileRequest } from './users.validation';
 
 type UsersService = typeof usersService;
 type UserDocument = Awaited<ReturnType<UsersService['me']>>;
@@ -54,12 +57,13 @@ function createUsersController(service: UsersService) {
     }
 
     async function updateMe(
-        req: Request<Request['params'], UserResponse, Parameters<UsersService['updateMe']>[1]>,
-        res: Response<UserResponse>,
+        req: Request<Request['params'], UserResponse, unknown>,
+        res: Response<UserResponse, ValidatedLocals<UpdateProfileRequest>>,
         next: NextFunction
     ): Promise<void> {
         try {
-            const user = await service.updateMe(currentUserId(req), req.body);
+            const { body } = readValidatedRequest(res.locals);
+            const user = await service.updateMe(currentUserId(req), body);
             res.json({ success: true, message: 'User updated successfully', data: user });
         } catch (err) {
             next(asRequestError(err));

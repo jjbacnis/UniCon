@@ -17,7 +17,7 @@ History shows incremental auth/security/comments/event/frontend work, event audi
 | Update checks ownership then Object.assign(body); create spreads body | Mutable ownership/status/metadata and unauthorized field changes; strict request allowlists and immutable fields |
 | validateToken trusts claims without current user/session state | Deleted/suspended users and stale admin claims remain effective; account/session policy on protected operations |
 | localStorage token, client-only logout, no refresh/revocation | XSS-readable credential and no immediate logout invalidation; review session alternatives below |
-| Unrestricted cors(), missing auth rate limits; auth request validation implemented in 04F | User/Event validation, safe origin policy and throttles still pending |
+| Unrestricted cors(), missing auth rate limits; auth/User request validation implemented in 04F-04G | Event validation, safe origin policy and throttles still pending |
 | 04E implements safe request errors and lifecycle logging; Morgan/controller raw logging removed | Fixed messages and genuine library categories; UUID correlation and one allowlisted completion/abort record; validation/access hardening still pending |
 | Event and history writes independent | Partial success and missing audit; transactional services with retry-safe operations |
 | History generic action/userId only, admin-only and no GUI | Incomplete actor/change evidence and access; snapshots/diffs and authorized history screen |
@@ -77,6 +77,12 @@ Implemented: synchronous validateRequest(schema) parses explicit body/params/que
 Strict auth schemas normalize email trim/case, validate email syntax, keep registration passwords at minimum six characters and login passwords nonempty, and preserve password contents. Optional names remain optional; current frontend login names are accepted but excluded from sign-in data. Unknown body keys and nonempty params/query are rejected before controller/service work. Zod failures become the existing safe 400 INVALID_INPUT without raw issues/inputs/causes; response envelope stays compatible.
 
 Typecheck, clean-output build, all 155 database-free tests and frontend build pass. Tests cover schema/middleware/controller boundaries, no DB calls after validation failure, frontend payload compatibility, normalized email, exact password handling and redacted validation logs. No database or network listener is used. User/Event validation, JWT claims/account checks, DTOs, Event lifecycle and OTP/session work remain outside 04F.
+
+## Session 04G - Runtime User request boundary
+
+Implemented: all existing User routes validate explicit body/params/query sources after their unchanged authentication/admin gates. List, self-read and soft-delete share one bodyless schema accepting undefined or a strict empty object. PATCH and legacy-partial PUT share one strict profile schema for optional firstName, lastName, normalized email and exact minimum-six password. Unknown/internal fields and nonempty params/query are rejected with safe INVALID_INPUT before persistence.
+
+The update controller consumes typed parsed locals only; the service input derives from schema output and retains a separate defensive allowlist plus actor-scoped operations. Empty updates, email mutation, separate password/profile writes, soft deletion, response envelopes and account-status behavior are preserved. Typecheck, clean-output build, all 165 database-free tests and frontend build pass without database or listener use. Event validation, claims/current-account/authorization policies, Event fixes and DTO/API boundaries remain ordered as 04H-04K.
 
 ## Significant decisions and retained alternatives
 

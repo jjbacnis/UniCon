@@ -6,16 +6,9 @@
 
 import UsersModel = require('./users.model');
 import { ApplicationError } from '../../shared/errors';
+import type { UpdateProfileInput } from './users.validation';
 
 type UserDocument = ReturnType<typeof UsersModel.hydrate>;
-
-// Expected fields only; runtime validation and atomic profile updates come later.
-interface UpdateProfileInput {
-    firstName?: string;
-    lastName?: string;
-    email?: string;
-    password?: string;
-}
 
 async function usersList(): Promise<UserDocument[]> {
     return await UsersModel.find({});

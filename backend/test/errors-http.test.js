@@ -305,3 +305,68 @@ test('registration accepts both frontend names and optional names without changi
     assert.equal(logs.length, 2);
     assert.ok(logs.every(record => record.errorCode === undefined));
 });
+
+test('invalid User request sources fail after access checks and before persistence', async context => {
+    const logs = captureLogs(context);
+    const app = createApplication({ JWT_SECRET: secret });
+    const token = jwt.sign({ id: 'synthetic-user', admin: false }, secret, { algorithm: 'HS256' });
+    const adminToken = jwt.sign({ id: 'synthetic-user', admin: true }, secret, { algorithm: 'HS256' });
+    const lookup = context.mock.method(User, 'findById', () => { throw new Error('Unexpected user lookup'); });
+    const update = context.mock.method(User, 'findByIdAndUpdate', () => { throw new Error('Unexpected user update'); });
+    const list = context.mock.method(User, 'find', () => { throw new Error('Unexpected user list'); });
+    const authorization = { authorization: `Bearer ${token}` };
+    const cases = [
+        { method: 'PATCH', url: '/api/users/me', headers: authorization },
+        { method: 'PATCH', url: '/api/users/me', headers: authorization, body: JSON.stringify({ admin: true }) },
+        { method: 'PUT', url: '/api/users/me', headers: authorization, body: JSON.stringify({ password: 'short' }) },
+        { method: 'PATCH', url: '/api/users/me', headers: authorization, body: JSON.stringify({ email: 42 }) },
+        { method: 'PATCH', url: `/api/users/me?redirect=${sentinel}`, headers: authorization, body: JSON.stringify({ firstName: 'Synthetic' }) },
+        { method: 'GET', url: '/api/users/me', headers: authorization, body: JSON.stringify({ firstName: sentinel }) },
+        { method: 'DELETE', url: '/api/users/me', headers: authorization, body: '[]' },
+        { method: 'GET', url: `/api/users?page=${sentinel}`, headers: { authorization: `Bearer ${adminToken}` } }
+    ];
+    for (const input of cases) {
+        assertError(await dispatch(app, input), 400, 'Invalid request data');
+        assert.equal(logs.at(-1).errorCode, 'INVALID_INPUT');
+    }
+    assert.equal(lookup.mock.callCount(), 0);
+    assert.equal(update.mock.callCount(), 0);
+    assert.equal(list.mock.callCount(), 0);
+    assert.equal(logs.length, cases.length);
+    assert.equal(JSON.stringify(logs).includes(sentinel), false);
+});
+
+test('profile update normalizes email and preserves password bytes through the mounted API', async context => {
+    const logs = captureLogs(context);
+    const app = createApplication({ JWT_SECRET: secret });
+    const token = jwt.sign({ id: 'synthetic-user', admin: false }, secret, { algorithm: 'HS256' });
+    const password = '  new-synthetic-password  ';
+    const user = new User({ email: 'student@example.invalid', hashed_password: 'synthetic-placeholder' });
+    context.mock.method(User, 'findById', async id => {
+        assert.equal(id, 'synthetic-user');
+        return user;
+    });
+    context.mock.method(User.prototype, 'save', async function () {
+        assert.equal(this.authenticate(password), true);
+        assert.equal(this.authenticate(password.trim()), false);
+        return this;
+    });
+    context.mock.method(User, 'findByIdAndUpdate', async (id, update, options) => {
+        assert.equal(id, 'synthetic-user');
+        assert.deepEqual(update, { $set: { email: 'changed@example.invalid' } });
+        assert.deepEqual(options, { new: true, runValidators: true });
+        user.email = update.$set.email;
+        return user;
+    });
+    const result = await dispatch(app, {
+        method: 'PATCH',
+        url: '/api/users/me',
+        headers: { authorization: `Bearer ${token}` },
+        body: JSON.stringify({ email: ' CHANGED@EXAMPLE.INVALID ', password })
+    });
+    assert.equal(result.status, 200);
+    assert.equal(result.body.message, 'User updated successfully');
+    assert.equal(result.body.data.email, 'changed@example.invalid');
+    assert.equal(logs.length, 1);
+    assert.equal(logs[0].errorCode, undefined);
+});

@@ -6,6 +6,8 @@ Session 04E evidence: safe centralized request errors and structured completion/
 
 Session 04F evidence: existing password login/register now validate body/params/query with strict Zod schemas and consume parsed data only. Invalid auth inputs fail before persistence with safe 400; frontend payloads, password contents and non-admin registration are covered. Typecheck/build, 155 database-free tests and frontend build pass; no real DB/network listener was used. User/Event validation, account/session authorization and full G7 compliance remain pending; matrix statuses stay partial.
 
+Session 04G evidence: existing User list/read/update/delete routes now validate body/params/query after their access gates and update controllers consume parsed data only. Strict profile allowlists reject internal fields before persistence while preserving partial updates and legacy password/profile sequencing. Typecheck/build, 165 database-free tests and frontend build pass without DB/listener use. Event validation, claims/current-account authorization, DTO boundaries and full G1/G7 compliance remain pending; matrix statuses stay partial.
+
 ## Sources, interpretation and evidence
 
 Fully read by text extraction and rendered-page review on December 12, 2026:

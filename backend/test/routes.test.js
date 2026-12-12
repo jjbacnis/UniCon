@@ -100,6 +100,9 @@ test('all currently protected User/Event routes reject guests before database op
         assert.equal(result.error.status, 401, `${method} ${url}`);
         assert.equal(result.error.message, 'Authentication required');
     }
+    const invalidUpdate = await dispatch('PATCH', '/users/me', { body: { admin: true } });
+    assert.equal(invalidUpdate.error.status, 401);
+    assert.equal(invalidUpdate.error.message, 'Authentication required');
 });
 
 test('current admin-only routes reject an authenticated non-admin', async context => {
@@ -109,6 +112,9 @@ test('current admin-only routes reject an authenticated non-admin', async contex
         assert.equal(result.error.status, 403);
         assert.equal(result.error.message, 'Administrator access required');
     }
+    const invalidList = await dispatch('GET', '/users', { headers: bearer(), query: { page: '1' } });
+    assert.equal(invalidList.error.status, 403);
+    assert.equal(invalidList.error.message, 'Administrator access required');
 });
 
 test('admin listing and history still reach their handlers after authentication', async context => {
@@ -144,7 +150,7 @@ test('mounted PATCH and PUT retain the same self-update allowlist and actor', as
     });
     for (const method of ['PATCH', 'PUT']) {
         const result = await dispatch(method, '/users/me', {
-            headers: bearer(), body: { firstName: 'Changed', id: 'other-user', admin: true }
+            headers: bearer(), body: { firstName: 'Changed' }
         });
         assert.equal(result.status, 200);
         assert.equal(result.body.message, 'User updated successfully');
