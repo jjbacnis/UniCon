@@ -78,7 +78,7 @@ test('update controller consumes only parsed locals and preserves actor ownershi
         calls += 1;
         return { id: actorId };
     } });
-    const req = { auth: { id: 'synthetic-user' } };
+    const req = { actor: { id: 'synthetic-user' } };
     Object.defineProperty(req, 'body', { get() { throw new Error('Raw body must not be read'); } });
     let response;
     await controller.updateMe(req, {
@@ -93,7 +93,7 @@ test('missing update validation is an internal wiring error before service work'
     let calls = 0;
     const controller = createController({ updateMe: async () => { calls += 1; } });
     const errors = [];
-    await controller.updateMe({ auth: { id: 'synthetic-user' }, body: { firstName: 'Raw' } }, {
+    await controller.updateMe({ actor: { id: 'synthetic-user' }, body: { firstName: 'Raw' } }, {
         locals: {}, json() { throw new Error('Unexpected response'); }
     }, error => errors.push(error));
     assert.equal(errors.length, 1);

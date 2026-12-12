@@ -7,13 +7,12 @@
 import Event = require('./events.model');
 import historyService = require('../event-history/event-history.service');
 import type { CreateEventInput, UpdateEventInput } from './events.validation';
+import { canUpdateEvent } from '../../shared/authorization';
+import type { CurrentActor } from '../../shared/authorization';
 
 type EventDocument = ReturnType<typeof Event.hydrate>;
 
-interface EventActorContext {
-    id?: unknown;
-    admin?: unknown;
-}
+type EventActorContext = Pick<CurrentActor, 'id' | 'admin'>;
 
 // Keep the command boundary defensive even when the service is called outside HTTP routing.
 function allowedEventFields(input: UpdateEventInput): Record<string, unknown> {
@@ -33,14 +32,6 @@ type UpdateResult =
     | { kind: 'not-found' }
     | { kind: 'forbidden' };
 
-// Access the optional legacy context at the same operation stage as before extraction.
-function currentActor(context: EventActorContext | undefined): EventActorContext {
-    if (context === undefined) {
-        throw new TypeError("Cannot read properties of undefined (reading 'id')");
-    }
-    return context;
-}
-
 async function getEvents(): Promise<EventDocument[]> {
     return await Event.find();
 }
@@ -49,42 +40,42 @@ async function getEventById(eventId: string): Promise<EventDocument | null> {
     return await Event.findById(eventId);
 }
 
-async function createEvent(input: CreateEventInput, actor: EventActorContext | undefined): Promise<EventDocument> {
+async function createEvent(input: CreateEventInput, actor: EventActorContext): Promise<EventDocument> {
     const eventData: Record<string, unknown> = {
-        ...allowedEventFields(input), createdBy: currentActor(actor).id
+        ...allowedEventFields(input), createdBy: actor.id
     };
     const event = await Event.create(eventData);
     await historyService.appendHistory({
-        eventId: event._id, actorId: currentActor(actor).id, action: 'Event created'
+        eventId: event._id, actorId: actor.id, action: 'Event created'
     });
     return event;
 }
 
 async function updateEvent(
-    eventId: string, input: UpdateEventInput, actor: EventActorContext | undefined
+    eventId: string, input: UpdateEventInput, actor: EventActorContext
 ): Promise<UpdateResult> {
     const event = await Event.findById(eventId);
     if (!event) return { kind: 'not-found' };
 
-    if (event.createdBy && event.createdBy.toString() !== currentActor(actor).id && !currentActor(actor).admin) {
+    if (!canUpdateEvent(actor, event.createdBy?.toString())) {
         return { kind: 'forbidden' };
     }
 
-    // The legacy admin override remains unchanged until authorization hardening.
+    // The owner-or-admin rule remains until the separately reviewed 04J change.
     Object.assign(event, allowedEventFields(input));
     await event.save();
     await historyService.appendHistory({
-        eventId: event._id, actorId: currentActor(actor).id, action: 'Event updated'
+        eventId: event._id, actorId: actor.id, action: 'Event updated'
     });
     return { kind: 'updated', event };
 }
 
-async function deleteEvent(eventId: string, actor: EventActorContext | undefined): Promise<EventDocument | null> {
+async function deleteEvent(eventId: string, actor: EventActorContext): Promise<EventDocument | null> {
     // Physical deletion remains only for parity; removal is a separate reviewed fix.
     const event = await Event.findByIdAndDelete(eventId);
     if (!event) return null;
     await historyService.appendHistory({
-        eventId: event._id, actorId: currentActor(actor).id, action: 'Event deleted'
+        eventId: event._id, actorId: actor.id, action: 'Event deleted'
     });
     return event;
 }

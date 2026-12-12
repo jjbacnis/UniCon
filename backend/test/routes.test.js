@@ -11,8 +11,10 @@ const mongoose = require('mongoose');
 const Event = require('../dist/modules/events/events.model');
 const History = require('../dist/modules/event-history/event-history.model');
 const User = require('../dist/modules/users/users.model');
+const usersService = require('../dist/modules/users/users.service');
 const signingSecret = 'router-test-only-secret-of-at-least-32-bytes';
 const syntheticEventId = '000000000000000000000001';
+const accountId = '000000000000000000000002';
 const validEventInput = {
     title: 'Synthetic event',
     description: 'Synthetic event details',
@@ -22,8 +24,11 @@ const validEventInput = {
 };
 const router = require('../dist/app/routers')({ JWT_SECRET: signingSecret });
 
-function prepare(context) {
+function prepare(context, admin = false) {
     context.mock.method(console, 'log', () => {});
+    context.mock.method(usersService, 'getAccountFacts', async id => ({
+        id, email: 'current@example.invalid', admin, status: 'active'
+    }));
     for (const model of [Event, History, User]) {
         for (const method of ['find', 'findOne', 'insertOne', 'updateOne', 'findOneAndDelete']) {
             context.mock.method(model.collection, method, () => { throw new Error('Unexpected database operation'); });
@@ -48,7 +53,8 @@ function dispatch(method, url, options = {}) {
 }
 
 function bearer(admin = false) {
-    const token = jwt.sign({ id: 'synthetic-user', admin }, signingSecret, { algorithm: 'HS256' });
+    const token = jwt.sign({ id: accountId, email: 'student@example.invalid', admin }, signingSecret,
+        { algorithm: 'HS256', expiresIn: '20m' });
     return { authorization: `Bearer ${token}` };
 }
 
@@ -126,7 +132,7 @@ test('current admin-only routes reject an authenticated non-admin', async contex
 });
 
 test('admin listing and history still reach their handlers after authentication', async context => {
-    prepare(context);
+    prepare(context, true);
     context.mock.method(User, 'find', async () => []);
     context.mock.method(History, 'find', async filter => { assert.deepEqual(filter, { eventId: syntheticEventId }); return []; });
     assert.deepEqual((await dispatch('GET', '/users', { headers: bearer(true) })).body.data, []);
@@ -137,7 +143,7 @@ test('mounted self-profile read uses the token actor and keeps its response cont
     prepare(context);
     const user = new User({ email: 'student@example.invalid' });
     context.mock.method(User, 'findById', async id => {
-        assert.equal(id, 'synthetic-user');
+        assert.equal(id, accountId);
         return user;
     });
     const result = await dispatch('GET', '/users/me', { headers: bearer() });
@@ -151,7 +157,7 @@ test('mounted PATCH and PUT retain the same self-update allowlist and actor', as
     prepare(context);
     const user = new User({ email: 'student@example.invalid', firstName: 'Changed' });
     const update = context.mock.method(User, 'findByIdAndUpdate', async (id, changes, options) => {
-        assert.equal(id, 'synthetic-user');
+        assert.equal(id, accountId);
         assert.deepEqual(changes, { $set: { firstName: 'Changed' } });
         assert.deepEqual(options, { new: true, runValidators: true });
         return user;
@@ -170,25 +176,32 @@ test('mounted PATCH and PUT retain the same self-update allowlist and actor', as
 
 test('mounted self deletion retains its status-only update and response', async context => {
     prepare(context);
+    let currentStatus = 'active';
+    context.mock.method(usersService, 'getAccountFacts', async id => ({
+        id, email: 'student@example.invalid', admin: false, status: currentStatus
+    }));
     const user = new User({ email: 'student@example.invalid', status: 'deleted' });
     context.mock.method(User, 'findByIdAndUpdate', async (id, changes, options) => {
-        assert.equal(id, 'synthetic-user');
+        assert.equal(id, accountId);
         assert.equal(changes.$set.status, 'deleted');
         assert.ok(changes.$set.updated instanceof Date);
         assert.deepEqual(options, { new: true });
+        currentStatus = 'deleted';
         return user;
     });
-    const result = await dispatch('DELETE', '/users/me', { headers: bearer() });
+    const headers = bearer();
+    const result = await dispatch('DELETE', '/users/me', { headers });
     assert.equal(result.status, 200);
     assert.equal(result.body.message, 'User deleted successfully');
     assert.equal(result.body.data.status, 'deleted');
+    assert.equal((await dispatch('GET', '/users/me', { headers })).error.errorCode, 'ACCOUNT_UNAVAILABLE');
 });
 
 test('authenticated Event creation attaches the token actor and reaches the audit write', async context => {
     prepare(context);
     const event = new Event({ title: 'Synthetic event' });
-    context.mock.method(Event, 'create', async data => { assert.equal(data.createdBy, 'synthetic-user'); return event; });
-    const audit = context.mock.method(History, 'create', async data => { assert.equal(data.userId, 'synthetic-user'); });
+    context.mock.method(Event, 'create', async data => { assert.equal(data.createdBy, accountId); return event; });
+    const audit = context.mock.method(History, 'create', async data => { assert.equal(data.userId, accountId); });
     const result = await dispatch('POST', '/events', { headers: bearer(), body: validEventInput });
     assert.equal(result.status, 201);
     assert.equal(result.body.event._id, event._id.toString());
@@ -211,7 +224,8 @@ test('Event validation rejects invalid authenticated writes before persistence',
 test('mounted Event PATCH retains owner update and sequential history', async context => {
     prepare(context);
     const event = new Event({ title: 'Synthetic event', createdBy: new mongoose.Types.ObjectId() });
-    const token = jwt.sign({ id: event.createdBy.toString(), admin: false }, signingSecret, { algorithm: 'HS256' });
+    const token = jwt.sign({ id: event.createdBy.toString(), email: 'student@example.invalid', admin: false },
+        signingSecret, { algorithm: 'HS256', expiresIn: '20m' });
     const operations = [];
     context.mock.method(Event, 'findById', async id => {
         assert.equal(id, event._id.toString());
@@ -232,7 +246,7 @@ test('mounted Event PATCH retains owner update and sequential history', async co
 });
 
 test('mounted Event DELETE retains the admin gate and legacy removal/audit order', async context => {
-    prepare(context);
+    prepare(context, true);
     const event = new Event({ title: 'Synthetic event' });
     const operations = [];
     context.mock.method(Event, 'findByIdAndDelete', async id => {
@@ -241,7 +255,7 @@ test('mounted Event DELETE retains the admin gate and legacy removal/audit order
         return event;
     });
     context.mock.method(History, 'create', async data => {
-        assert.equal(data.userId, 'synthetic-user');
+        assert.equal(data.userId, accountId);
         assert.equal(data.action, 'Event deleted');
         operations.push('history');
     });
@@ -258,4 +272,87 @@ test('unmatched routes and methods still fall through to the application 404 han
     assert.equal((await dispatch('GET', '/users/not-a-route')).passedThrough, true);
     assert.equal((await dispatch('POST', '/users/me')).passedThrough, true);
     assert.equal((await dispatch('POST', '/events/synthetic/history')).passedThrough, true);
+});
+
+test('mounted admin routes immediately reflect both grants and revocations after JWT issuance', async context => {
+    prepare(context);
+    let currentAdmin = false;
+    const lookup = context.mock.method(usersService, 'getAccountFacts', async id => ({
+        id, email: 'changed@example.invalid', admin: currentAdmin, status: 'active'
+    }));
+    const list = context.mock.method(User, 'find', async () => []);
+    const oldNonAdminToken = bearer(false);
+    const oldAdminToken = bearer(true);
+    for (const headers of [oldNonAdminToken, oldAdminToken]) {
+        assert.equal((await dispatch('GET', '/users', { headers })).error.errorCode, 'ADMIN_REQUIRED');
+    }
+    assert.equal(list.mock.callCount(), 0);
+    currentAdmin = true;
+    assert.equal((await dispatch('GET', '/users', { headers: oldNonAdminToken })).status, 200);
+    currentAdmin = false;
+    assert.equal((await dispatch('GET', '/users', { headers: oldAdminToken })).error.errorCode, 'ADMIN_REQUIRED');
+    assert.equal(list.mock.callCount(), 1);
+    assert.equal(lookup.mock.callCount(), 4);
+});
+
+test('protected self-profile uses stable account ID after email changes', async context => {
+    prepare(context);
+    let currentEmail = 'student@example.invalid';
+    context.mock.method(usersService, 'getAccountFacts', async id => ({
+        id, email: currentEmail, admin: false, status: 'active'
+    }));
+    context.mock.method(User, 'findById', async id => {
+        assert.equal(id, accountId);
+        return new User({ _id: accountId, email: currentEmail });
+    });
+    const headers = bearer();
+    assert.equal((await dispatch('GET', '/users/me', { headers })).body.data.email, currentEmail);
+    currentEmail = 'changed@example.invalid';
+    const result = await dispatch('GET', '/users/me', { headers });
+    assert.equal(result.status, 200);
+    assert.equal(result.body.data.email, 'changed@example.invalid');
+    assert.equal(result.body.data.id, accountId);
+});
+
+test('inactive accounts cannot reach any protected User/Event operation', async context => {
+    prepare(context);
+    for (const status of ['suspended', 'deleted', 'unexpected']) {
+        context.mock.method(usersService, 'getAccountFacts', async id => ({
+            id, email: 'student@example.invalid', admin: true, status
+        }));
+        for (const [method, url] of [
+            ['GET', '/users'], ['GET', '/users/me'], ['PATCH', '/users/me'],
+            ['PUT', '/users/me'], ['DELETE', '/users/me'], ['POST', '/events'],
+            ['PATCH', `/events/${syntheticEventId}`], ['DELETE', `/events/${syntheticEventId}`],
+            ['GET', `/events/${syntheticEventId}/history`]
+        ]) {
+            const result = await dispatch(method, url, { headers: bearer(true) });
+            assert.equal(result.error.errorCode, status === 'deleted' ? 'ACCOUNT_UNAVAILABLE' : 'ACCOUNT_INACTIVE');
+        }
+    }
+});
+
+test('mounted Event updates use current admin permissions while retaining owner access', async context => {
+    prepare(context);
+    let currentAdmin = true;
+    context.mock.method(usersService, 'getAccountFacts', async id => ({
+        id, email: 'student@example.invalid', admin: currentAdmin, status: 'active'
+    }));
+    const event = new Event({ title: 'Synthetic event', createdBy: new mongoose.Types.ObjectId() });
+    context.mock.method(Event, 'findById', async () => event);
+    const save = context.mock.method(event, 'save', async () => event);
+    const audit = context.mock.method(History, 'create', async () => {});
+    assert.equal((await dispatch('PATCH', `/events/${event._id}`, {
+        headers: bearer(false), body: { title: 'Admin update' }
+    })).status, 200);
+    currentAdmin = false;
+    assert.equal((await dispatch('PATCH', `/events/${event._id}`, {
+        headers: bearer(true), body: { title: 'Denied' }
+    })).status, 403);
+    event.createdBy = new mongoose.Types.ObjectId(accountId);
+    assert.equal((await dispatch('PATCH', `/events/${event._id}`, {
+        headers: bearer(false), body: { title: 'Owner update' }
+    })).status, 200);
+    assert.equal(save.mock.callCount(), 2);
+    assert.equal(audit.mock.callCount(), 2);
 });

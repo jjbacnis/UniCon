@@ -28,7 +28,7 @@ for (const [operation, message] of [
         } });
         let response;
         await controller[operation]({
-            auth: { id: actorId }, params: { id: 'untrusted-route-actor' }, body
+            actor: { id: actorId }, params: { id: 'untrusted-route-actor' }, body
         }, {
             locals: { validated: { body, params: {}, query: {} } },
             json(value) { response = value; }
@@ -46,7 +46,7 @@ test('HTTP account handlers forward failures once without logging raw errors', a
         const failure = new Error('Synthetic account failure');
         const controller = createController({ [operation]: async () => { throw failure; } });
         const forwarded = [];
-        await controller[operation]({ auth: { id: 'synthetic-actor' }, body: {} }, {
+        await controller[operation]({ actor: { id: 'synthetic-actor' }, body: {} }, {
             locals: { validated: { body: {}, params: {}, query: {} } },
             json() { throw new Error('Unexpected response'); }
         }, error => { forwarded.push(error); });

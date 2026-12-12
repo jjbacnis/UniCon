@@ -41,7 +41,7 @@ test('user listing retains the unfiltered query, message and serialized data arr
         assert.deepEqual(filter, {});
         return [user];
     });
-    const result = await invoke(users.usersList, {});
+    const result = await invoke(users.usersList, { actor: { id: 'synthetic-user', admin: true } });
     assert.equal(result.error, undefined);
     assert.equal(result.body.message, 'Users List Retrieved Successfully');
     assert.equal(result.body.success, true);
@@ -52,7 +52,7 @@ test('user listing retains the unfiltered query, message and serialized data arr
 test('user listing retains an empty data array', async context => {
     const users = loadUsers(context);
     context.mock.method(User, 'find', async () => []);
-    assert.deepEqual((await invoke(users.usersList, {})).body.data, []);
+    assert.deepEqual((await invoke(users.usersList, { actor: { id: 'synthetic-user', admin: true } })).body.data, []);
 });
 
 test('self-profile uses the context ID and preserves response serialization', async context => {
@@ -62,7 +62,7 @@ test('self-profile uses the context ID and preserves response serialization', as
         assert.equal(id, user._id.toString());
         return user;
     });
-    const result = await invoke(users.me, { auth: { id: user._id.toString() }, params: { id: 'ignored-user' } });
+    const result = await invoke(users.me, { actor: { id: user._id.toString() }, params: { id: 'ignored-user' } });
     assert.equal(result.error, undefined);
     assert.equal(result.body.success, true);
     assert.equal(result.body.data.id, user._id.toString());
@@ -74,17 +74,17 @@ for (const scenario of ['missing', 'deleted']) {
     test(`self-profile keeps its 404 for a ${scenario} user`, async context => {
         const users = loadUsers(context);
         context.mock.method(User, 'findById', async () => scenario === 'missing' ? null : makeUser({ status: 'deleted' }));
-        const result = await invoke(users.me, { auth: { id: 'synthetic-user' } });
+        const result = await invoke(users.me, { actor: { id: 'synthetic-user' } });
         assert.equal(result.error.status, 404);
         assert.equal(result.error.message, 'User not found');
         assert.equal(result.body, undefined);
     });
 }
 
-test('self-profile retains existing suspended-account behavior until authorization hardening', async context => {
+test('self-profile serialization remains separate from the middleware account policy', async context => {
     const users = loadUsers(context);
     context.mock.method(User, 'findById', async () => makeUser({ status: 'suspended' }));
-    const result = await invoke(users.me, { auth: { id: 'synthetic-user' } });
+    const result = await invoke(users.me, { actor: { id: 'synthetic-user' } });
     assert.equal(result.error, undefined);
     assert.equal(result.body.data.status, 'suspended');
 });
@@ -97,7 +97,7 @@ test('profile update only forwards allowed fields and keeps query options and co
         assert.deepEqual(options, { new: true, runValidators: true });
         return makeUser(update.$set);
     });
-    const result = await invoke(users.updateMe, { auth: { id: 'synthetic-user' }, body: {
+    const result = await invoke(users.updateMe, { actor: { id: 'synthetic-user' }, body: {
         firstName: 'Test', lastName: 'Student', email: 'changed@example.invalid',
         id: 'ignored-user', admin: true, status: 'deleted', qrToken: 'ignored', hashed_password: 'ignored'
     } });
@@ -115,7 +115,7 @@ test('empty profile updates and falsy passwords keep the existing empty-set oper
         return makeUser();
     });
     for (const password of [undefined, '', null, false, 0]) {
-        const result = await invoke(users.updateMe, { auth: { id: 'synthetic-user' }, body: { firstName: undefined, password } });
+        const result = await invoke(users.updateMe, { actor: { id: 'synthetic-user' }, body: { firstName: undefined, password } });
         assert.equal(result.error, undefined);
     }
     assert.equal(lookup.mock.callCount(), 0);
@@ -127,7 +127,7 @@ test('profile update leaves explicit null values for the existing Mongoose valid
         assert.deepEqual(update, { $set: { firstName: null } });
         return makeUser();
     });
-    assert.equal((await invoke(users.updateMe, { auth: { id: 'synthetic-user' }, body: { firstName: null } })).error, undefined);
+    assert.equal((await invoke(users.updateMe, { actor: { id: 'synthetic-user' }, body: { firstName: null } })).error, undefined);
 });
 
 test('password update saves the hashed password before the separate profile update', async context => {
@@ -152,7 +152,7 @@ test('password update saves the hashed password before the separate profile upda
         assert.deepEqual(options, { new: true, runValidators: true });
         return user;
     });
-    const result = await invoke(users.updateMe, { auth: { id: user._id.toString() }, body: {
+    const result = await invoke(users.updateMe, { actor: { id: user._id.toString() }, body: {
         password: 'new-synthetic-password', firstName: 'Updated'
     } });
     assert.equal(result.error, undefined);
@@ -164,7 +164,7 @@ test('password update stops with 404 before profile update when the user is abse
     const users = loadUsers(context);
     context.mock.method(User, 'findById', async () => null);
     const update = context.mock.method(User, 'findByIdAndUpdate', () => { throw new Error('Unexpected profile update'); });
-    const result = await invoke(users.updateMe, { auth: { id: 'synthetic-user' }, body: { password: 'new-synthetic-password' } });
+    const result = await invoke(users.updateMe, { actor: { id: 'synthetic-user' }, body: { password: 'new-synthetic-password' } });
     assert.equal(result.error.status, 404);
     assert.equal(result.error.message, 'User not found');
     assert.equal(update.mock.callCount(), 0);
@@ -173,7 +173,7 @@ test('password update stops with 404 before profile update when the user is abse
 test('profile update keeps 404 when the final update finds no user', async context => {
     const users = loadUsers(context);
     context.mock.method(User, 'findByIdAndUpdate', async () => null);
-    const result = await invoke(users.updateMe, { auth: { id: 'synthetic-user' }, body: {} });
+    const result = await invoke(users.updateMe, { actor: { id: 'synthetic-user' }, body: {} });
     assert.equal(result.error.status, 404);
     assert.equal(result.error.message, 'User not found');
 });
@@ -184,7 +184,7 @@ test('password save failure prevents the subsequent profile update and forwards 
     context.mock.method(User, 'findById', async () => makeUser());
     context.mock.method(User.prototype, 'save', async () => { throw failure; });
     const update = context.mock.method(User, 'findByIdAndUpdate', () => { throw new Error('Unexpected profile update'); });
-    const result = await invoke(users.updateMe, { auth: { id: 'synthetic-user' }, body: { password: 'new-synthetic-password' } });
+    const result = await invoke(users.updateMe, { actor: { id: 'synthetic-user' }, body: { password: 'new-synthetic-password' } });
     assert.equal(result.error, failure);
     assert.equal(update.mock.callCount(), 0);
 });
@@ -201,7 +201,7 @@ test('soft delete updates status/time without physical deletion and keeps its re
         return makeUser({ status: 'deleted' });
     });
     const remove = context.mock.method(User, 'findByIdAndDelete', () => { throw new Error('Unexpected physical deletion'); });
-    const result = await invoke(users.softDeleteMe, { auth: { id: 'synthetic-user' } });
+    const result = await invoke(users.softDeleteMe, { actor: { id: 'synthetic-user' } });
     assert.equal(result.error, undefined);
     assert.equal(result.body.message, 'User deleted successfully');
     assert.equal(result.body.data.status, 'deleted');
@@ -211,7 +211,7 @@ test('soft delete updates status/time without physical deletion and keeps its re
 test('soft delete retains its missing-user 404', async context => {
     const users = loadUsers(context);
     context.mock.method(User, 'findByIdAndUpdate', async () => null);
-    const result = await invoke(users.softDeleteMe, { auth: { id: 'synthetic-user' } });
+    const result = await invoke(users.softDeleteMe, { actor: { id: 'synthetic-user' } });
     assert.equal(result.error.status, 404);
     assert.equal(result.error.message, 'User not found');
 });
@@ -223,7 +223,7 @@ test('database failures are forwarded unchanged by each User handler', async con
     context.mock.method(User, 'findById', async () => { throw failure; });
     context.mock.method(User, 'findByIdAndUpdate', async () => { throw failure; });
     for (const handler of [users.usersList, users.me, users.updateMe, users.softDeleteMe]) {
-        const result = await invoke(handler, { auth: { id: 'synthetic-user' }, body: {} });
+        const result = await invoke(handler, { actor: { id: 'synthetic-user' }, body: {} });
         assert.equal(result.error, failure);
         assert.equal(result.nextCalls, 1);
         assert.equal(result.body, undefined);
@@ -231,26 +231,23 @@ test('database failures are forwarded unchanged by each User handler', async con
     assert.equal(failure.status, undefined);
 });
 
-test('legacy string/incomplete/non-string ID contexts reach Mongoose without new claim validation', async context => {
+test('token claims cannot substitute for missing current-account middleware context', async context => {
     const users = loadUsers(context);
-    let expectedId;
-    context.mock.method(User, 'findById', async id => { assert.equal(id, expectedId); return null; });
+    const lookup = context.mock.method(User, 'findById', () => { throw new Error('Unexpected query'); });
     for (const auth of ['synthetic-payload', {}, { id: 123 }]) {
-        expectedId = typeof auth === 'string' ? undefined : auth.id;
         const result = await invoke(users.me, { auth });
-        assert.equal(result.error.status, 404);
-        assert.equal(result.error.message, 'User not found');
+        assert.equal(result.error.errorCode, 'INTERNAL_ERROR');
     }
+    assert.equal(lookup.mock.callCount(), 0);
 });
 
-test('direct calls without auth retain their legacy failure instead of querying another user', async context => {
+test('direct calls without an actor fail closed before querying another user', async context => {
     const users = loadUsers(context);
     const lookup = context.mock.method(User, 'findById', () => { throw new Error('Unexpected lookup'); });
     const update = context.mock.method(User, 'findByIdAndUpdate', () => { throw new Error('Unexpected update'); });
     for (const handler of [users.me, users.updateMe, users.softDeleteMe]) {
         const result = await invoke(handler, { body: {} });
-        assert.ok(result.error instanceof TypeError);
-        assert.equal(result.error.message, "Cannot read properties of undefined (reading 'id')");
+        assert.equal(result.error.errorCode, 'INTERNAL_ERROR');
     }
     assert.equal(lookup.mock.callCount(), 0);
     assert.equal(update.mock.callCount(), 0);

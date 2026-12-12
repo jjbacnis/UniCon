@@ -104,7 +104,7 @@ Release gates:
 - Tests: API/validation/authorization and error/log-redaction tests alongside changes; safe DB only where persistence must be proven; both apps/builds. Do not wait for P4 to write tests.
 - Risks: changing responses unnoticed, formatter-wide churn, old frontend delete controls, account status semantics. Any no-delete UI change coordinated without starting new Event domain redesign.
 - Academic: G1, G4-G7, T1-T2.
-- Small sessions / commits: 04A source-root move, 04B authentication, 04C User, 04D Event/history, 04E safe errors/logging, 04F password-auth validation, 04G User validation and 04H Event validation are implemented below. The approved remaining order is 04I JWT claims validation, current-account and authorization policies; 04J Event behavior fixes; 04K DTOs and public/authenticated API boundaries. Keep each independently reviewed and do not merge validation with business/access changes.
+- Small sessions / commits: 04A source-root move, 04B authentication, 04C User, 04D Event/history, 04E safe errors/logging, 04F password-auth validation, 04G User validation, 04H Event validation and 04I JWT claims/current-account policies are implemented below. The approved remaining order is 04J Event behavior fixes; 04K DTOs and public/authenticated API boundaries. Keep each independently reviewed and do not merge validation with business/access changes.
 
 ### Session 04A - Backend source root (implemented)
 
@@ -180,9 +180,16 @@ Controllers consume parsed locals only and fail closed when validation is missin
 
 Verification: backend typecheck/build and all 176 database-free tests pass; frontend build passes with the existing chunk warning. Eleven added cases cover schema/source/ID/text/date/coordinate boundaries, frontend payload compatibility, parsed-only controller flow, fail-closed wiring, invalid-write persistence short-circuiting and the service allowlist. Generated output has twenty-eight runtime files. No database, network listener, live proxy/browser or watch check. Proposed commit: `feat(events): validate legacy event requests`.
 
+### Session 04I - JWT claims, current account and authorization policies (implemented)
+
+After HS256 signature/expiry verification, validate JWT id/email/admin and required finite integer iat/exp with exp > iat through Zod without coercion. Correct current login/register tokens remain compatible; malformed/string/incomplete claims fail as safe 401 INVALID_TOKEN before account lookup. Verified JWT snapshots live in req.auth and are separate from req.actor, whose id/email/boolean admin come from current DB account facts.
+
+Users exposes a narrow getAccountFacts operation with inclusive _id/email/status/admin projection and lean(), excluding password/qrToken/profile fields and hydration defaults/casting. Authentication loads facts once and invokes pure shared policies. Missing/deleted accounts return 401; suspended/unknown states or malformed stored admin return 403. Role gates reuse the actor without an additional lookup. Mongo failures propagate outside the JWT catch. Controllers use the actor, services receive typed IDs/context, and Event updates retain owner-or-admin with strict boolean admin. Missing actor context is INTERNAL_ERROR.
+
+Verification: backend typecheck, normal build, isolated clean-output build with 30 matching runtime files, all 190 database-free tests and frontend build pass (existing chunk warning). Fourteen added tests cover claims/NumericDates, verification and persistence short-circuiting, exact projection/lean, role grants/revocations, email changes, every protected route's inactive-account denial, owner/admin behavior, safe HTTP errors/logging and lookup counts/failures. Import/startup tests retain mocked DB/listener effects; no real DB, network listener, browser/proxy or watch check. Account state is checked per request, not atomically with subsequent writes. Session architecture/OTP/refresh/revocation remain P5, non-atomic legacy password/profile writes remain an accepted limitation until replacement, and Event behavior/DTO boundaries remain 04J/04K. Proposed commit: `feat(auth): validate claims and enforce current account policies`.
+
 ### Approved next P3 iterations
 
-- **04I — JWT Claims Validation, Current Account & Authorization Policies:** validated claims, current account/session facts and reusable authorization checks.
 - **04J — Event Behavior Fixes:** missing-detail 404, owner-only editing, removal of physical Event deletion and coordinated legacy UI behavior.
 - **04K — DTOs & Public/Authenticated API Boundary:** explicit allowlist response mappers and separate public/authenticated surfaces without leaking identity/internal fields.
 

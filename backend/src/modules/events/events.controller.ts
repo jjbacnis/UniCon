@@ -1,7 +1,7 @@
 /**
  * Application: UniCon
  * Developer: 301468504 - Vadim Iskakov
- * Translates Event requests, service outcomes and legacy actor context into HTTP.
+ * Translates Event requests and service outcomes using the current account actor.
  */
 
 import { asRequestError } from '../../shared/errors';
@@ -13,6 +13,7 @@ import type { ValidatedLocals } from '../../middleware/validate-request';
 import type {
     CreateEventRequest, EventByIdRequest, EventListRequest, UpdateEventRequest
 } from './events.validation';
+import { readCurrentActor } from '../../shared/authorization';
 
 type EventsService = typeof eventsService;
 type EventDocument = NonNullable<Awaited<ReturnType<EventsService['getEventById']>>>;
@@ -23,11 +24,6 @@ type EventResponse =
     | { success: true; history: HistoryDocument[] }
     | { success: true; message: string }
     | { success: false; message: string };
-
-// Claims remain unknown; missing context is handled lazily by the legacy operation.
-function currentAuth(req: Pick<Request, 'auth'>): Parameters<EventsService['createEvent']>[1] {
-    return typeof req.auth === 'string' ? {} : req.auth;
-}
 
 function createEventsController(service: EventsService) {
     const getEvents: RequestHandler<
@@ -63,7 +59,7 @@ function createEventsController(service: EventsService) {
     > = async (req, res, next) => {
         try {
             const { body } = readValidatedRequest(res.locals);
-            const event = await service.createEvent(body, currentAuth(req));
+            const event = await service.createEvent(body, readCurrentActor(req.actor));
             res.status(201).json({ success: true, event });
         } catch (err) {
             next(asRequestError(err));
@@ -75,7 +71,7 @@ function createEventsController(service: EventsService) {
     > = async (req, res, next) => {
         try {
             const { body, params } = readValidatedRequest(res.locals);
-            const result = await service.updateEvent(params.id, body, currentAuth(req));
+            const result = await service.updateEvent(params.id, body, readCurrentActor(req.actor));
             if (result.kind === 'not-found') {
                 return res.status(404).json({ success: false, message: 'Event not found' });
             }
@@ -93,7 +89,7 @@ function createEventsController(service: EventsService) {
     > = async (req, res, next) => {
         try {
             const { params } = readValidatedRequest(res.locals);
-            const event = await service.deleteEvent(params.id, currentAuth(req));
+            const event = await service.deleteEvent(params.id, readCurrentActor(req.actor));
             if (!event) {
                 return res.status(404).json({ success: false, message: 'Event not found' });
             }
@@ -108,6 +104,7 @@ function createEventsController(service: EventsService) {
     > = async (req, res, next) => {
         try {
             const { params } = readValidatedRequest(res.locals);
+            readCurrentActor(req.actor);
             const history = await service.getEventHistory(params.id);
             res.json({ success: true, history });
         } catch (err) {

@@ -122,7 +122,7 @@ test('Event controllers consume parsed locals and never raw body/params', async 
         calls += 1;
         return { id: eventId };
     } });
-    const req = { auth: { id: 'synthetic-user' } };
+    const req = { actor: { id: 'synthetic-user' } };
     for (const field of ['body', 'params']) {
         Object.defineProperty(req, field, { get() { throw new Error(`Raw ${field} must not be read`); } });
     }

@@ -38,7 +38,7 @@ Static cloud hosting: root `frontend`, build `npm ci && npm run build`, publish 
 | updateEvent | `PATCH /api/events/:id` |
 | deleteEvent | `DELETE /api/events/:id` (admin only) |
 
-Authentication stores JWT and serialized user in localStorage (`token`, `user`), attaches Bearer token when present and reloads self profile at application mount. Logout clears local values; it does not revoke JWT. There is no refresh flow or global 401 handling. A saved user can remain displayed after a non-401/non-404 me failure; expiration during normal requests does not centrally reset auth. LocalStorage increases token exposure to XSS and is not the recommended future storage choice.
+Authentication stores JWT and serialized user in localStorage (`token`, `user`), attaches Bearer token when present and reloads self profile at application mount. Logout clears local values; it does not revoke JWT. There is no refresh flow or global 401 handling. Backend 04I now rejects missing/deleted accounts with 401, suspended/unknown states with 403 and uses current DB roles on protected requests. Cached frontend user/admin presentation may lag behind backend decisions. A saved user can remain displayed after a non-401/non-404 me failure; expiration during normal requests does not centrally reset auth. LocalStorage increases token exposure to XSS and is not the recommended future storage choice.
 
 Unauthenticated UI renders the login/register screen; there is no Guest entry even though event read endpoints are public. Registration UI requires both names, whereas backend does not. No profile editor or history interface exists in this branch despite references to profile work elsewhere in Git history.
 

@@ -17,7 +17,7 @@ for (const operation of ['getEvents', 'getEventById', 'createEvent', 'updateEven
     test(`HTTP ${operation} delegates input and preserves its successful response`, async context => {
         const log = context.mock.method(console, 'log', () => {});
         const eventId = 'synthetic-event';
-        const actor = { id: 'synthetic-actor', admin: 'legacy-truthy-value' };
+        const actor = { id: 'synthetic-actor', admin: true };
         const input = { title: 'Changed', createdBy: 'untrusted-body-owner' };
         const event = { _id: eventId, title: 'Synthetic event' };
         const history = [{ action: 'Event created' }];
@@ -41,7 +41,7 @@ for (const operation of ['getEvents', 'getEventById', 'createEvent', 'updateEven
             : operation === 'createEvent'
                 ? { body: input, params: {}, query: {} }
                 : { body: operation === 'updateEvent' ? input : undefined, params: { id: eventId }, query: {} };
-        await controller[operation]({ params: { id: eventId }, body: input, auth: actor }, {
+        await controller[operation]({ params: { id: eventId }, body: input, actor: actor }, {
             locals: { validated },
             status(code) { status = code; return this; },
             json(value) { body = value; return this; }
@@ -61,7 +61,7 @@ test('HTTP maps missing/forbidden mutation outcomes without forwarding an error'
         const controller = createController({ [operation]: async () => value });
         let actualStatus = 200;
         let body;
-        await controller[operation]({ params: { id: 'synthetic-event' }, body: {} }, {
+        await controller[operation]({ actor: { id: 'synthetic-user', admin: false }, params: { id: 'synthetic-event' }, body: {} }, {
             locals: { validated: { body: {}, params: { id: 'synthetic-event' }, query: {} } },
             status(code) { actualStatus = code; return this; },
             json(value) { body = value; return this; }
@@ -81,7 +81,7 @@ test('all Event HTTP handlers forward the same service failure once without a re
             : operation === 'createEvent'
                 ? { body: {}, params: {}, query: {} }
                 : { body: {}, params: { id: 'synthetic-event' }, query: {} };
-        await controller[operation]({ params: { id: 'synthetic-event' }, body: {} }, {
+        await controller[operation]({ actor: { id: 'synthetic-user', admin: false }, params: { id: 'synthetic-event' }, body: {} }, {
             locals: { validated },
             status() { throw new Error('Unexpected response'); },
             json() { throw new Error('Unexpected response'); }
@@ -99,7 +99,7 @@ test('Event service retains owner/admin decisions before save and audit', async 
     assert.deepEqual(await service.updateEvent('synthetic-event', {}, { id: 'foreign-actor', admin: false }), { kind: 'forbidden' });
     assert.equal(save.mock.callCount(), 0);
     assert.equal(audit.mock.callCount(), 0);
-    for (const actor of [{ id: owner.toString() }, { id: 'foreign-actor', admin: 'legacy-truthy-value' }]) {
+    for (const actor of [{ id: owner.toString() }, { id: 'foreign-actor', admin: true }]) {
         const result = await service.updateEvent('synthetic-event', {}, actor);
         assert.equal(result.kind, 'updated');
         assert.equal(result.event, event);

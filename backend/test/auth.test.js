@@ -9,8 +9,12 @@ const test = require('node:test');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const User = require('../dist/modules/users/users.model');
+const { authClaimsSchema } = require('../dist/modules/auth/auth-claims.validation');
 
 const signingSecret = 'authentication-test-only-secret-32-bytes';
+const accountId = '000000000000000000000001';
+const account = { id: accountId, email: 'current@example.invalid', admin: false, status: 'active' };
+const claims = { id: accountId, email: 'student@example.invalid', admin: false };
 const password = 'synthetic-password';
 // Sign-in uses an existing stored hash; the model suite checks production hashing cost.
 const storedHash = bcrypt.hashSync(password, 4);
@@ -23,7 +27,7 @@ function loadAuth(context) {
     const service = require('../dist/modules/auth/auth.service')({ JWT_SECRET: signingSecret });
     return {
         ...require('../dist/modules/auth/auth.controller')(service),
-        validateToken: require('../dist/middleware/authenticate')({ JWT_SECRET: signingSecret }),
+        validateToken: require('../dist/middleware/authenticate')({ JWT_SECRET: signingSecret }, async () => account),
         requireAdmin: require('../dist/middleware/require-admin')
     };
 }
@@ -63,6 +67,7 @@ test('sign-in preserves active-email lookup, hash selection, JWT claims and resp
     assert.equal(decoded.payload.email, user.email);
     assert.equal(decoded.payload.admin, true);
     assert.equal(decoded.payload.exp - decoded.payload.iat, 20 * 60);
+    assert.equal(authClaimsSchema.safeParse(decoded.payload).success, true);
 });
 
 for (const scenario of ['missing user', 'wrong password']) {
@@ -115,6 +120,7 @@ test('registration saves a non-admin User and responds with the existing 201 tok
     assert.equal(payload.id, saved._id.toString());
     assert.equal(payload.admin, false);
     assert.equal(payload.exp - payload.iat, 20 * 60);
+    assert.equal(authClaimsSchema.safeParse(payload).success, true);
 });
 
 test('registration forwards the original save error for centralized classification', async context => {
@@ -137,11 +143,13 @@ test('sign-in forwards query failures unchanged', async context => {
 
 test('independent auth instances use only their supplied secret', async context => {
     const auth = loadAuth(context);
-    const otherValidateToken = require('../dist/middleware/authenticate')({ JWT_SECRET: 'another-synthetic-secret-of-32-bytes' });
-    const token = jwt.sign({ id: 'synthetic-user' }, signingSecret, { algorithm: 'HS256' });
+    const otherValidateToken = require('../dist/middleware/authenticate')(
+        { JWT_SECRET: 'another-synthetic-secret-of-32-bytes' }, async () => account
+    );
+    const token = jwt.sign(claims, signingSecret, { algorithm: 'HS256', expiresIn: '20m' });
     const request = { headers: { authorization: `Bearer ${token}` } };
     assert.equal((await invoke(auth.validateToken, request)).error, undefined);
-    assert.equal(request.auth.id, 'synthetic-user');
+    assert.equal(request.auth.id, accountId);
     const result = await invoke(otherValidateToken, { headers: request.headers });
     assert.equal(result.error.status, 401);
     assert.equal(result.error.message, 'Invalid or expired token');
@@ -157,15 +165,16 @@ test('token middleware rejects missing or non-Bearer authorization headers', asy
     }
 });
 
-test('token middleware accepts HS256 and attaches the decoded payload without claiming shape validation', async context => {
+test('token middleware attaches verified claims separately from the current account actor', async context => {
     const auth = loadAuth(context);
-    const claims = { id: 'synthetic-user', email: 'student@example.invalid', admin: false };
-    const token = jwt.sign(claims, signingSecret, { algorithm: 'HS256' });
+    const token = jwt.sign(claims, signingSecret, { algorithm: 'HS256', expiresIn: '20m' });
     const request = { headers: { authorization: `Bearer ${token}` } };
     const result = await invoke(auth.validateToken, request);
     assert.equal(result.error, undefined);
     assert.equal(result.nextCalls, 1);
     assert.deepEqual(request.auth, jwt.verify(token, signingSecret));
+    assert.deepEqual(request.actor, account);
+    assert.notEqual(request.actor.email, request.auth.email);
 });
 
 for (const scenario of ['malformed', 'expired', 'wrong secret', 'wrong algorithm']) {
@@ -185,27 +194,29 @@ for (const scenario of ['malformed', 'expired', 'wrong secret', 'wrong algorithm
     });
 }
 
-test('admin middleware preserves token-claim truthiness and denies absent/non-admin contexts', async context => {
+test('admin middleware uses only the current strict boolean role and fails closed without actor', async context => {
     const auth = loadAuth(context);
-    for (const authContext of [undefined, { admin: false }, {}, 'synthetic-payload']) {
-        const result = await invoke(auth.requireAdmin, { auth: authContext });
+    for (const actor of [{ admin: false }, {}, { admin: 'legacy-truthy-value' }]) {
+        const result = await invoke(auth.requireAdmin, { actor, auth: { admin: true } });
         assert.equal(result.error.status, 403);
         assert.equal(result.error.message, 'Administrator access required');
     }
-    for (const authContext of [{ admin: true }, { admin: 'legacy-truthy-value' }]) {
-        const result = await invoke(auth.requireAdmin, { auth: authContext });
+    for (const actor of [{ admin: true }]) {
+        const result = await invoke(auth.requireAdmin, { actor, auth: { admin: false } });
         assert.equal(result.error, undefined);
         assert.equal(result.nextCalls, 1);
     }
+    assert.equal((await invoke(auth.requireAdmin, { auth: { admin: true } })).error.errorCode, 'INTERNAL_ERROR');
 });
 
-test('legacy signed string or incomplete payloads are still accepted without new claims validation', async context => {
+test('signed string and incomplete payloads are rejected before an actor is attached', async context => {
     const auth = loadAuth(context);
     for (const payload of ['synthetic-payload', { unrelated: 'synthetic-value' }]) {
         const token = jwt.sign(payload, signingSecret, { algorithm: 'HS256' });
         const request = { headers: { authorization: `Bearer ${token}` } };
         const result = await invoke(auth.validateToken, request);
-        assert.equal(result.error, undefined);
-        assert.deepEqual(request.auth, jwt.verify(token, signingSecret));
+        assert.equal(result.error.errorCode, 'INVALID_TOKEN');
+        assert.equal(request.auth, undefined);
+        assert.equal(request.actor, undefined);
     }
 });

@@ -14,20 +14,22 @@ src/modules/auth/auth.routes.ts                     Public /register and /login 
 src/modules/auth/auth.controller.ts                 HTTP responses/errors; receives the auth service
 src/modules/auth/auth.service.ts                    Password registration/sign-in and JWT issuance
 src/modules/auth/auth.validation.ts                 Strict body/params/query schemas and parsed input types
+src/modules/auth/auth-claims.validation.ts          JWT claim schema and verified payload type
 src/middleware/validate-request.ts                  Parsed locals boundary without raw request mutation
-src/middleware/authenticate.ts                      Bearer JWT verification with explicit settings
-src/middleware/require-admin.ts                     Existing admin-claim gate with controlled errors
+src/middleware/authenticate.ts                      HS256/claims verification and one current-account lookup
+src/middleware/require-admin.ts                     Strict administrator policy using the current account
 src/shared/errors.ts                                Fixed error catalog and persistence-error mapping
+src/shared/authorization.ts                         Current-account, administrator and Event update policies
 src/middleware/request-context.ts                   Server UUID and monotonic request start time
 src/middleware/request-logger.ts                    One safe JSON completion/abort record
 src/middleware/error-handler.ts                     Parser boundary and safe final error handler
-src/app/types/auth.d.ts                             Issued claims and optional Express request auth context
+src/app/types/auth.d.ts                             Separate issued/verified claims and current request actor
 src/modules/users/users.routes.ts                   Per-route token/admin gates for account operations
-src/modules/users/users.controller.ts               HTTP responses and legacy actor-context narrowing
-src/modules/users/users.service.ts                  Listing, self-profile updates and soft deletion
+src/modules/users/users.controller.ts               HTTP responses using the current account actor
+src/modules/users/users.service.ts                  Narrow account facts, listing, self-update and soft deletion
 src/modules/users/users.validation.ts               Strict body/params/query schemas and update input type
 src/modules/events/events.routes.ts                 Public reads and existing token/admin gates
-src/modules/events/events.controller.ts             HTTP responses and legacy actor context
+src/modules/events/events.controller.ts             HTTP responses using the current account actor
 src/modules/events/events.service.ts                Event operations and audit orchestration
 src/modules/events/events.validation.ts             Strict Event request schemas and input types
 src/modules/users/users.model.ts                    User, bcrypt password virtual and admin/status fields
@@ -42,11 +44,12 @@ test/models.test.js                                 Ten compiled model/controlle
 test/auth.test.js                                   Sixteen legacy auth/middleware regressions
 test/users.test.js                                  Eighteen User controller parity regressions
 test/event-controller.test.js                       Eighteen Event/history controller parity cases
-test/routes.test.js                                 Fifteen real router/middleware dispatch cases
+test/routes.test.js                                 Nineteen real router/middleware dispatch cases
 test/auth-boundaries.test.js                        Six auth service/controller boundary checks
+test/auth-policies.test.js                          Eight JWT/account/projection/authorization cases
 test/users-boundaries.test.js                       Seven User service/controller boundary checks
 test/event-boundaries.test.js                       Twelve Event/controller/service/audit checks
-test/errors-http.test.js                            Eleven in-memory Express/parser/error/privacy cases
+test/errors-http.test.js                            Fifteen in-memory Express/parser/error/privacy cases
 test/request-logging.test.js                        Eight request-lifecycle/timing/error cases
 test/auth-validation.test.js                        Nine schema/validator/parsed-controller boundary cases
 test/users-validation.test.js                       Eight User schema/parsed-controller boundary cases
@@ -57,7 +60,7 @@ dist/                                               Generated CommonJS runtime f
 
 Session 04A moves all application sources under `src/`, with `rootDir: "src"` and compiler input `src/**/*.ts`. Compiled paths remain `dist/server.js`, `dist/config/` and `dist/app/`; tests keep their existing compiled imports. `.env` stays at the backend package root and is not copied into `src/` or `dist/`.
 
-Session 04B extracts the first feature module: auth routes construct a controller with an explicitly configured auth service. The controller handles HTTP responses and forwards failures; the service performs User operations and JWT issuance without Express objects. Bearer verification and the admin gate are reusable middleware. Session 04C extracts User routes/controller/service/model into src/modules/users/. Session 04D extracts Event routes/controller/service/model and a separate Event History service/model. All existing feature controllers now delegate persistence to services. Event service calls the narrow history writer sequentially, with no reverse history-to-Event dependency. User routes receive the existing token middleware, while the controller receives the stateless service and retains legacy actor-context narrowing. Auth now imports the moved User model without a reverse Users-to-Auth dependency. CommonJS factories remain: config/express exports createApplication({ JWT_SECRET }), the router constructs authentication components with the same narrow settings, and server exports async start(). Importing any of these modules loads no .env, validates no runtime config, connects to no database and starts no listener. Tests supply synthetic settings explicitly. Only start() loads dotenv quietly, validates process.env, constructs the app and awaits MongoDB before listening. No graceful shutdown/readiness redesign is implemented.
+Session 04B extracts the first feature module: auth routes construct a controller with an explicitly configured auth service. The controller handles HTTP responses and forwards failures; the service performs User operations and JWT issuance without Express objects. Bearer verification and the admin gate are reusable middleware. Session 04C extracts User routes/controller/service/model into src/modules/users/. Session 04D extracts Event routes/controller/service/model and a separate Event History service/model. All existing feature controllers now delegate persistence to services. Event service calls the narrow history writer sequentially, with no reverse history-to-Event dependency. User routes receive the existing token middleware, while the controller receives the stateless service and uses the current account actor. Auth now imports the moved User model without a reverse Users-to-Auth dependency. CommonJS factories remain: config/express exports createApplication({ JWT_SECRET }), the router constructs authentication components with the same narrow settings, and server exports async start(). Importing any of these modules loads no .env, validates no runtime config, connects to no database and starts no listener. Tests supply synthetic settings explicitly. Only start() loads dotenv quietly, validates process.env, constructs the app and awaits MongoDB before listening. No graceful shutdown/readiness redesign is implemented.
 
 ## Installation and running
 
@@ -69,7 +72,7 @@ From `backend/`, use `npm ci`, privately create `.env` from `.env.example` if ab
 | `npm run typecheck` | `tsc -p tsconfig.json --noEmit` |
 | `npm start` | `node dist/server.js`; run build first |
 | `npm run dev` | nodemon watches src/**/*.ts, runs build then start |
-| `npm test` | pretest builds, then `node --test` runs 176 database-free tests |
+| `npm test` | pretest builds, then `node --test` runs 190 database-free tests |
 
 Production-style local startup: `npm run build` followed by `npm start`. Keep the working directory at backend/; .env is not copied into dist. Development builds require development dependencies installed. Current local runtime observed: Node 22.19.0; Mongoose lockfile engine minimum is 20.19.0.
 
@@ -111,10 +114,10 @@ Base `/api`; JSON successes generally contain `success: true`. Event reads use `
 | `POST /api/auth/register` | Public | firstName, lastName, email, password; creates non-admin, 201 + token/user |
 | `POST /api/auth/login` | Public | email/password; active account only, 200 + token/user |
 | `GET /api/users` | JWT + admin | All users, no pagination |
-| `GET /api/users/me` | JWT | Self profile; rejects missing/deleted user |
+| `GET /api/users/me` | JWT | Self profile; requires a current active account |
 | `PATCH /api/users/me` | JWT | Allows firstName/lastName/email and optional password |
 | `PUT /api/users/me` | JWT | Same partial-update implementation as PATCH |
-| `DELETE /api/users/me` | JWT | Sets user status `deleted`, does not revoke existing JWT |
+| `DELETE /api/users/me` | JWT | Sets status `deleted`; subsequent protected requests are denied |
 | `GET /api/events` | Public | Every event, no visibility/status filter or pagination |
 | `GET /api/events/:id` | Public | Full serialized event; missing ID can trigger 500 before intended 404 |
 | `POST /api/events` | JWT | Creates event using body, overrides createdBy from token; separate history write |
@@ -130,13 +133,13 @@ History stores eventId, userId, action and timestamps; generic action strings ar
 
 ## Authentication and security limitations
 
-Passwords are synchronously hashed with bcrypt cost 12 (minimum six characters); password hash is excluded from queries by default and removed by serialization. Registration does not verify institutional email. JWT HS256 includes ID, email and admin, expires after 20 minutes; Bearer header required. Verification restricts HS256 but trusts claims without loading current account status. Admin privileges can remain stale; deleted/suspended accounts can continue protected actions until expiry. No server-side logout/session revocation, request rate limiting or OTP security exists.
+Passwords are synchronously hashed with bcrypt cost 12 (minimum six characters); password hash is excluded from queries by default and removed by serialization. Registration does not verify institutional email. JWT HS256 includes ID, email and admin, expires after 20 minutes; Bearer header required. Session 04I validates claims and resolves current account facts once per protected request. Missing/deleted accounts receive 401; suspended/unknown states or malformed stored admin receive 403. Role grants/revocations take effect on subsequent requests using current DB roles, independently of token email/admin. No server-side logout/session revocation, request rate limiting or OTP security exists.
 
-Public events disclose createdBy. CORS is unrestricted. Session 04E removes raw request-error/account/content logs and returns fixed safe error messages. This does not filter successful User/Event response data. User serialization still includes internal qrToken/admin/status fields. Sessions 04F-04H validate auth, User and Event requests through strict Zod schemas; invalid bodies, params, types, extra fields and queries fail before feature persistence. Event ownership/internal fields are excluded at both request and service boundaries. Claims remain unvalidated and legacy admin/update/delete behavior remains. These are findings to fix in scoped sessions, not changes made here.
+Public events disclose createdBy. CORS is unrestricted. Session 04E removes raw request-error/account/content logs and returns fixed safe error messages. This does not filter successful User/Event response data. User serialization still includes internal qrToken/admin/status fields. Sessions 04F-04H validate auth, User and Event requests through strict Zod schemas; invalid bodies, params, types, extra fields and queries fail before feature persistence. Event ownership/internal fields are excluded at both request and service boundaries. Claims/current-account policies are enforced; Event owner-or-admin editing and admin physical deletion remain for 04J. These are findings to fix in scoped sessions, not changes made here.
 
 ## Tests and deployment
 
-`npm test` runs 176 database-free cases: pure config/target guards, connector argument/awaiting/safe-error checks, isolated startup/import/config-failure cases, model/controller regressions and router/middleware behavior. Nine startup cases run in isolated children with fake dotenv/database/network effects. Auth tests supply explicit synthetic secrets and verify independent services/middleware retain their own signing/verification settings. No database connection or writes occur in these tests. Do not run future integration suites against production; use a guarded isolated test database and synthetic identities. Session 01 only inspected tests; Session 02A ran all six tests successfully, plus typecheck and backend/frontend builds. Development-only runtime smoke checks verified npm start, npm run dev/restart, root/health/401/404 responses and the frontend Vite proxy. Automatic collection/index creation was disabled through a temporary preload outside the repository; no data mutation requests were sent. These runtime checks are not part of npm test, and no production database or browser visual review was used.
+`npm test` runs 190 database-free cases: pure config/target guards, connector argument/awaiting/safe-error checks, isolated startup/import/config-failure cases, model/controller regressions and router/middleware behavior. Nine startup cases run in isolated children with fake dotenv/database/network effects. Auth tests supply explicit synthetic secrets and verify independent services/middleware retain their own signing/verification settings. No database connection or writes occur in these tests. Do not run future integration suites against production; use a guarded isolated test database and synthetic identities. Session 01 only inspected tests; Session 02A ran all six tests successfully, plus typecheck and backend/frontend builds. Development-only runtime smoke checks verified npm start, npm run dev/restart, root/health/401/404 responses and the frontend Vite proxy. Automatic collection/index creation was disabled through a temporary preload outside the repository; no data mutation requests were sent. These runtime checks are not part of npm test, and no production database or browser visual review was used.
 
 Session 02B additionally passed typecheck/build/all nine tests, frontend build and development-only backend/frontend startup/proxy checks. Existing services on ports 3000/5173 were preserved; temporary external configuration used 3100/5174 for the smoke check. Automatic MongoDB collection/index creation was disabled; no mutation requests were sent. At the historical 02B checkpoint, the connector loaded dotenv at import and required ATLASDB (superseded by 03B below); it returned Mongoose and rethrew failures; caught values are narrowed without unchecked casts. No dependencies, compiler configuration, environment files, models or API contracts changed.
 
@@ -259,3 +262,13 @@ All Event routes now reuse validateRequest. Public list/detail requests and prot
 Create and update share strict field rules for title, description, optional location, ISO datetime with explicit offset, bounded numeric latitude/longitude and the existing status enum. Create requires title, description, date and coordinates; PATCH remains partial and permits the legacy empty operation. Unknown and internal fields, including createdBy and timestamps, are rejected. Controllers read only typed parsed locals, while the service independently allowlists writable fields and always derives ownership from the actor context.
 
 Verification: backend typecheck/build and all 176 database-free tests pass; frontend build passes with the existing MapLibre warning. Eleven added cases cover schema/source/ID/boundary/frontend-payload behavior, parsed-only controller flow, fail-closed wiring, persistence short-circuiting and the service allowlist. Generated output contains twenty-eight runtime files. No database, network listener, live proxy/browser or watch check was used. Claims/account policies, missing-detail behavior, owner/admin policy, physical deletion, non-atomic history and response DTO privacy remain for Sessions 04I-04K.
+
+## Session 04I - JWT claims and current-account authorization
+
+Protected routes verify HS256 signature/expiry and validate id (24-hex), email syntax, boolean admin and finite integer iat/exp with exp > iat, without coercion. Unknown extra JWT claims are stripped from parsed context; jsonwebtoken still enforces nbf when present. Correct tokens issued by current login/register remain compatible. String/incomplete/wrong-type payloads fail with safe 401 INVALID_TOKEN before account lookup.
+
+Verified token snapshots live in req.auth. Authentication receives the narrow Users getAccountFacts function, loads facts once by account ID using the inclusive MongoDB projection `{ _id: 1, email: 1, status: 1, admin: 1 }` and lean(), then applies pure shared policies to construct req.actor. Password hash, qrToken and unrelated profile fields are not loaded. Lean prevents Mongoose hydration from defaulting missing states/roles or casting stored truthy role values. Missing/deleted accounts return 401 ACCOUNT_UNAVAILABLE; suspended/unknown states or non-boolean stored admin return 403 ACCOUNT_INACTIVE. Existing error envelopes stay unchanged. Lookup errors propagate to centralized classification outside the JWT catch.
+
+Authorization and feature operations use only current actor ID/admin/email; claims.admin/email never supply current account data or permissions. Admin grants/revocations apply with the same JWT on subsequent requests; email changes do not invalidate the stable account ID. The admin middleware reuses req.actor without a second account-facts query. Profile reads and password updates may still perform their own necessary document reads. Controllers fail with INTERNAL_ERROR if actor context is missing. Event update uses the reusable owner-or-admin policy with a strict boolean role; owner-only editing and removal of physical deletion remain 04J.
+
+Verification: typecheck, backend build, an isolated clean-output build (30 runtime files matching dist), all 190 database-free tests and frontend build pass. The existing MapLibre chunk warning remains. Fourteen new cases cover NumericDate validation, invalid-token short-circuiting, account projection/lean, lookup error classification, changing roles/email, inactive route denials, Event policies and safe HTTP logs. Import/startup isolation tests pass with synthetic configuration and mocked DB/listener effects. No real database, network listener, browser/proxy or watch check was used. Current account facts are a request-time snapshot; concurrent role/state changes during an operation are not made atomic. Refresh/server sessions, revocation/logout, OTP, DTO/privacy, Event lifecycle/audit fixes and legacy non-atomic password/profile writes remain separate work.

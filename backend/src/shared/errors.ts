@@ -11,6 +11,8 @@ const errorDetails = {
     INVALID_CREDENTIALS: { status: 401, message: 'Email and/or password do not match' },
     AUTHENTICATION_REQUIRED: { status: 401, message: 'Authentication required' },
     INVALID_TOKEN: { status: 401, message: 'Invalid or expired token' },
+    ACCOUNT_UNAVAILABLE: { status: 401, message: 'Authentication required' },
+    ACCOUNT_INACTIVE: { status: 403, message: 'Account access denied' },
     ADMIN_REQUIRED: { status: 403, message: 'Administrator access required' },
     USER_NOT_FOUND: { status: 404, message: 'User not found' },
     ROUTE_NOT_FOUND: { status: 404, message: 'Not Found' },

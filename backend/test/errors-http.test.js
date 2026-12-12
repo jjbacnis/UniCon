@@ -12,12 +12,18 @@ const mongoose = require('mongoose');
 const jwt = require('jsonwebtoken');
 const Event = require('../dist/modules/events/events.model');
 const User = require('../dist/modules/users/users.model');
+const usersService = require('../dist/modules/users/users.service');
+const loadAccountFacts = usersService.getAccountFacts;
 const { ApplicationError } = require('../dist/shared/errors');
 const createApplication = require('../dist/config/express');
 const secret = 'synthetic-http-error-test-secret-32-bytes';
 const sentinel = 'sensitive-synthetic-sentinel';
+const accountId = '000000000000000000000002';
 
-function captureLogs(context) {
+function captureLogs(context, admin = false) {
+    context.mock.method(usersService, 'getAccountFacts', async id => ({
+        id, email: 'current@example.invalid', admin, status: 'active'
+    }));
     const records = [];
     context.mock.method(console, 'info', line => { records.push(JSON.parse(line)); });
     for (const method of ['log', 'warn', 'error']) {
@@ -81,7 +87,7 @@ test('server IDs replace client headers and controlled errors preserve the exist
     const logs = captureLogs(context);
     const app = createApplication({ JWT_SECRET: secret });
     context.mock.method(User, 'findById', async () => null);
-    const token = jwt.sign({ id: 'synthetic-user', admin: false }, secret);
+    const token = jwt.sign({ id: accountId, email: 'student@example.invalid', admin: false }, secret, { expiresIn: '20m' });
     const cases = [
         [{ method: 'POST', url: '/api/auth/login', body: '{}' }, 400, 'Invalid request data', 'INVALID_INPUT'],
         [{ url: '/api/users/me' }, 401, 'Authentication required', 'AUTHENTICATION_REQUIRED'],
@@ -307,10 +313,10 @@ test('registration accepts both frontend names and optional names without changi
 });
 
 test('invalid User request sources fail after access checks and before persistence', async context => {
-    const logs = captureLogs(context);
+    const logs = captureLogs(context, true);
     const app = createApplication({ JWT_SECRET: secret });
-    const token = jwt.sign({ id: 'synthetic-user', admin: false }, secret, { algorithm: 'HS256' });
-    const adminToken = jwt.sign({ id: 'synthetic-user', admin: true }, secret, { algorithm: 'HS256' });
+    const token = jwt.sign({ id: accountId, email: 'student@example.invalid', admin: false }, secret, { algorithm: 'HS256', expiresIn: '20m' });
+    const adminToken = jwt.sign({ id: accountId, email: 'student@example.invalid', admin: true }, secret, { algorithm: 'HS256', expiresIn: '20m' });
     const lookup = context.mock.method(User, 'findById', () => { throw new Error('Unexpected user lookup'); });
     const update = context.mock.method(User, 'findByIdAndUpdate', () => { throw new Error('Unexpected user update'); });
     const list = context.mock.method(User, 'find', () => { throw new Error('Unexpected user list'); });
@@ -339,11 +345,11 @@ test('invalid User request sources fail after access checks and before persisten
 test('profile update normalizes email and preserves password bytes through the mounted API', async context => {
     const logs = captureLogs(context);
     const app = createApplication({ JWT_SECRET: secret });
-    const token = jwt.sign({ id: 'synthetic-user', admin: false }, secret, { algorithm: 'HS256' });
+    const token = jwt.sign({ id: accountId, email: 'student@example.invalid', admin: false }, secret, { algorithm: 'HS256', expiresIn: '20m' });
     const password = '  new-synthetic-password  ';
     const user = new User({ email: 'student@example.invalid', hashed_password: 'synthetic-placeholder' });
     context.mock.method(User, 'findById', async id => {
-        assert.equal(id, 'synthetic-user');
+        assert.equal(id, accountId);
         return user;
     });
     context.mock.method(User.prototype, 'save', async function () {
@@ -352,7 +358,7 @@ test('profile update normalizes email and preserves password bytes through the m
         return this;
     });
     context.mock.method(User, 'findByIdAndUpdate', async (id, update, options) => {
-        assert.equal(id, 'synthetic-user');
+        assert.equal(id, accountId);
         assert.deepEqual(update, { $set: { email: 'changed@example.invalid' } });
         assert.deepEqual(options, { new: true, runValidators: true });
         user.email = update.$set.email;
@@ -369,4 +375,59 @@ test('profile update normalizes email and preserves password bytes through the m
     assert.equal(result.body.data.email, 'changed@example.invalid');
     assert.equal(logs.length, 1);
     assert.equal(logs[0].errorCode, undefined);
+});
+
+test('current-account HTTP failures keep safe envelopes/logs and prevent feature writes', async context => {
+    const logs = captureLogs(context);
+    const app = createApplication({ JWT_SECRET: secret });
+    const token = jwt.sign({ id: accountId, email: 'student@example.invalid', admin: true }, secret,
+        { algorithm: 'HS256', expiresIn: '20m' });
+    const headers = { authorization: `Bearer ${token}` };
+    const create = context.mock.method(Event, 'create', () => { throw new Error('Unexpected event write'); });
+    for (const [facts, status, message, code] of [
+        [null, 401, 'Authentication required', 'ACCOUNT_UNAVAILABLE'],
+        [{ id: accountId, status: 'deleted', admin: true }, 401, 'Authentication required', 'ACCOUNT_UNAVAILABLE'],
+        [{ id: accountId, status: 'suspended', admin: true }, 403, 'Account access denied', 'ACCOUNT_INACTIVE'],
+        [{ id: accountId, status: sentinel, admin: true }, 403, 'Account access denied', 'ACCOUNT_INACTIVE']
+    ]) {
+        context.mock.method(usersService, 'getAccountFacts', async () => facts);
+        const result = await dispatch(app, { method: 'POST', url: '/api/events', headers, body: '{}' });
+        assertError(result, status, message);
+        assert.equal(logs.at(-1).errorCode, code);
+    }
+    for (const failure of [new Error(sentinel), new mongoose.mongo.MongoServerError({ message: sentinel, code: 91 })]) {
+        context.mock.method(usersService, 'getAccountFacts', async () => { throw failure; });
+        assertError(await dispatch(app, { method: 'POST', url: '/api/events', headers, body: '{}' }),
+            500, 'Internal server error');
+        assert.equal(logs.at(-1).errorCode, 'INTERNAL_ERROR');
+    }
+    assert.equal(create.mock.callCount(), 0);
+    assert.equal(logs.length, 6);
+    assert.equal(JSON.stringify(logs).includes(sentinel), false);
+    assert.equal(JSON.stringify(logs).includes(token), false);
+});
+
+test('mounted authentication uses real projected account lookup once and no hydrated defaults', async context => {
+    captureLogs(context);
+    context.mock.method(usersService, 'getAccountFacts', loadAccountFacts);
+    const app = createApplication({ JWT_SECRET: secret });
+    const token = jwt.sign({ id: accountId, email: 'old@example.invalid', admin: false }, secret,
+        { algorithm: 'HS256', expiresIn: '20m' });
+    const headers = { authorization: `Bearer ${token}` };
+    let storedAccount = { _id: new mongoose.Types.ObjectId(accountId), email: 'new@example.invalid', admin: true, status: 'active' };
+    const lookup = context.mock.method(User.collection, 'findOne', async (filter, options) => {
+        assert.equal(filter._id.toString(), accountId);
+        assert.deepEqual(options.projection, { _id: 1, email: 1, status: 1, admin: 1 });
+        return storedAccount;
+    });
+    const list = context.mock.method(User, 'find', async () => []);
+    assert.equal((await dispatch(app, { url: '/api/users', headers })).status, 200);
+    storedAccount.admin = false;
+    assertError(await dispatch(app, { url: '/api/users', headers }), 403, 'Administrator access required');
+    storedAccount.status = undefined;
+    assertError(await dispatch(app, { url: '/api/users', headers }), 403, 'Account access denied');
+    storedAccount = null;
+    assertError(await dispatch(app, { url: '/api/users', headers }), 401, 'Authentication required');
+    assert.equal(lookup.mock.callCount(), 4);
+    assert.equal(list.mock.callCount(), 1);
 });

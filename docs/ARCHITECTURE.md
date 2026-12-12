@@ -14,11 +14,11 @@ History shows incremental auth/security/comments/event/frontend work, event audi
 | --- | --- |
 | Public Event.find/findById serializes createdBy and all schema fields; no visibility/status filtering or pagination | Privacy leak under target rules, future fields exposed by default; separate public queries and explicit DTO allowlists |
 | Admin can physically delete Event and edit others | Coursework conflict; remove user delete operation, use cancel and owner-only field changes |
-| 04H restricts Event writes to validated mutable fields and a service allowlist | Ownership/internal field injection is closed; legacy status/admin/delete/lifecycle policy still needs 04I-04J |
-| validateToken trusts claims without current user/session state | Deleted/suspended users and stale admin claims remain effective; account/session policy on protected operations |
+| 04H restricts Event writes to validated mutable fields and a service allowlist | Ownership/internal field injection is closed; legacy Event status/admin override/delete/lifecycle behavior still needs 04J/P8 |
+| 04I validates JWT claims and resolves current account/role facts | Missing/deleted/inactive accounts fail closed; per-request DB snapshots do not implement server sessions/revocation or atomic concurrent authorization |
 | localStorage token, client-only logout, no refresh/revocation | XSS-readable credential and no immediate logout invalidation; review session alternatives below |
 | Unrestricted cors(), missing auth rate limits; auth/User/Event request validation implemented in 04F-04H | Safe origin policy and throttles still pending |
-| 04E implements safe request errors and lifecycle logging; Morgan/controller raw logging removed | Fixed messages and genuine library categories; UUID correlation and one allowlisted completion/abort record; validation/access hardening still pending |
+| 04E implements safe request errors and lifecycle logging; Morgan/controller raw logging removed | Fixed messages and genuine library categories; UUID correlation and one allowlisted completion/abort record; claims/account policies implemented in 04I; DTO/privacy and broader access hardening remain pending |
 | Event and history writes independent | Partial success and missing audit; transactional services with retry-safe operations |
 | History generic action/userId only, admin-only and no GUI | Incomplete actor/change evidence and access; snapshots/diffs and authorized history screen |
 | getEventById reads event.title before null check | Missing well-formed ID may return 500 instead of 404; fix with regression test in coding phase |
@@ -89,6 +89,16 @@ The update controller consumes typed parsed locals only; the service input deriv
 Implemented: strict schemas cover every Event body/params/query source. Bodyless operations accept undefined or an empty object; query is empty; IDs are exact 24-hex ObjectId strings. Create/update share trimmed text bounds, timezone-bearing ISO datetime, numeric coordinate limits and the current status enum. Create requires core Event fields; PATCH remains partial and permits `{}`. Unknown, ownership and internal fields are rejected.
 
 Event controllers consume typed parsed locals only and fail closed if validation is absent. Schema-derived service inputs are narrowed again through a defensive writable-field allowlist; createdBy remains actor-derived. Existing authentication/admin ordering, response envelopes, status lifecycle, missing-detail 500, admin override/delete and non-atomic audit behavior are unchanged. Typecheck/build, all 176 database-free tests and frontend build pass without database or listener use. Claims/current-account policies, behavior fixes and DTO/API boundaries remain 04I-04K.
+
+## Session 04I - Verified claims and current account policies
+
+Authentication now has explicit stages: HS256 signature/expiry verification, Zod claims validation, a single injected Users account-facts lookup, then a pure active-account policy. JWT claims require a 24-hex id, valid string email, boolean admin and finite integer iat/exp with exp > iat, without coercion. Additional JWT fields are stripped from parsed context; supported library checks such as nbf still run before parsing. Correct currently issued tokens remain accepted.
+
+req.auth contains verified token snapshots; req.actor is independently constructed from current DB id/email/status/admin. The Users service uses an inclusive _id/email/status/admin projection with lean() so passwords, qrToken and full profiles are not fetched and Mongoose defaults/casting cannot silently grant access. Missing/deleted accounts yield 401; suspended/unknown states and malformed stored admin yield 403. The JWT catch encloses verification only; Mongo failures retain centralized error classification. Pure shared policies decide active-account/admin access; require-admin reads the established actor without repeating lookup.
+
+Users controllers use current actor IDs; Event controllers/services receive a typed actor and the existing owner-or-admin update policy uses boolean admin strictly. Token email/admin are never current authorization facts. Admin grant/revocation and email changes are covered with unchanged JWTs. Account facts are a per-request snapshot, not transactional authorization or server-session validation. No server-session model, refresh, OTP, onboarding, DTO or Event behavior redesign is introduced. 04J remains responsible for owner-only editing, no physical Event deletion and missing-detail 404; 04K for response/public boundaries. Existing non-atomic password/profile and Event/history writes remain.
+
+Typecheck, normal and isolated clean-output backend builds, all 190 database-free tests and frontend build pass (existing MapLibre warning). Narrow projection/lean and real Express middleware/error paths are exercised with mocked persistence and in-memory streams. No real database or network listener is used; no browser/proxy/watch check is asserted.
 
 ## Significant decisions and retained alternatives
 
@@ -168,7 +178,7 @@ flowchart LR
   M --> UI
 ```
 
-Actual middleware ordering: request ID/logging, safe CORS/body limits, route-specific authentication where needed, request validation, controller, service/account/resource checks, database work, DTO, centralized errors. Public routes use no full-session permission assumptions. Never execute writes in mappers. Controller handles HTTP, service owns invariants and transaction scope.
+Current ordering: request ID/logging, existing CORS/body parsing, route-specific HS256 verification and claims validation, current-account lookup/policy, route role policy, request validation, controller, service/resource policy, database work, centralized errors. Restricted CORS and DTO mapping remain planned. Public routes use no full-session permission assumptions. Never execute writes in mappers. Controller handles HTTP, service owns invariants and transaction scope.
 
 Proposed API success `{ success: true, data, meta? }`; errors `{ success: false, error: { code, message, fieldErrors?, requestId } }`. This is a future breaking contract; migrate frontend with it. Use 200/201, 204 only without body, 400 invalid input, 401 invalid/no session, 403 known forbidden operation, 404 absent or intentionally concealed resource, 409 duplicate/conflict, 429 throttle, safe 500/503 for internal/unavailable conditions. Do not reveal whether hidden profiles/records exist. Error mapping must not echo Mongo/SMTP credentials or raw errors.
 
