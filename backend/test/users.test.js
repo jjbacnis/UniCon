@@ -86,7 +86,7 @@ test('self-profile serialization remains separate from the middleware account po
     context.mock.method(User, 'findById', async () => makeUser({ status: 'suspended' }));
     const result = await invoke(users.me, { actor: { id: 'synthetic-user' } });
     assert.equal(result.error, undefined);
-    assert.equal(result.body.data.status, 'suspended');
+    assert.equal('status' in result.body.data, false);
 });
 
 test('profile update only forwards allowed fields and keeps query options and context ownership', async context => {
@@ -104,7 +104,7 @@ test('profile update only forwards allowed fields and keeps query options and co
     assert.equal(result.error, undefined);
     assert.equal(result.body.message, 'User updated successfully');
     assert.equal(result.body.data.email, 'changed@example.invalid');
-    assert.equal(result.body.data.admin, false);
+    assert.equal('admin' in result.body.data, false);
 });
 
 test('empty profile updates and falsy passwords keep the existing empty-set operation', async context => {
@@ -204,7 +204,7 @@ test('soft delete updates status/time without physical deletion and keeps its re
     const result = await invoke(users.softDeleteMe, { actor: { id: 'synthetic-user' } });
     assert.equal(result.error, undefined);
     assert.equal(result.body.message, 'User deleted successfully');
-    assert.equal(result.body.data.status, 'deleted');
+    assert.equal('status' in result.body.data, false);
     assert.equal(remove.mock.callCount(), 0);
 });
 

@@ -10,10 +10,11 @@ import type createAuthService = require('./auth.service');
 import { readValidatedRequest } from '../../middleware/validate-request';
 import type { ValidatedLocals } from '../../middleware/validate-request';
 import type { SignInRequest, RegistrationRequest } from './auth.validation';
+import { toSelfUserDTO } from '../users/users.dto';
+import type { SelfUserDTO } from '../users/users.dto';
 
 type AuthService = ReturnType<typeof createAuthService>;
-type AuthenticationResult = Awaited<ReturnType<AuthService['signin']>>;
-type AuthenticationResponse = AuthenticationResult & { success: true; message: string };
+type AuthenticationResponse = { success: true; message: string; token: string; user: SelfUserDTO };
 
 function createAuthController(service: AuthService) {
     async function signin(
@@ -24,7 +25,7 @@ function createAuthController(service: AuthService) {
         try {
             const { body } = readValidatedRequest(res.locals);
             const { token, user } = await service.signin(body);
-            res.json({ success: true, message: 'User authenticated successfully', token, user });
+            res.json({ success: true, message: 'User authenticated successfully', token, user: toSelfUserDTO(user) });
         } catch (err) {
             next(asRequestError(err));
         }
@@ -38,7 +39,7 @@ function createAuthController(service: AuthService) {
         try {
             const { body } = readValidatedRequest(res.locals);
             const { token, user } = await service.register(body);
-            res.status(201).json({ success: true, message: 'User registered successfully', token, user });
+            res.status(201).json({ success: true, message: 'User registered successfully', token, user: toSelfUserDTO(user) });
         } catch (err) {
             next(asRequestError(err));
         }

@@ -16,6 +16,7 @@ src/modules/auth/auth.service.ts                    Password registration/sign-i
 src/modules/auth/auth.validation.ts                 Strict body/params/query schemas and parsed input types
 src/modules/auth/auth-claims.validation.ts          JWT claim schema and verified payload type
 src/middleware/validate-request.ts                  Parsed locals boundary without raw request mutation
+src/middleware/private-response.ts                  private, no-store for credentials/personalized routes
 src/middleware/authenticate.ts                      HS256/claims verification and one current-account lookup
 src/middleware/require-admin.ts                     Strict administrator policy using the current account
 src/shared/errors.ts                                Fixed error catalog and persistence-error mapping
@@ -28,14 +29,17 @@ src/modules/users/users.routes.ts                   Per-route token/admin gates 
 src/modules/users/users.controller.ts               HTTP responses using the current account actor
 src/modules/users/users.service.ts                  Narrow account facts, listing, self-update and soft deletion
 src/modules/users/users.validation.ts               Strict body/params/query schemas and update input type
-src/modules/events/events.routes.ts                 Public reads, owner-only updates and admin-only history
+src/modules/users/users.dto.ts                      SelfUserDTO and AdminUserDTO explicit allowlists
+src/modules/events/events.routes.ts                 Separate public/authenticated reads, owner updates and admin history
 src/modules/events/events.controller.ts             HTTP responses using the current account actor
 src/modules/events/events.service.ts                Event operations and audit orchestration
 src/modules/events/events.validation.ts             Strict Event request schemas and input types
+src/modules/events/events.dto.ts                    PublicEventDTO and owner-aware AuthenticatedEventDTO
 src/modules/users/users.model.ts                    User, bcrypt password virtual and admin/status fields
 src/modules/events/events.model.ts                  Event including required map coordinates
 src/modules/event-history/event-history.model.ts    Event/actor references, action and timestamps
 src/modules/event-history/event-history.service.ts  Append/read audit records without Event commands
+src/modules/event-history/event-history.dto.ts      Authorized audit allowlist with ISO createdAt
 test/events.test.js                                 Three database-free schema validation tests
 test/startup.test.js                                Nine isolated compiled startup/import/fail-closed tests
 test/db.test.js                                     Three mocked connector/safe-error tests
@@ -50,11 +54,12 @@ test/auth-policies.test.js                          Eight JWT/account/projection
 test/users-boundaries.test.js                       Seven User service/controller boundary checks
 test/event-boundaries.test.js                       Eleven Event/controller/service/audit checks
 test/event-behavior.test.js                         Two ownership/cancellation preservation cases
-test/errors-http.test.js                            Eighteen in-memory Express/parser/error/privacy cases
+test/errors-http.test.js                            Thirty-six in-memory Express/parser/error/privacy cases
 test/request-logging.test.js                        Eight request-lifecycle/timing/error cases
 test/auth-validation.test.js                        Nine schema/validator/parsed-controller boundary cases
 test/users-validation.test.js                       Eight User schema/parsed-controller boundary cases
 test/events-validation.test.js                      Ten Event schema/controller/service boundary cases
+test/dtos.test.js                                   Five DTO allowlist/serialization/ownership cases
 tsconfig.json                                       Strict TS, TS-only runtime sources, no JS interoperability
 dist/                                               Generated CommonJS runtime files (ignored)
 ```
@@ -73,7 +78,7 @@ From `backend/`, use `npm ci`, privately create `.env` from `.env.example` if ab
 | `npm run typecheck` | `tsc -p tsconfig.json --noEmit` |
 | `npm start` | `node dist/server.js`; run build first |
 | `npm run dev` | nodemon watches src/**/*.ts, runs build then start |
-| `npm test` | pretest builds, then `node --test` runs 191 database-free tests |
+| `npm test` | pretest builds, then `node --test` runs 214 database-free tests |
 
 Production-style local startup: `npm run build` followed by `npm start`. Keep the working directory at backend/; .env is not copied into dist. Development builds require development dependencies installed. Current local runtime observed: Node 22.19.0; Mongoose lockfile engine minimum is 20.19.0.
 
@@ -106,7 +111,7 @@ No .env, database connection or HTTP listener is required to construct that app.
 
 ## Actual API contract
 
-Base `/api`; JSON successes generally contain `success: true`. Event reads use `events`/`event`; user routes use `data`; authentication returns `token` and `user`. Errors contain `{ success: false, message }`. Shapes are inconsistent; no formal DTO layer exists.
+Base `/api`; JSON successes generally contain `success: true`. Event reads use `events`/`event`; user routes use `data`; authentication returns `token` and `user`. Errors contain `{ success: false, message }`. Existing envelopes remain; all entities use explicit DTOs with string id and ISO dates.
 
 | Method and path | Access | Current behavior |
 | --- | --- | --- |
@@ -114,19 +119,33 @@ Base `/api`; JSON successes generally contain `success: true`. Event reads use `
 | `GET /api/health` | Public | Static status `ok`, no DB check |
 | `POST /api/auth/register` | Public | firstName, lastName, email, password; creates non-admin, 201 + token/user |
 | `POST /api/auth/login` | Public | email/password; active account only, 200 + token/user |
-| `GET /api/users` | JWT + admin | All users, no pagination |
+| `GET /api/users` | JWT + admin | AdminUserDTO list, no pagination |
 | `GET /api/users/me` | JWT | Self profile; requires a current active account |
 | `PATCH /api/users/me` | JWT | Allows firstName/lastName/email and optional password |
 | `PUT /api/users/me` | JWT | Same partial-update implementation as PATCH |
 | `DELETE /api/users/me` | JWT | Sets status `deleted`; subsequent protected requests are denied |
-| `GET /api/events` | Public | Every event, no visibility/status filter or pagination |
-| `GET /api/events/:id` | Public | Full serialized event; valid missing ID returns 404 |
+| `GET /api/public/events` | Public | PublicEventDTO list; synthetic test data only until visibility policy exists |
+| `GET /api/public/events/:id` | Public | PublicEventDTO; valid missing ID returns 404 |
+| `GET /api/events` | JWT/current active account | AuthenticatedEventDTO list; no visibility/status filter or pagination |
+| `GET /api/events/:id` | JWT/current active account | AuthenticatedEventDTO; valid missing ID returns 404 |
 | `POST /api/events` | JWT | Creates validated event with current actor ownership; separate history write |
 | `PATCH /api/events/:id` | JWT | Owner only, including owners who are admin; mutable-field allowlist and separate history write |
 | `DELETE /api/events/:id` | Unavailable | Route removed; safe 404 for all callers without persistence |
-| `GET /api/events/:id/history` | JWT + admin | Unpaginated history documents; no GUI |
+| `GET /api/events/:id/history` | JWT + admin | Unpaginated EventHistoryDTO list; no GUI |
 
-There is no API logout, participation, check-in, post, messaging, OTP or public DTO endpoint. Do not document planned routes as already available.
+There is no API logout, participation, check-in, post, messaging or OTP endpoint. Do not document planned routes as already available.
+
+All entity JSON fields are explicitly allowlisted below. Optional fields are omitted when absent; supplied empty string names/location remain strings. Entity identifiers use string id only, references retain string eventId/userId, and returned dates are explicitly formatted as ISO strings. No mapper spreads or serializes a full document. Safe DTO reuse is intentional.
+
+| DTO | Exact fields | Endpoints |
+| --- | --- | --- |
+| SelfUserDTO | id, email, optional firstName, optional lastName, fullName | login/register user; GET/PATCH/PUT/DELETE /api/users/me data |
+| AdminUserDTO | SelfUserDTO fields + status, admin | GET /api/users data[]; admin-only |
+| PublicEventDTO | id, title, description, optional location, date (ISO), lat, lng, status | GET /api/public/events events[] and /:id event |
+| AuthenticatedEventDTO | PublicEventDTO fields + canEdit (boolean owner policy) | GET /api/events events[], GET /:id and POST/PATCH event |
+| EventHistoryDTO | id, eventId, userId, action, createdAt (ISO) | GET /api/events/:id/history history[]; admin-only |
+
+Credential/account/authenticated Event routes set Cache-Control: private, no-store before validation/access work, including route-level failures. Public Event routes never choose a personalized DTO based on an optional Authorization header and perform no account lookup. No former public aliases exist at /api/events: guest reads there receive 401. Public reads retain the existing unfiltered Event set, including cancelled records; this is not a visibility policy. Use safe synthetic test data only until actual visibility is implemented. User-authored text/location may itself contain personal information; DTO allowlists cannot sanitize it.
 
 Event creation requests require title (<=150), description (<=2000), an ISO datetime with explicit timezone, and geographic lat/lng. Location text is optional (<=250). Status enum is `published`, `cancelled`, default `published`; createdBy comes only from the authenticated actor and createdAt/updatedAt are automatic. There is no end time, activation enforcement, attendance or capacity model.
 
@@ -136,11 +155,11 @@ History stores eventId, userId, action and timestamps; generic action strings ar
 
 Passwords are synchronously hashed with bcrypt cost 12 (minimum six characters); password hash is excluded from queries by default and removed by serialization. Registration does not verify institutional email. JWT HS256 includes ID, email and admin, expires after 20 minutes; Bearer header required. Session 04I validates claims and resolves current account facts once per protected request. Missing/deleted accounts receive 401; suspended/unknown states or malformed stored admin receive 403. Role grants/revocations take effect on subsequent requests using current DB roles, independently of token email/admin. No server-side logout/session revocation, request rate limiting or OTP security exists.
 
-Public events disclose createdBy. CORS is unrestricted. Session 04E removes raw request-error/account/content logs and returns fixed safe error messages. This does not filter successful User/Event response data. User serialization still includes internal qrToken/admin/status fields. Sessions 04F-04H validate auth, User and Event requests through strict Zod schemas; invalid bodies, params, types, extra fields and queries fail before feature persistence. Event ownership/internal fields are excluded at both request and service boundaries. Claims/current-account policies and owner-only Event editing are enforced. Physical Event deletion and the deleted Event status are removed in 04J. These are findings to fix in scoped sessions, not changes made here.
+Public Event DTOs exclude author identity and internal fields. SelfUserDTO excludes qrToken/password/hash/admin/status; only the admin listing includes allowed admin/status fields. Session 04E supplies safe errors/logs and 04K explicit response allowlists. CORS and full visibility/privacy policies remain pending; public reads must use safe synthetic test data only until visibility is implemented. Sessions 04F-04H validate auth, User and Event requests through strict Zod schemas; invalid bodies, params, types, extra fields and queries fail before feature persistence. Event ownership/internal fields are excluded at both request and service boundaries. Claims/current-account policies and owner-only Event editing are enforced. Physical Event deletion and the deleted Event status are removed in 04J. These are findings to fix in scoped sessions, not changes made here.
 
 ## Tests and deployment
 
-`npm test` runs 191 database-free cases: pure config/target guards, connector argument/awaiting/safe-error checks, isolated startup/import/config-failure cases, model/controller regressions and router/middleware behavior. Nine startup cases run in isolated children with fake dotenv/database/network effects. Auth tests supply explicit synthetic secrets and verify independent services/middleware retain their own signing/verification settings. No database connection or writes occur in these tests. Do not run future integration suites against production; use a guarded isolated test database and synthetic identities. Session 01 only inspected tests; Session 02A ran all six tests successfully, plus typecheck and backend/frontend builds. Development-only runtime smoke checks verified npm start, npm run dev/restart, root/health/401/404 responses and the frontend Vite proxy. Automatic collection/index creation was disabled through a temporary preload outside the repository; no data mutation requests were sent. These runtime checks are not part of npm test, and no production database or browser visual review was used.
+`npm test` runs 214 database-free cases: pure config/target guards, connector argument/awaiting/safe-error checks, isolated startup/import/config-failure cases, model/controller regressions and router/middleware behavior. Nine startup cases run in isolated children with fake dotenv/database/network effects. Auth tests supply explicit synthetic secrets and verify independent services/middleware retain their own signing/verification settings. No database connection or writes occur in these tests. Do not run future integration suites against production; use a guarded isolated test database and synthetic identities. Session 01 only inspected tests; Session 02A ran all six tests successfully, plus typecheck and backend/frontend builds. Development-only runtime smoke checks verified npm start, npm run dev/restart, root/health/401/404 responses and the frontend Vite proxy. Automatic collection/index creation was disabled through a temporary preload outside the repository; no data mutation requests were sent. These runtime checks are not part of npm test, and no production database or browser visual review was used.
 
 Session 02B additionally passed typecheck/build/all nine tests, frontend build and development-only backend/frontend startup/proxy checks. Existing services on ports 3000/5173 were preserved; temporary external configuration used 3100/5174 for the smoke check. Automatic MongoDB collection/index creation was disabled; no mutation requests were sent. At the historical 02B checkpoint, the connector loaded dotenv at import and required ATLASDB (superseded by 03B below); it returned Mongoose and rethrew failures; caught values are narrowed without unchecked casts. No dependencies, compiler configuration, environment files, models or API contracts changed.
 
@@ -283,3 +302,11 @@ Event DELETE routing/controller/service operations and frontend deletion button/
 No old Event records will be imported: no legacy deleted-status support, migration/backfill or compatibility layer is added. No existing MongoDB records are modified. User account deleted state is independent and remains supported. Full lifecycle and detailed/atomic audit remain P8; admin-only history access, unfiltered public reads and full serialized responses remain pending separate work, including 04K DTO/API boundaries.
 
 Verification: all 191 database-free tests, backend typecheck/build, isolated clean-output comparison (30 runtime files), frontend build and Event form/card SSR checks pass. Four obsolete deletion regressions are removed and five ownership/cancellation/HTTP regressions added; existing tests now assert owner-only access, two-status validation and controlled 404/403. SSR checks render actual Event form/card components with listeners disabled and do not establish browser interaction or responsive layout correctness. The existing MapLibre bundle warning remains. No real database or data migration, live HTTP/proxy/browser/watch check was performed.
+
+## Session 04K - DTOs and public/authenticated Event boundary
+
+The feature DTOs documented above now cover every existing entity success response. Auth reuses the Users self mapper; no duplicate AuthUserDTO or generic mapper infrastructure exists. Controllers map service documents explicitly; services retain commands, ownership checks and the persistence model. Public/authenticated Event routers are composed once from the Event module and mounted separately. Frontend uses authenticated Event DTOs with id/canEdit; save/refetch flows no longer depend on _id or author identity. Private cache middleware covers login/register, User and authenticated Event routes.
+
+Verification: all 214 database-free tests, backend typecheck/normal build, isolated clean-output comparison (34 runtime files), frontend build and synthetic DTO-driven SSR checks pass. Twenty-three added tests cover five mapper contracts, exact JSON and cache headers for all 14 corresponding endpoints, guest/inactive denial, no public aliases and foreign-admin canEdit false. Extra synthetic sensitive fields and throwing toJSON/toObject functions test that full-document serialization is not used. Existing request/error/ownership/startup regressions remain green. SSR checks exercise id-only Event rendering, server canEdit true/false and the two-status form with synthetic initial state and HTTP/WebSocket listeners disabled. No real database, live network listener, data migration, browser/responsive or watch check was used; the existing MapLibre warning remains.
+
+The full scoped P3 acceptance review is in Implementation Plan. It does not establish production readiness, complete visibility/privacy, DB transaction correctness or browser end-to-end behavior. Existing admin-only history, generic audit actions/non-atomic Event-history writes and password/profile writes remain known limits; sessions/OTP stay P5 and lifecycle/history redesign P8. No dependency, compiler/runtime or database-schema change is part of 04K, and no commit/push/P4 continuation is automatic.

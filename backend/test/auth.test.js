@@ -114,7 +114,7 @@ test('registration saves a non-admin User and responds with the existing 201 tok
     assert.equal(result.status, 201);
     assert.equal(result.body.message, 'User registered successfully');
     assert.equal(result.body.user.firstName, 'Test');
-    assert.equal(result.body.user.admin, false);
+    assert.equal('admin' in result.body.user, false);
     assert.equal('hashed_password' in result.body.user, false);
     const payload = jwt.verify(result.body.token, signingSecret);
     assert.equal(payload.id, saved._id.toString());

@@ -46,6 +46,8 @@ Author presentation is static: default UniCon avatar, `UniCon user`, `Members on
 
 Backend explicit allowlist DTOs are approved: PublicPostDTO, PublicEventDTO, Authenticated Post DTO and Authenticated Event DTO. Never serialize a full document then hide fields or subtract known private keys.
 
+04K implements the current Event DTO boundary: /api/public/events returns only id/title/description/optional location/date/lat/lng/status; authenticated /api/events adds owner-policy canEdit, including create/update responses. The current model has no full visibility policy: until implemented, public reads must be used only with safe synthetic test data. This is not approval to expose real personal Event content. SelfUserDTO, AdminUserDTO and admin-only EventHistoryDTO cover existing account/history responses; exact field sets are in Backend README. Target Post DTOs, Guest UI and future Event fields below remain planned.
+
 | DTO | Provisional permitted content |
 | --- | --- |
 | PublicPostDTO | Post ID/type, public authored text, creation time, approved aggregate counters; optional Event presentation only after independent access check |

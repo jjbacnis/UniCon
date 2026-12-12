@@ -45,6 +45,7 @@ function dispatch(method, url, options = {}) {
         const response = {
             locals: {},
             statusCode: 200,
+            set() { return this; },
             status(code) { this.statusCode = code; return this; },
             json(body) { finish({ status: this.statusCode, body: JSON.parse(JSON.stringify(body)) }); return this; }
         };
@@ -60,12 +61,13 @@ function bearer(admin = false) {
 
 test('health and public Event reads remain anonymous', async context => {
     prepare(context);
-    const event = new Event({ title: 'Synthetic event' });
+    const event = new Event({ title: 'Synthetic event', description: 'Details',
+        date: new Date('2030-01-15T18:00:00Z'), lat: 43, lng: -79 });
     context.mock.method(Event, 'find', async () => [event]);
     context.mock.method(Event, 'findById', async () => event);
     assert.deepEqual((await dispatch('GET', '/health')).body, { success: true, status: 'ok' });
-    assert.equal((await dispatch('GET', '/events')).body.events.length, 1);
-    assert.equal((await dispatch('GET', `/events/${event._id}`)).body.event.title, 'Synthetic event');
+    assert.equal((await dispatch('GET', '/public/events')).body.events.length, 1);
+    assert.equal((await dispatch('GET', `/public/events/${event._id}`)).body.event.title, 'Synthetic event');
 });
 
 test('registration and login stay public and reject missing credentials through validation', async context => {
@@ -99,7 +101,7 @@ test('mounted auth registration returns the existing non-admin 201 contract', as
     } });
     assert.equal(result.status, 201);
     assert.equal(result.body.message, 'User registered successfully');
-    assert.equal(result.body.user.admin, false);
+    assert.equal('admin' in result.body.user, false);
     assert.equal(jwt.verify(result.body.token, signingSecret).admin, false);
 });
 
@@ -169,7 +171,7 @@ test('mounted PATCH and PUT retain the same self-update allowlist and actor', as
         assert.equal(result.status, 200);
         assert.equal(result.body.message, 'User updated successfully');
         assert.equal(result.body.data.firstName, 'Changed');
-        assert.equal(result.body.data.admin, false);
+        assert.equal('admin' in result.body.data, false);
     }
     assert.equal(update.mock.callCount(), 2);
 });
@@ -193,18 +195,18 @@ test('mounted self deletion retains its status-only update and response', async 
     const result = await dispatch('DELETE', '/users/me', { headers });
     assert.equal(result.status, 200);
     assert.equal(result.body.message, 'User deleted successfully');
-    assert.equal(result.body.data.status, 'deleted');
+    assert.equal('status' in result.body.data, false);
     assert.equal((await dispatch('GET', '/users/me', { headers })).error.errorCode, 'ACCOUNT_UNAVAILABLE');
 });
 
 test('authenticated Event creation attaches the token actor and reaches the audit write', async context => {
     prepare(context);
-    const event = new Event({ title: 'Synthetic event' });
+    const event = new Event({ ...validEventInput });
     context.mock.method(Event, 'create', async data => { assert.equal(data.createdBy, accountId); return event; });
     const audit = context.mock.method(History, 'create', async data => { assert.equal(data.userId, accountId); });
     const result = await dispatch('POST', '/events', { headers: bearer(), body: validEventInput });
     assert.equal(result.status, 201);
-    assert.equal(result.body.event._id, event._id.toString());
+    assert.equal(result.body.event.id, event._id.toString());
     assert.equal(audit.mock.callCount(), 1);
 });
 
@@ -223,7 +225,7 @@ test('Event validation rejects invalid authenticated writes before persistence',
 
 test('mounted owner PATCH cancels the Event without removing it and appends history', async context => {
     prepare(context);
-    const event = new Event({ title: 'Synthetic event', createdBy: new mongoose.Types.ObjectId() });
+    const event = new Event({ ...validEventInput, createdBy: new mongoose.Types.ObjectId() });
     const token = jwt.sign({ id: event.createdBy.toString(), email: 'student@example.invalid', admin: false },
         signingSecret, { algorithm: 'HS256', expiresIn: '20m' });
     const operations = [];
@@ -243,8 +245,8 @@ test('mounted owner PATCH cancels the Event without removing it and appends hist
     assert.equal(result.status, 200);
     assert.equal(result.body.event.title, 'Changed');
     assert.equal(result.body.event.status, 'cancelled');
-    assert.equal(result.body.event._id, event._id.toString());
-    assert.equal(result.body.event.createdBy, event.createdBy.toString());
+    assert.equal(result.body.event.id, event._id.toString());
+    assert.equal(result.body.event.canEdit, true);
     assert.deepEqual(operations, ['save', 'history']);
 });
 
@@ -334,7 +336,7 @@ test('mounted Event updates reject foreign admins and allow owners with either r
     context.mock.method(usersService, 'getAccountFacts', async id => ({
         id, email: 'student@example.invalid', admin: currentAdmin, status: 'active'
     }));
-    const event = new Event({ title: 'Synthetic event', createdBy: new mongoose.Types.ObjectId() });
+    const event = new Event({ ...validEventInput, createdBy: new mongoose.Types.ObjectId() });
     context.mock.method(Event, 'findById', async () => event);
     const save = context.mock.method(event, 'save', async () => event);
     const audit = context.mock.method(History, 'create', async () => {});

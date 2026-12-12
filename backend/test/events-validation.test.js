@@ -126,7 +126,7 @@ test('Event controllers consume parsed locals and never raw body/params', async 
         assert.equal(body, parsed.body);
         assert.deepEqual(actor, { id: 'synthetic-user' });
         calls += 1;
-        return { id: eventId };
+        return { _id: eventId, ...parsed.body, date: new Date(parsed.body.date) };
     } });
     const req = { actor: { id: 'synthetic-user' } };
     for (const field of ['body', 'params']) {

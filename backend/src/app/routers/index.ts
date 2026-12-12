@@ -5,8 +5,8 @@
  * Creates API routes mounted under /api with explicitly configured auth.
  *  - Auth: register and login (public).
  *  - Users: all routes need a token; listing all users also needs admin.
- *  - Events: listing and viewing are public; create and update need a
- *    current-account authentication; history also needs admin. Editing is owner-only.
+ *  - Public Events: read-only public DTOs at /public/events.
+ *  - Events: current-account reads/commands; history also needs admin. Editing is owner-only.
  */
 
 import express = require('express');
@@ -14,7 +14,7 @@ import createAuthRouter = require('../../modules/auth/auth.routes');
 import createAuthenticate = require('../../middleware/authenticate');
 import type { Environment } from '../../config/environment';
 import createUsersRouter = require('../../modules/users/users.routes');
-import createEventsRouter = require('../../modules/events/events.routes');
+import createEventsRouters = require('../../modules/events/events.routes');
 import usersService = require('../../modules/users/users.service');
 
 function createRouter(config: Pick<Environment, 'JWT_SECRET'>): express.Router {
@@ -29,7 +29,9 @@ function createRouter(config: Pick<Environment, 'JWT_SECRET'>): express.Router {
     router.use('/users', createUsersRouter(validateToken));
 
     // Routes for event management
-    router.use('/events', createEventsRouter(validateToken));
+    const events = createEventsRouters(validateToken);
+    router.use('/public/events', events.publicRouter);
+    router.use('/events', events.authenticatedRouter);
 
     return router;
 }

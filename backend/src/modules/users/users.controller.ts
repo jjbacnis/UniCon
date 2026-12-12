@@ -12,20 +12,21 @@ import { readValidatedRequest } from '../../middleware/validate-request';
 import type { ValidatedLocals } from '../../middleware/validate-request';
 import type { UpdateProfileRequest } from './users.validation';
 import { readCurrentActor } from '../../shared/authorization';
+import { toAdminUserDTO, toSelfUserDTO } from './users.dto';
+import type { AdminUserDTO, SelfUserDTO } from './users.dto';
 
 type UsersService = typeof usersService;
-type UserDocument = Awaited<ReturnType<UsersService['me']>>;
 
 interface UserResponse {
     success: true;
     message?: string;
-    data: UserDocument;
+    data: SelfUserDTO;
 }
 
 interface UsersListResponse {
     success: true;
     message: string;
-    data: UserDocument[];
+    data: AdminUserDTO[];
 }
 
 function createUsersController(service: UsersService) {
@@ -33,7 +34,7 @@ function createUsersController(service: UsersService) {
         try {
             readCurrentActor(req.actor);
             const list = await service.usersList();
-            res.json({ success: true, message: 'Users List Retrieved Successfully', data: list });
+            res.json({ success: true, message: 'Users List Retrieved Successfully', data: list.map(toAdminUserDTO) });
         } catch (err) {
             next(asRequestError(err));
         }
@@ -42,7 +43,7 @@ function createUsersController(service: UsersService) {
     async function me(req: Request, res: Response<UserResponse>, next: NextFunction): Promise<void> {
         try {
             const user = await service.me(readCurrentActor(req.actor).id);
-            res.json({ success: true, data: user });
+            res.json({ success: true, data: toSelfUserDTO(user) });
         } catch (err) {
             next(asRequestError(err));
         }
@@ -56,7 +57,7 @@ function createUsersController(service: UsersService) {
         try {
             const { body } = readValidatedRequest(res.locals);
             const user = await service.updateMe(readCurrentActor(req.actor).id, body);
-            res.json({ success: true, message: 'User updated successfully', data: user });
+            res.json({ success: true, message: 'User updated successfully', data: toSelfUserDTO(user) });
         } catch (err) {
             next(asRequestError(err));
         }
@@ -65,7 +66,7 @@ function createUsersController(service: UsersService) {
     async function softDeleteMe(req: Request, res: Response<UserResponse>, next: NextFunction): Promise<void> {
         try {
             const user = await service.softDeleteMe(readCurrentActor(req.actor).id);
-            res.json({ success: true, message: 'User deleted successfully', data: user });
+            res.json({ success: true, message: 'User deleted successfully', data: toSelfUserDTO(user) });
         } catch (err) {
             next(asRequestError(err));
         }

@@ -116,7 +116,7 @@ test('controllers consume only parsed locals even if raw body access would throw
         const controller = createController({ [operation]: async body => {
             assert.equal(body, parsed.body);
             calls += 1;
-            return { token: 'synthetic-token', user: { id: 'synthetic-user' } };
+            return { token: 'synthetic-token', user: { _id: 'synthetic-user', email: credentials.email } };
         } });
         const req = {};
         Object.defineProperty(req, 'body', { get() { throw new Error('Raw body must not be read'); } });

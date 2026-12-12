@@ -132,7 +132,7 @@ test('unknown errors and forged library metadata cannot control public status or
         null
     ];
     for (failure of failures) {
-        const result = await dispatch(app, { url: '/api/events', headers: { cookie: sentinel, authorization: sentinel } });
+        const result = await dispatch(app, { url: '/api/public/events', headers: { cookie: sentinel, authorization: sentinel } });
         assertError(result, 500, 'Internal server error');
         assert.equal(logs.at(-1).errorCode, 'INTERNAL_ERROR');
     }
@@ -147,10 +147,10 @@ test('catalog messages/statuses override mutated application error properties', 
     failure.message = sentinel;
     failure.status = 202;
     context.mock.method(Event, 'find', async () => { throw failure; });
-    assertError(await dispatch(app, { url: '/api/events' }), 401, 'Authentication required');
+    assertError(await dispatch(app, { url: '/api/public/events' }), 401, 'Authentication required');
     assert.equal(logs[0].errorCode, 'AUTHENTICATION_REQUIRED');
     failure.errorCode = '__proto__';
-    assertError(await dispatch(app, { url: '/api/events' }), 500, 'Internal server error');
+    assertError(await dispatch(app, { url: '/api/public/events' }), 500, 'Internal server error');
     assert.equal(logs[1].errorCode, 'INTERNAL_ERROR');
     assert.equal(JSON.stringify(logs).includes(sentinel), false);
 });
@@ -163,7 +163,7 @@ test('actual Mongoose validation/cast errors map to safe 400 without field value
     let failure;
     context.mock.method(Event, 'find', async () => { throw failure; });
     for (failure of [validation, new mongoose.Error.CastError('ObjectId', sentinel, '_id')]) {
-        assertError(await dispatch(app, { url: '/api/events' }), 400, 'Invalid request data');
+        assertError(await dispatch(app, { url: '/api/public/events' }), 400, 'Invalid request data');
         assert.equal(logs.at(-1).errorCode, 'INVALID_INPUT');
     }
     assert.equal(logs.length, 2);
@@ -208,7 +208,7 @@ test('missing Event returns a catalog 404 while wrong credential types are rejec
     const logs = captureLogs(context);
     const app = createApplication({ JWT_SECRET: secret });
     context.mock.method(Event, 'findById', async () => null);
-    assertError(await dispatch(app, { url: '/api/events/000000000000000000000001' }), 404, 'Event not found');
+    assertError(await dispatch(app, { url: '/api/public/events/000000000000000000000001' }), 404, 'Event not found');
     assertError(await dispatch(app, { method: 'POST', url: '/api/auth/login', body: '{"email":42,"password":"synthetic-password"}' }), 400, 'Invalid request data');
     assert.equal(logs.length, 2);
     assert.deepEqual(logs.map(record => record.errorCode), ['EVENT_NOT_FOUND', 'INVALID_INPUT']);
@@ -220,11 +220,11 @@ test('successful login and Event reads log neither account credentials nor conte
     const user = new User({ email: 'student@example.invalid', hashed_password: sentinel });
     context.mock.method(user, 'authenticate', () => true);
     context.mock.method(User, 'findOne', () => ({ select: async () => user }));
-    context.mock.method(Event, 'findById', async () => new Event({ title: sentinel }));
+    context.mock.method(Event, 'findById', async () => new Event({ title: sentinel, description: 'Details', date: new Date('2030-01-15T18:00:00Z'), lat: 43, lng: -79 }));
     const login = await dispatch(app, { method: 'POST', url: '/api/auth/login', body: JSON.stringify({ email: user.email, password: sentinel }) });
     assert.equal(login.status, 200);
     assert.equal(login.body.user.email, user.email);
-    assert.equal((await dispatch(app, { url: '/api/events/000000000000000000000001' })).body.event.title, sentinel);
+    assert.equal((await dispatch(app, { url: '/api/public/events/000000000000000000000001' })).body.event.title, sentinel);
     assert.equal(logs.length, 2);
     const output = JSON.stringify(logs);
     for (const value of [sentinel, user.email, login.body.token]) assert.equal(output.includes(value), false);
@@ -304,7 +304,7 @@ test('registration accepts both frontend names and optional names without changi
             ...names, email: ' STUDENT@EXAMPLE.INVALID ', password
         }) });
         assert.equal(result.status, 201);
-        assert.equal(result.body.user.admin, false);
+        assert.equal('admin' in result.body.user, false);
         assert.equal('hashed_password' in result.body.user, false);
         assert.equal(jwt.verify(result.body.token, secret).admin, false);
     }
@@ -460,7 +460,7 @@ test('Event errors distinguish malformed ID, missing record and forbidden owners
     let event = null;
     const lookup = context.mock.method(Event, 'findById', async () => event);
     const audit = context.mock.method(History, 'create', () => { throw new Error('Unexpected history'); });
-    assertError(await dispatch(app, { url: '/api/events/not-an-id' }), 400, 'Invalid request data');
+    assertError(await dispatch(app, { url: '/api/public/events/not-an-id' }), 400, 'Invalid request data');
     assert.equal(lookup.mock.callCount(), 0);
     assertError(await dispatch(app, { method: 'PATCH', url: `/api/events/${accountId}`, headers, body: '{}' }),
         404, 'Event not found');
@@ -492,4 +492,172 @@ test('deleted Event status is rejected for create/update before feature persiste
     assert.equal(lookup.mock.callCount(), 0);
     assert.equal(audit.mock.callCount(), 0);
     assert.deepEqual(logs.map(record => record.errorCode), ['INVALID_INPUT', 'INVALID_INPUT']);
+});
+
+const dtoEndpointCases = [
+    ['GET', '/api/public/events', 'public-list'],
+    ['GET', '/api/public/events/000000000000000000000003', 'public-detail'],
+    ['GET', '/api/events', 'event-list'],
+    ['GET', '/api/events/000000000000000000000003', 'event-detail'],
+    ['POST', '/api/events', 'event-create'],
+    ['PATCH', '/api/events/000000000000000000000003', 'event-update'],
+    ['GET', '/api/events/000000000000000000000003/history', 'history'],
+    ['POST', '/api/auth/login', 'login'],
+    ['POST', '/api/auth/register', 'register'],
+    ['GET', '/api/users', 'users'],
+    ['GET', '/api/users/me', 'me'],
+    ['PATCH', '/api/users/me', 'patch-me'],
+    ['PUT', '/api/users/me', 'put-me'],
+    ['DELETE', '/api/users/me', 'delete-me']
+];
+
+for (const [method, url, kind] of dtoEndpointCases) {
+    test(`DTO contract: ${method} ${url} has exactly the approved JSON fields`, async context => {
+        captureLogs(context, true);
+        const app = createApplication({ JWT_SECRET: secret });
+        // Every fixture is synthetic. Collection guards make accidental real persistence fail locally.
+        for (const model of [User, Event, History]) {
+            for (const operation of ['find', 'findOne', 'insertOne', 'updateOne', 'findOneAndUpdate', 'findOneAndDelete']) {
+                context.mock.method(model.collection, operation, () => { throw new Error('Unexpected database call'); });
+            }
+        }
+        const date = new Date('2030-01-15T18:00:00Z');
+        const user = new User({ _id: accountId, firstName: 'Synthetic', lastName: 'Student',
+            email: 'student@example.invalid', hashed_password: sentinel, admin: true, qrToken: sentinel });
+        const event = new Event({ _id: '000000000000000000000003', title: 'Synthetic event',
+            description: 'Synthetic details', location: 'Synthetic campus',
+            date, lat: 43, lng: -79, createdBy: accountId });
+        const history = new History({ _id: '000000000000000000000004', eventId: event._id,
+            userId: user._id, action: 'Event updated', createdAt: date, updatedAt: date });
+        for (const document of [user, event, history]) {
+            document.set('futurePrivateField', { nested: sentinel }, { strict: false });
+            context.mock.method(document, 'toJSON', () => { throw new Error('Document serialization forbidden'); });
+        }
+        context.mock.method(User, 'findOne', () => ({ select: async () => user }));
+        context.mock.method(user, 'authenticate', () => true);
+        context.mock.method(User.prototype, 'save', async function () { this._id = user._id; return this; });
+        context.mock.method(User, 'findById', async () => user);
+        context.mock.method(User, 'findByIdAndUpdate', async () => user);
+        context.mock.method(User, 'find', async () => [user]);
+        context.mock.method(Event, 'find', async () => [event]);
+        context.mock.method(Event, 'findById', async () => event);
+        context.mock.method(Event, 'create', async () => event);
+        context.mock.method(event, 'save', async () => event);
+        context.mock.method(History, 'create', async () => history);
+        context.mock.method(History, 'find', async () => [history]);
+        const token = jwt.sign({ id: accountId, email: user.email, admin: true }, secret, { expiresIn: '20m' });
+        const isPublic = kind.startsWith('public-');
+        const headers = isPublic ? { authorization: 'Bearer deliberately-invalid-token' }
+            : { authorization: `Bearer ${token}` };
+        let body;
+        if (['login', 'register'].includes(kind)) body = JSON.stringify({ email: user.email,
+            password: 'synthetic-password', firstName: user.firstName, lastName: user.lastName });
+        else if (kind === 'event-create') body = JSON.stringify({ title: event.title,
+            description: event.description, location: event.location, date: date.toISOString(), lat: 43, lng: -79 });
+        else if (['event-update', 'patch-me', 'put-me'].includes(kind)) body = '{}';
+        const result = await dispatch(app, { method, url, headers, body });
+        assert.equal(result.status, ['register', 'event-create'].includes(kind) ? 201 : 200);
+        const self = { id: accountId, email: user.email, firstName: 'Synthetic', lastName: 'Student', fullName: 'Synthetic Student' };
+        const publicDTO = { id: event._id.toString(), title: event.title, description: event.description,
+            location: event.location, date: date.toISOString(), lat: 43, lng: -79, status: 'published' };
+        const authenticatedDTO = { ...publicDTO, canEdit: true };
+        let expected;
+        switch (kind) {
+            case 'public-list': expected = { success: true, events: [publicDTO] }; break;
+            case 'public-detail': expected = { success: true, event: publicDTO }; break;
+            case 'event-list': expected = { success: true, events: [authenticatedDTO] }; break;
+            case 'event-detail': case 'event-create': case 'event-update':
+                expected = { success: true, event: authenticatedDTO }; break;
+            case 'history': expected = { success: true, history: [{ id: history._id.toString(),
+                eventId: event._id.toString(), userId: accountId, action: history.action, createdAt: date.toISOString() }] }; break;
+            case 'login': case 'register':
+                assert.equal(jwt.verify(result.body.token, secret).id, accountId);
+                expected = { success: true, message: kind === 'login'
+                    ? 'User authenticated successfully' : 'User registered successfully', token: result.body.token, user: self }; break;
+            case 'users': expected = { success: true, message: 'Users List Retrieved Successfully',
+                data: [{ ...self, status: 'active', admin: true }] }; break;
+            case 'me': expected = { success: true, data: self }; break;
+            case 'patch-me': case 'put-me': expected = { success: true, message: 'User updated successfully', data: self }; break;
+            case 'delete-me': expected = { success: true, message: 'User deleted successfully', data: self }; break;
+        }
+        assert.deepEqual(result.body, expected);
+        assert.equal(JSON.stringify(result.body).includes(sentinel), false);
+        if (isPublic) assert.equal(result.headers['cache-control'], undefined);
+        else assert.equal(result.headers['cache-control'], 'private, no-store');
+    });
+}
+
+test('authenticated Event reads require an active account and never fall back to public DTOs', async context => {
+    captureLogs(context);
+    const app = createApplication({ JWT_SECRET: secret });
+    const lookup = context.mock.method(Event, 'find', () => { throw new Error('Unexpected Event read'); });
+    const detail = context.mock.method(Event, 'findById', () => { throw new Error('Unexpected Event lookup'); });
+    for (const url of ['/api/events', `/api/events/${accountId}`]) {
+        for (const headers of [{}, { authorization: 'Bearer invalid-token' }]) {
+            const result = await dispatch(app, { url, headers });
+            assert.equal(result.status, 401);
+            assert.deepEqual(Object.keys(result.body).sort(), ['message', 'success']);
+            assert.equal(result.headers['cache-control'], 'private, no-store');
+        }
+    }
+    const headers = { authorization: `Bearer ${jwt.sign({ id: accountId, email: 'student@example.invalid', admin: false }, secret, { expiresIn: '20m' })}` };
+    for (const [status, expected] of [['deleted', 401], ['suspended', 403], ['unknown', 403]]) {
+        context.mock.method(usersService, 'getAccountFacts', async id => ({ id, email: 'student@example.invalid', status, admin: false }));
+        for (const url of ['/api/events', `/api/events/${accountId}`]) {
+            const result = await dispatch(app, { url, headers });
+            assert.equal(result.status, expected);
+            assert.equal(result.headers['cache-control'], 'private, no-store');
+            assert.deepEqual(Object.keys(result.body).sort(), ['message', 'success']);
+        }
+    }
+    assert.equal(lookup.mock.callCount(), 0);
+    assert.equal(detail.mock.callCount(), 0);
+});
+
+test('public Event API has no write/history/User aliases and does not load account facts', async context => {
+    captureLogs(context);
+    const account = context.mock.method(usersService, 'getAccountFacts', () => { throw new Error('Unexpected account lookup'); });
+    const app = createApplication({ JWT_SECRET: secret });
+    for (const [method, url] of [
+        ['POST', '/api/public/events'], ['PATCH', `/api/public/events/${accountId}`],
+        ['DELETE', `/api/public/events/${accountId}`], ['GET', `/api/public/events/${accountId}/history`],
+        ['GET', '/api/public/users']
+    ]) assertError(await dispatch(app, { method, url }), 404, 'Not Found');
+    assert.equal(account.mock.callCount(), 0);
+});
+
+test('personalized Event reads expose canEdit false for foreign admins and no author identity', async context => {
+    captureLogs(context, true);
+    const app = createApplication({ JWT_SECRET: secret });
+    const event = new Event({ title: 'Synthetic event', description: 'Details',
+        date: new Date('2030-01-15T18:00:00Z'), lat: 43, lng: -79, createdBy: new mongoose.Types.ObjectId() });
+    context.mock.method(Event, 'find', async () => [event]);
+    context.mock.method(Event, 'findById', async () => event);
+    const headers = { authorization: `Bearer ${jwt.sign({ id: accountId, email: 'student@example.invalid', admin: true }, secret, { expiresIn: '20m' })}` };
+    for (const url of ['/api/events', `/api/events/${event._id}`]) {
+        const result = await dispatch(app, { url, headers });
+        const dto = result.body.event || result.body.events[0];
+        assert.deepEqual(dto, { id: event._id.toString(), title: event.title, description: event.description,
+            date: event.date.toISOString(), lat: 43, lng: -79, status: 'published', canEdit: false });
+        assert.equal(result.headers['cache-control'], 'private, no-store');
+    }
+});
+
+test('private cache policy also covers denied admin/history, validation and credential responses', async context => {
+    captureLogs(context);
+    const app = createApplication({ JWT_SECRET: secret });
+    context.mock.method(User, 'findOne', () => ({ select: async () => null }));
+    const headers = { authorization: `Bearer ${jwt.sign({ id: accountId, email: 'student@example.invalid', admin: false }, secret, { expiresIn: '20m' })}` };
+    for (const [method, url, body, status] of [
+        ['GET', '/api/users', undefined, 403],
+        ['GET', `/api/events/${accountId}/history`, undefined, 403],
+        ['POST', '/api/events', '{}', 400],
+        ['POST', '/api/auth/register', '{}', 400],
+        ['POST', '/api/auth/login', JSON.stringify({ email: 'student@example.invalid', password: 'synthetic-password' }), 401]
+    ]) {
+        const result = await dispatch(app, { method, url, body, headers });
+        assert.equal(result.status, status);
+        assert.equal(result.headers['cache-control'], 'private, no-store');
+        assert.deepEqual(Object.keys(result.body).sort(), ['message', 'success']);
+    }
 });

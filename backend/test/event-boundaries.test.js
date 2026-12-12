@@ -19,14 +19,20 @@ for (const operation of ['getEvents', 'getEventById', 'createEvent', 'updateEven
         const eventId = 'synthetic-event';
         const actor = { id: 'synthetic-actor', admin: true };
         const input = { title: 'Changed', createdBy: 'untrusted-body-owner' };
-        const event = { _id: eventId, title: 'Synthetic event' };
-        const history = [{ action: 'Event created' }];
+        const event = { _id: eventId, title: 'Synthetic event', description: 'Details',
+            date: new Date('2030-01-15T18:00:00Z'), lat: 43, lng: -79, status: 'published' };
+        const eventDTO = { id: eventId, title: event.title, description: event.description,
+            date: event.date.toISOString(), lat: 43, lng: -79, status: 'published', canEdit: false };
+        const history = [{ _id: 'synthetic-history', eventId, userId: actor.id,
+            action: 'Event created', createdAt: event.date }];
+        const historyDTO = [{ id: 'synthetic-history', eventId, userId: actor.id,
+            action: 'Event created', createdAt: event.date.toISOString() }];
         const scenarios = {
-            getEvents: { args: [], value: [event], body: { success: true, events: [event] } },
-            getEventById: { args: [eventId], value: event, body: { success: true, event } },
-            createEvent: { args: [input, actor], value: event, body: { success: true, event } },
-            updateEvent: { args: [eventId, input, actor], value: { kind: 'updated', event }, body: { success: true, event } },
-            getEventHistory: { args: [eventId], value: history, body: { success: true, history } }
+            getEvents: { args: [], value: [event], body: { success: true, events: [eventDTO] } },
+            getEventById: { args: [eventId], value: event, body: { success: true, event: eventDTO } },
+            createEvent: { args: [input, actor], value: event, body: { success: true, event: eventDTO } },
+            updateEvent: { args: [eventId, input, actor], value: { kind: 'updated', event }, body: { success: true, event: eventDTO } },
+            getEventHistory: { args: [eventId], value: history, body: { success: true, history: historyDTO } }
         };
         const scenario = scenarios[operation];
         const controller = createController({ [operation]: async (...args) => {

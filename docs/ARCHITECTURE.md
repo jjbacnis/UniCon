@@ -12,19 +12,19 @@ History shows incremental auth/security/comments/event/frontend work, event audi
 
 | Finding | Impact / proposed response |
 | --- | --- |
-| Public Event.find/findById serializes createdBy and all schema fields; no visibility/status filtering or pagination | Privacy leak under target rules, future fields exposed by default; separate public queries and explicit DTO allowlists |
+| 04K separates public/authenticated Event routes with explicit DTO allowlists | Public JSON excludes author/account/history. Full visibility/status filtering and pagination remain pending; use safe synthetic test data only |
 | 04J implements owner-only Event edits and removes physical deletion | Admin cannot override ownership; cancellation preserves Event/history |
 | 04H restricts Event writes to validated mutable fields and a service allowlist | Ownership/internal field injection is closed; 04J removes deleted status/admin override/delete; full lifecycle remains P8 |
 | 04I validates JWT claims and resolves current account/role facts | Missing/deleted/inactive accounts fail closed; per-request DB snapshots do not implement server sessions/revocation or atomic concurrent authorization |
 | localStorage token, client-only logout, no refresh/revocation | XSS-readable credential and no immediate logout invalidation; review session alternatives below |
 | Unrestricted cors(), missing auth rate limits; auth/User/Event request validation implemented in 04F-04H | Safe origin policy and throttles still pending |
-| 04E implements safe request errors and lifecycle logging; Morgan/controller raw logging removed | Fixed messages and genuine library categories; UUID correlation and one allowlisted completion/abort record; claims/account policies implemented in 04I; DTO/privacy and broader access hardening remain pending |
+| 04E implements safe request errors and lifecycle logging; Morgan/controller raw logging removed | Fixed messages and genuine library categories; UUID correlation and one allowlisted completion/abort record; claims/account policies implemented in 04I; DTO boundaries implemented in 04K; full visibility/privacy and broader access hardening remain pending |
 | Event and history writes independent | Partial success and missing audit; transactional services with retry-safe operations |
 | History generic action/userId only, admin-only and no GUI | Incomplete actor/change evidence and access; snapshots/diffs and authorized history screen |
 | 04J maps missing Event to catalog 404 | Malformed IDs remain 400; no null-read TypeError |
 | Unbounded queries and no feature indexes | Excess response size and weak pagination; access-aware cursor queries/indexes |
 | Required map coordinates, published/cancelled statuses, no end/participation | Full Event lifecycle remains P8; old Event data will not be migrated or supported |
-| User serializer includes qrToken/admin/status; me update allows email without re-verification | Internal fields and account lifecycle need explicit DTO/verified-email flow |
+| 04K SelfUserDTO excludes internal fields; self update still allows email without re-verification | Verified-email mutation policy and auth replacement remain P5/P6 |
 | Sync bcrypt, permissive email type/format handling, partial two-step password/profile update | Event-loop cost and non-atomic changes; preserve during migration, isolate in auth redesign |
 | Startup configuration/database guards implemented in 03A-03B; no readiness/shutdown | Target/name mismatches fail before connection; grants, lifecycle and deployment verification remain necessary |
 
@@ -110,6 +110,16 @@ Owner decision: this version will not import old Event data. No legacy-status pr
 
 Verification: 191 database-free tests, backend typecheck/normal and isolated clean-output build (30 matching runtime files), frontend build and actual Event form/card SSR checks pass. SSR uses no HTTP/WebSocket listeners; it is not a browser or responsive UI test. Existing MapLibre warning remains. No real database, data migration or live HTTP/proxy/watch check was used.
 
+## Session 04K - Feature DTOs and explicit read surfaces
+
+users.dto.ts defines SelfUserDTO (reused by auth and self responses) and AdminUserDTO. events.dto.ts defines PublicEventDTO and AuthenticatedEventDTO with canEdit computed from the shared owner-only policy. event-history.dto.ts defines the admin-only EventHistoryDTO. Mappers construct allowlists directly from narrow source fields, return string id/reference IDs and explicitly serialize dates to ISO strings. Only already-safe DTO objects are spread; full documents/toJSON/toObject results are never spread or filtered by subtraction. No generic mapper layer, new dependencies or compatibility aliases are added.
+
+Event routes compose separate routers at /api/public/events and /api/events. Public reads use public mappers regardless of any Authorization header, without account lookup. Authenticated reads/commands require validated JWT/current account and return the authenticated mapper, including create/update; history retains its admin gate. Auth/User/authenticated Event routes apply private, no-store before access/validation. Controller responses preserve envelope names/statuses/messages; frontend uses id-only entity keys and server canEdit, with no raw ownership/identifier fallbacks.
+
+DTOs close accidental identity/internal-field exposure; they do not implement publication visibility, blocking, moderation or PII removal from authored text. The existing unfiltered Event set remains and public reads must use only safe synthetic test data until visibility policies exist. Full lifecycle/history design remains P8, session architecture P5 and Guest UI P7. No model/data migration or real DB access is introduced.
+
+All 214 database-free tests, typecheck, normal and isolated clean-output backend builds (34 matching runtime files), frontend build and synthetic DTO-driven SSR checks pass. Five new mapper cases and 18 HTTP cases cover exact field sets for all 14 endpoints, reference/date types, optional fields, injected sensitive fields, owner-only permissions and cache behavior. P3 acceptance evidence and remaining limits are recorded in Implementation Plan. SSR is not browser/interactive/responsive evidence; no real DB or network listener was used, and the existing MapLibre warning remains.
+
 ## Significant decisions and retained alternatives
 
 ### Runtime and backend module system
@@ -188,7 +198,7 @@ flowchart LR
   M --> UI
 ```
 
-Current ordering: request ID/logging, existing CORS/body parsing, route-specific HS256 verification and claims validation, current-account lookup/policy, route role policy, request validation, controller, service/resource policy, database work, centralized errors. Restricted CORS and DTO mapping remain planned. Public routes use no full-session permission assumptions. Never execute writes in mappers. Controller handles HTTP, service owns invariants and transaction scope.
+Current ordering: request ID/logging, existing CORS/body parsing, route-specific HS256 verification and claims validation, current-account lookup/policy, route role policy, request validation, controller, service/resource policy, database work, feature DTO mapping, centralized errors. Sensitive routes apply private, no-store before authentication; restricted CORS remains planned. Public routes use no full-session permission assumptions. Never execute writes in mappers. Controller handles HTTP, service owns invariants and transaction scope.
 
 Proposed API success `{ success: true, data, meta? }`; errors `{ success: false, error: { code, message, fieldErrors?, requestId } }`. This is a future breaking contract; migrate frontend with it. Use 200/201, 204 only without body, 400 invalid input, 401 invalid/no session, 403 known forbidden operation, 404 absent or intentionally concealed resource, 409 duplicate/conflict, 429 throttle, safe 500/503 for internal/unavailable conditions. Do not reveal whether hidden profiles/records exist. Error mapping must not echo Mongo/SMTP credentials or raw errors.
 

@@ -322,10 +322,10 @@ function Events({ user, onLogout }) {
 
   async function saveEvent(values) {
     const saved = editing
-      ? await api.updateEvent(editing._id, values)
+      ? await api.updateEvent(editing.id, values)
       : await api.createEvent(values)
     setEvents(current => editing
-      ? current.map(event => event._id === saved._id ? saved : event)
+      ? current.map(event => event.id === saved.id ? saved : event)
       : [saved, ...current])
     setEditing(null)
   }
@@ -368,7 +368,7 @@ function Events({ user, onLogout }) {
         />
         {error && <p className="err" role="alert">{error}</p>}
         {editing !== null && <EventForm
-          key={editing ? editing._id : 'new'}
+          key={editing ? editing.id : 'new'}
           event={editing || null}
           onSave={saveEvent}
           onCancel={() => setEditing(null)}
@@ -376,14 +376,10 @@ function Events({ user, onLogout }) {
         {loading ? <p role="status">Loading events…</p>
           : matchingEvents.length === 0 ? <p className="muted">{query ? 'No public events match your search.' : 'No events yet. Create the first one.'}</p>
             : <div className="event-list">{matchingEvents.map(event => {
-              // UI mirrors ownership for presentation; the backend authorizes every update.
-              const isOwner = typeof event.createdBy === 'string'
-                && /^[0-9a-fA-F]{24}$/.test(event.createdBy)
-                && event.createdBy === (user.id || user._id)
               return <EventCard
-                key={event._id}
+                key={event.id}
                 event={event}
-                canEdit={isOwner}
+                canEdit={event.canEdit === true}
                 onEdit={() => setEditing(event)}
               />
             })}</div>}

@@ -19,7 +19,7 @@ for (const [operation, message] of [
     test(`HTTP ${operation} delegates account input and retains its response`, async () => {
         const actorId = 'synthetic-token-actor';
         const body = { firstName: 'Changed', id: 'untrusted-body-actor' };
-        const data = operation === 'usersList' ? [] : { id: actorId };
+        const data = operation === 'usersList' ? [] : { _id: actorId, email: 'student@example.invalid' };
         const controller = createController({ [operation]: async (...args) => {
             const expectedArgs = operation === 'usersList' ? []
                 : operation === 'updateMe' ? [actorId, body] : [actorId];
@@ -33,10 +33,11 @@ for (const [operation, message] of [
             locals: { validated: { body, params: {}, query: {} } },
             json(value) { response = value; }
         }, error => { throw error; });
-        const expected = { success: true, data };
+        const expected = { success: true, data: operation === 'usersList' ? []
+            : { id: actorId, email: 'student@example.invalid', fullName: '' } };
         if (message !== undefined) expected.message = message;
         assert.deepEqual(response, expected);
-        assert.equal(response.data, data);
+        assert.notEqual(response.data, data);
     });
 }
 

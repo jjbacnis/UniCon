@@ -18,7 +18,7 @@ for (const [operation, status, message] of [
 ]) {
     test(`HTTP ${operation} delegates input without emitting account logs`, async context => {
         const input = { email: 'student@example.invalid', password: 'synthetic-password' };
-        const result = { token: 'synthetic-token', user: { email: input.email } };
+        const result = { token: 'synthetic-token', user: { _id: 'synthetic-user', email: input.email } };
         const operations = [];
         context.mock.method(console, 'log', () => { operations.push('log'); });
         const controller = createController({
@@ -33,7 +33,8 @@ for (const [operation, status, message] of [
             statusCode: 200,
             status(code) { this.statusCode = code; return this; },
             json(body) {
-                assert.deepEqual(body, { success: true, message, ...result });
+                assert.deepEqual(body, { success: true, message, token: result.token,
+                    user: { id: 'synthetic-user', email: input.email, fullName: '' } });
                 operations.push('response');
                 return this;
             }

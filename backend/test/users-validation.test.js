@@ -76,7 +76,7 @@ test('update controller consumes only parsed locals and preserves actor ownershi
         assert.equal(actorId, 'synthetic-user');
         assert.equal(body, parsed.body);
         calls += 1;
-        return { id: actorId };
+        return { _id: actorId, email: 'student@example.invalid' };
     } });
     const req = { actor: { id: 'synthetic-user' } };
     Object.defineProperty(req, 'body', { get() { throw new Error('Raw body must not be read'); } });

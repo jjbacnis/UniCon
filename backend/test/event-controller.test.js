@@ -55,15 +55,15 @@ async function invoke(handler, request) {
     return result;
 }
 
-test('Event list retains the unfiltered query and legacy serialized documents', async context => {
+test('Event list retains query scope and maps authenticated DTOs', async context => {
     const events = loadEvents(context);
     const event = makeEvent();
     context.mock.method(Event, 'find', async (...args) => { assert.deepEqual(args, []); return [event]; });
     const result = await invoke(events.getEvents, {});
     assert.equal(result.error, undefined);
     assert.equal(result.body.success, true);
-    assert.equal(result.body.events[0]._id, event._id.toString());
-    assert.equal(result.body.events[0].createdBy, event.createdBy.toString());
+    assert.equal(result.body.events[0].id, event._id.toString());
+    assert.equal('createdBy' in result.body.events[0], false);
 });
 
 test('Event details use the route ID and retain the successful response', async context => {
@@ -105,7 +105,7 @@ test('Event creation overrides client ownership and writes history after creatio
     assert.equal(result.error, undefined);
     assert.equal(result.status, 201);
     assert.deepEqual(operations, ['create', 'history']);
-    assert.equal(result.body.event._id, event._id.toString());
+    assert.equal(result.body.event.id, event._id.toString());
 });
 
 test('failed Event creation forwards the error without writing history', async context => {
@@ -216,12 +216,14 @@ test('Event update allowlist preserves ownership after its access check', async 
     context.mock.method(History, 'create', async () => {});
     const result = await invoke(events.updateEvent, { params: { id: event._id.toString() }, actor: { id: originalOwner }, body: { createdBy: reassignedOwner } });
     assert.equal(result.error, undefined);
-    assert.equal(result.body.event.createdBy, originalOwner);
+    assert.equal(event.createdBy.toString(), originalOwner);
+    assert.equal(result.body.event.canEdit, true);
 });
 
 test('history listing retains its direct Event ID query and unpaginated response', async context => {
     const events = loadEvents(context);
-    const record = new History({ eventId: new mongoose.Types.ObjectId(), userId: new mongoose.Types.ObjectId(), action: 'Event created' });
+    const record = new History({ eventId: new mongoose.Types.ObjectId(), userId: new mongoose.Types.ObjectId(),
+        action: 'Event created', createdAt: new Date('2030-01-15T18:00:00Z') });
     context.mock.method(History, 'find', async filter => { assert.deepEqual(filter, { eventId: record.eventId.toString() }); return [record]; });
     const result = await invoke(events.getEventHistory, { params: { id: record.eventId.toString() } });
     assert.equal(result.error, undefined);
