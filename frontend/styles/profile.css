@@ -151,25 +151,3 @@
     padding-top: 0.75rem;
 }
 
-/*QR code styling*/
-
-.id-card-qr-section {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    margin-bottom: 1.25rem;
-    gap: 0.5rem;
-}
-
-.profile-qr-code {
-    background: white;
-    padding: 8px;
-    border-radius: 10px;
-    display: inline-flex;
-}
-
-.id-card-qr-section p {
-    font-size: 0.8rem;
-    color: #655580;
-    margin: 0;
-}

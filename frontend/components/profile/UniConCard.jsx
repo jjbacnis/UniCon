@@ -1,6 +1,5 @@
 
-import QRCode from './QRCode'
-export default function UniConCard({ fullName, initials, qrToken }) {
+export default function UniConCard({ fullName, initials }) {
     return (
         <section className="unicon-id-card">
             <div className="id-card-heading">
@@ -17,11 +16,6 @@ export default function UniConCard({ fullName, initials, qrToken }) {
                     <h2>{fullName}</h2>
                     <p>UniCon member</p>
                 </div>
-            </div>
-
-            <div className="id-card-qr-section">
-                <QRCode value={qrToken} />
-                <p>Scan my UniCon ID</p>
             </div>
 
             <div className="id-card-footer">
