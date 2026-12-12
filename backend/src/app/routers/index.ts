@@ -12,10 +12,9 @@
 import express = require('express');
 import createAuthRouter = require('../../modules/auth/auth.routes');
 import createAuthenticate = require('../../middleware/authenticate');
-import requireAdmin = require('../../middleware/require-admin');
 import type { Environment } from '../../config/environment';
 import createUsersRouter = require('../../modules/users/users.routes');
-import eventController = require('../controllers/events');
+import createEventsRouter = require('../../modules/events/events.routes');
 
 function createRouter(config: Pick<Environment, 'JWT_SECRET'>): express.Router {
     const router = express.Router();
@@ -29,35 +28,7 @@ function createRouter(config: Pick<Environment, 'JWT_SECRET'>): express.Router {
     router.use('/users', createUsersRouter(validateToken));
 
     // Routes for event management
-    router.get('/events', eventController.getEvents);
-    router.get('/events/:id', eventController.getEventById);
-
-    router.post(
-        '/events',
-        validateToken,
-        eventController.createEvent
-    );
-
-    router.patch(
-        '/events/:id',
-        validateToken,
-        eventController.updateEvent
-    );
-
-    router.delete(
-        '/events/:id',
-        validateToken,
-        requireAdmin,
-        eventController.deleteEvent
-    );
-
-    router.get(
-        '/events/:id/history',
-        validateToken,
-        requireAdmin,
-        eventController.getEventHistory
-    );
-
+    router.use('/events', createEventsRouter(validateToken));
 
     return router;
 }

@@ -1,5 +1,5 @@
 /**
- * @file eventHistory.ts (model)
+ * @file event-history.model.ts
  * Application: UniCon
  * Developer: 301468504 - Vadim Iskakov
  * Stores Event/actor references and action text with automatic audit timestamps.

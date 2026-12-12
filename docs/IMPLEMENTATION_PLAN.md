@@ -104,7 +104,7 @@ Release gates:
 - Tests: API/validation/authorization and error/log-redaction tests alongside changes; safe DB only where persistence must be proven; both apps/builds. Do not wait for P4 to write tests.
 - Risks: changing responses unnoticed, formatter-wide churn, old frontend delete controls, account status semantics. Any no-delete UI change coordinated without starting new Event domain redesign.
 - Academic: G1, G4-G7, T1-T2.
-- Small sessions / commits: 04A source-root move (implemented below); subsequent independently reviewed iterations extract existing feature modules before validation/errors and legacy ownership/account/no-delete fixes with matching current UI controls. 04B authentication and 04C User extractions are implemented below; Event extraction remains a subsequent iteration.
+- Small sessions / commits: 04A source-root move (implemented below); subsequent independently reviewed iterations extract existing feature modules before validation/errors and legacy ownership/account/no-delete fixes with matching current UI controls. 04B authentication, 04C User and 04D Event/history extractions are implemented below; validation/errors and behavior fixes remain subsequent iterations.
 
 ### Session 04A - Backend source root (implemented)
 
@@ -133,6 +133,16 @@ Preserved: model name Users, collection users, schema/indexes/hooks/virtuals/has
 Verification: typecheck, build from an absent dist and all 112 database-free tests pass; frontend build passes with the existing chunk warning. Ten new cases cover controller/service boundaries and mounted self routes, alongside existing guest/admin tests. All eighteen User regressions pass against the pre-extraction HEAD controller through an external adapter. User model source differs only in its filename header; clean output has seventeen runtime files with no stale User modules/test/env copies. Isolated startup/import tests pass. No real DB, live HTTP/proxy, browser or nodemon-watch check in this iteration. No commit or push performed.
 
 Proposed commit: `refactor(users): extract account module boundaries`. Event/history module extraction is the next separately reviewed structural step.
+
+### Session 04D - Event and Event History boundaries (implemented)
+
+Move Event and EventHistory models into src/modules/events/events.model.ts and src/modules/event-history/event-history.model.ts. Extract Event routes/controller/service and a narrow append/read history service; no separate history controller/router is needed for the nested Event endpoint. The Event service owns operations and sequential history calls without HTTP objects. Its typed update outcomes preserve existing direct 404/403 responses through controller mapping. Optional actor context keeps unknown id/admin values; string payloads map to empty context and absent-context access retains its operation timing. History accepts explicit Event/actor/action metadata and never imports Event commands. The root router mounts /events with existing public/token/admin boundaries.
+
+Preserved: model names/collections/schemas/references/indexes/timestamps/serialization; missing-detail TypeError; owner/admin update and broad assignment; physical admin deletion; admin-only history; raw errors/logging; independent Event/history writes. No lifecycle/schema redesign, transactions, validation/policies/DTOs or dependencies are introduced. Old controller/model paths are removed and test imports updated. App construction, startup config/guards, auth/User modules, middleware, scripts and frontend remain unchanged.
+
+Verification: typecheck, build from an absent dist and all 126 database-free tests pass; frontend build passes with the existing bundle warning. Fourteen new cases cover controller/service/audit boundaries and mounted Event PATCH/DELETE. All eighteen existing Event cases also pass against the pre-extraction HEAD controller via an external adapter. Both model sources match except filename headers. Clean output has twenty runtime files, no stale layer controllers/models/test/env copies. Isolated startup/import checks pass; no real DB, live HTTP/proxy, browser or nodemon-watch check. No commit or push performed.
+
+Proposed commit: `refactor(events): isolate event and audit services`. Safe centralized errors/logging are the next separately reviewed P3 step.
 
 ## P4 - Testing infrastructure, ESLint, Prettier and CI
 

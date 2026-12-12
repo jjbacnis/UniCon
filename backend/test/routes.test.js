@@ -7,8 +7,9 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const jwt = require('jsonwebtoken');
-const Event = require('../dist/app/models/events');
-const History = require('../dist/app/models/eventHistory');
+const mongoose = require('mongoose');
+const Event = require('../dist/modules/events/events.model');
+const History = require('../dist/modules/event-history/event-history.model');
 const User = require('../dist/modules/users/users.model');
 const signingSecret = 'router-test-only-secret-of-at-least-32-bytes';
 const router = require('../dist/app/routers')({ JWT_SECRET: signingSecret });
@@ -179,10 +180,54 @@ test('authenticated Event creation attaches the token actor and reaches the audi
     assert.equal(audit.mock.callCount(), 1);
 });
 
+test('mounted Event PATCH retains owner update and sequential history', async context => {
+    prepare(context);
+    const event = new Event({ title: 'Synthetic event', createdBy: new mongoose.Types.ObjectId() });
+    const token = jwt.sign({ id: event.createdBy.toString(), admin: false }, signingSecret, { algorithm: 'HS256' });
+    const operations = [];
+    context.mock.method(Event, 'findById', async id => {
+        assert.equal(id, event._id.toString());
+        return event;
+    });
+    context.mock.method(event, 'save', async () => { operations.push('save'); return event; });
+    context.mock.method(History, 'create', async data => {
+        assert.equal(data.userId, event.createdBy.toString());
+        assert.equal(data.action, 'Event updated');
+        operations.push('history');
+    });
+    const result = await dispatch('PATCH', `/events/${event._id}`, {
+        headers: { authorization: `Bearer ${token}` }, body: { title: 'Changed' }
+    });
+    assert.equal(result.status, 200);
+    assert.equal(result.body.event.title, 'Changed');
+    assert.deepEqual(operations, ['save', 'history']);
+});
+
+test('mounted Event DELETE retains the admin gate and legacy removal/audit order', async context => {
+    prepare(context);
+    const event = new Event({ title: 'Synthetic event' });
+    const operations = [];
+    context.mock.method(Event, 'findByIdAndDelete', async id => {
+        assert.equal(id, event._id.toString());
+        operations.push('delete');
+        return event;
+    });
+    context.mock.method(History, 'create', async data => {
+        assert.equal(data.userId, 'synthetic-user');
+        assert.equal(data.action, 'Event deleted');
+        operations.push('history');
+    });
+    const result = await dispatch('DELETE', `/events/${event._id}`, { headers: bearer(true) });
+    assert.equal(result.status, 200);
+    assert.deepEqual(result.body, { success: true, message: 'Event deleted successfully' });
+    assert.deepEqual(operations, ['delete', 'history']);
+});
+
 test('unmatched routes and methods still fall through to the application 404 handler', async context => {
     prepare(context);
     assert.equal((await dispatch('GET', '/not-a-route')).passedThrough, true);
     assert.equal((await dispatch('PUT', '/events/synthetic')).passedThrough, true);
     assert.equal((await dispatch('GET', '/users/not-a-route')).passedThrough, true);
     assert.equal((await dispatch('POST', '/users/me')).passedThrough, true);
+    assert.equal((await dispatch('POST', '/events/synthetic/history')).passedThrough, true);
 });

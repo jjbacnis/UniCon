@@ -7,7 +7,7 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const mongoose = require('mongoose');
-const Event = require('../dist/app/models/events');
+const Event = require('../dist/modules/events/events.model');
 
 function makeEvent(coordinates = {}) {
     return new Event({

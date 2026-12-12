@@ -1,5 +1,5 @@
 /**
- * @file events.ts (model)
+ * @file events.model.ts
  * Application: UniCon
  * Developer: 301468504 - Vadim Iskakov
  * Mongoose schema for events: title, description, text and map location,

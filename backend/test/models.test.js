@@ -9,8 +9,8 @@ const test = require('node:test');
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 const User = require('../dist/modules/users/users.model');
-const Event = require('../dist/app/models/events');
-const EventHistory = require('../dist/app/models/eventHistory');
+const Event = require('../dist/modules/events/events.model');
+const EventHistory = require('../dist/modules/event-history/event-history.model');
 
 function makeEvent(overrides = {}) {
     return new Event({

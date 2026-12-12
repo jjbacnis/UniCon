@@ -34,7 +34,7 @@ Approved direction: keep Node, Express, MongoDB, Mongoose, React and Vite; migra
 
 P2 Sessions 03A-03B implement validated startup configuration, environment/database-target guards and explicit settings for connector/auth. ATLASDB/SECRETKEY support is removed without fallbacks; existing local/cloud environment settings must use the new contract before startup. See [backend configuration](backend/README.md#p2-configuration-transition).
 
-Session 04A moves backend application sources unchanged into `backend/src/`. TypeScript still emits `dist/server.js`, `dist/config/` and `dist/app/`; existing startup/test imports remain valid. Nodemon now watches `src/`. Session 04B extracts password authentication into `src/modules/auth/` and reusable JWT/admin middleware into `src/middleware/`. Session 04C extracts User routes/controller/service/model into `src/modules/users/`. Event extraction and behavior fixes remain future P3 iterations.
+Session 04A moves backend application sources unchanged into `backend/src/`. TypeScript still emits `dist/server.js`, `dist/config/` and `dist/app/`; existing startup/test imports remain valid. Nodemon now watches `src/`. Session 04B extracts password authentication into `src/modules/auth/` and reusable JWT/admin middleware into `src/middleware/`. Session 04C extracts User routes/controller/service/model into `src/modules/users/`. Session 04D extracts Events and Event History into `src/modules/events/` and `src/modules/event-history/`. Existing controllers now delegate persistence to services; validation, authorization/error hardening and DTOs remain future P3 iterations.
 
 ## Repository
 
@@ -92,7 +92,7 @@ npm run build
 npm test
 ```
 
-The 112 tests include eleven configuration/import checks, nine isolated startup cases, three mocked connector checks, ten model/controller checks, sixteen auth/middleware cases, eighteen User-controller cases, eighteen Event-controller cases, twelve routing cases, five auth and seven User service/controller boundary cases, and three coordinate checks. They use synthetic config, mocked database operations and isolated children; none connect to MongoDB or read actual .env values. Auth settings are passed explicitly; startup tests stub dotenv/network effects. npm test builds first through pretest. These checks do not establish full API/security compliance.
+The 126 tests include eleven configuration/import checks, nine isolated startup cases, three mocked connector checks, ten model/controller checks, sixteen auth/middleware cases, eighteen User-controller cases, eighteen Event-controller cases, fourteen routing cases, five auth and seven User service/controller boundary cases, twelve Event/audit boundary cases, and three coordinate checks. They use synthetic config, mocked database operations and isolated children; none connect to MongoDB or read actual .env values. Auth settings are passed explicitly; startup tests stub dotenv/network effects. npm test builds first through pretest. These checks do not establish full API/security compliance.
 
 ```sh
 cd frontend
@@ -108,6 +108,8 @@ Session 04A verification: backend typecheck, clean-output build and all 95 datab
 Session 04B verification: backend typecheck, clean-output build and all 102 database-free tests pass; frontend build passes with the existing MapLibre warning. The existing sixteen auth regression cases also pass against the pre-extraction controller through an external adapter. App/startup isolation remains covered by mocked tests; no real database, live HTTP/proxy, browser or nodemon-watch check was performed. API behavior and known security limitations are preserved.
 
 Session 04C verification: backend typecheck, clean-output build and all 112 database-free tests pass; frontend build passes with the existing MapLibre warning. The eighteen User regression cases also pass against the pre-extraction controller through an external adapter. The User model changes only its location and filename header. Isolated startup/import tests remain green; no real database, live HTTP/proxy, browser or nodemon-watch check was performed. Existing API/account behavior is preserved.
+
+Session 04D verification: backend typecheck, clean-output build and all 126 database-free tests pass; frontend build passes with the existing MapLibre warning. The eighteen prior Event regression cases also pass against the pre-extraction controller through an external adapter. Event/history models change only location and filename headers. Existing startup/import checks pass; no real database, live HTTP/proxy, browser or nodemon-watch check was performed. Known Event authorization/deletion/null-read/audit-consistency defects remain unchanged.
 
 ## Deployment overview
 

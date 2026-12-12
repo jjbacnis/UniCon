@@ -7,8 +7,8 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const mongoose = require('mongoose');
-const Event = require('../dist/app/models/events');
-const History = require('../dist/app/models/eventHistory');
+const Event = require('../dist/modules/events/events.model');
+const History = require('../dist/modules/event-history/event-history.model');
 
 function loadEvents(context) {
     context.mock.method(console, 'log', () => {});
@@ -17,7 +17,7 @@ function loadEvents(context) {
             context.mock.method(model.collection, method, () => { throw new Error('Unexpected database operation'); });
         }
     }
-    return require('../dist/app/controllers/events');
+    return require('../dist/modules/events/events.controller')(require('../dist/modules/events/events.service'));
 }
 
 function makeEvent(overrides = {}) {
