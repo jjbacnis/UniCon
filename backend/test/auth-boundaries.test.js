@@ -16,7 +16,7 @@ for (const [operation, status, message] of [
     ['signin', 200, 'User authenticated successfully'],
     ['register', 201, 'User registered successfully']
 ]) {
-    test(`HTTP ${operation} delegates input and preserves response/log ordering`, async context => {
+    test(`HTTP ${operation} delegates input without emitting account logs`, async context => {
         const input = { email: 'student@example.invalid', password: 'synthetic-password' };
         const result = { token: 'synthetic-token', user: { email: input.email } };
         const operations = [];
@@ -39,11 +39,11 @@ for (const [operation, status, message] of [
         };
         await controller[operation]({ body: input }, response, error => { throw error; });
         assert.equal(response.statusCode, status);
-        assert.deepEqual(operations, ['service', 'response', 'log']);
+        assert.deepEqual(operations, ['service', 'response']);
     });
 }
 
-test('HTTP handlers forward service failures once and retain registration-only duplicate mapping', async context => {
+test('HTTP handlers forward service failures once without mutating or logging them', async context => {
     const log = context.mock.method(console, 'log', () => {});
     for (const operation of ['signin', 'register']) {
         const failure = Object.assign(new Error('Synthetic duplicate'), { code: 11000 });
@@ -54,9 +54,9 @@ test('HTTP handlers forward service failures once and retain registration-only d
             json() { throw new Error('Unexpected response'); }
         }, error => { forwarded.push(error); });
         assert.deepEqual(forwarded, [failure]);
-        assert.equal(failure.status, operation === 'register' ? 409 : undefined);
+        assert.equal(failure.status, undefined);
     }
-    assert.equal(log.mock.callCount(), 1);
+    assert.equal(log.mock.callCount(), 0);
 });
 
 test('independent services issue JWTs only with their explicitly supplied secret', async context => {

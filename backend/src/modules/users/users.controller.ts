@@ -4,6 +4,7 @@
  * Translates existing account requests/results and narrows legacy auth context.
  */
 
+import { asRequestError } from '../../shared/errors';
 import type { Request, Response, NextFunction } from 'express';
 import type usersService = require('./users.service');
 import type {} from '../../app/types/auth';
@@ -39,8 +40,7 @@ function createUsersController(service: UsersService) {
             const list = await service.usersList();
             res.json({ success: true, message: 'Users List Retrieved Successfully', data: list });
         } catch (err) {
-            console.log(err);
-            next(err);
+            next(asRequestError(err));
         }
     }
 
@@ -49,7 +49,7 @@ function createUsersController(service: UsersService) {
             const user = await service.me(currentUserId(req));
             res.json({ success: true, data: user });
         } catch (err) {
-            next(err);
+            next(asRequestError(err));
         }
     }
 
@@ -62,7 +62,7 @@ function createUsersController(service: UsersService) {
             const user = await service.updateMe(currentUserId(req), req.body);
             res.json({ success: true, message: 'User updated successfully', data: user });
         } catch (err) {
-            next(err);
+            next(asRequestError(err));
         }
     }
 
@@ -71,7 +71,7 @@ function createUsersController(service: UsersService) {
             const user = await service.softDeleteMe(currentUserId(req));
             res.json({ success: true, message: 'User deleted successfully', data: user });
         } catch (err) {
-            next(err);
+            next(asRequestError(err));
         }
     }
 

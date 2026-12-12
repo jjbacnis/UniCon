@@ -5,9 +5,9 @@
  */
 
 import UsersModel = require('./users.model');
+import { ApplicationError } from '../../shared/errors';
 
 type UserDocument = ReturnType<typeof UsersModel.hydrate>;
-type UserError = Error & { status?: number };
 
 // Expected fields only; runtime validation and atomic profile updates come later.
 interface UpdateProfileInput {
@@ -25,9 +25,7 @@ async function usersList(): Promise<UserDocument[]> {
 async function me(actorId: unknown): Promise<UserDocument> {
     const user = await UsersModel.findById(actorId);
     if (!user || user.status === 'deleted') {
-        const err: UserError = new Error('User not found');
-        err.status = 404;
-        throw err;
+        throw new ApplicationError('USER_NOT_FOUND');
     }
     return user;
 }
@@ -40,9 +38,7 @@ async function updateMe(actorId: unknown, input: UpdateProfileInput): Promise<Us
     if (input.password) {
         const user = await UsersModel.findById(actorId);
         if (!user) {
-            const err: UserError = new Error('User not found');
-            err.status = 404;
-            throw err;
+            throw new ApplicationError('USER_NOT_FOUND');
         }
         user.password = input.password;
         await user.save();
@@ -53,9 +49,7 @@ async function updateMe(actorId: unknown, input: UpdateProfileInput): Promise<Us
         { new: true, runValidators: true }
     );
     if (!user) {
-        const err: UserError = new Error('User not found');
-        err.status = 404;
-        throw err;
+        throw new ApplicationError('USER_NOT_FOUND');
     }
     return user;
 }
@@ -67,9 +61,7 @@ async function softDeleteMe(actorId: unknown): Promise<UserDocument> {
         { new: true }
     );
     if (!user) {
-        const err: UserError = new Error('User not found');
-        err.status = 404;
-        throw err;
+        throw new ApplicationError('USER_NOT_FOUND');
     }
     return user;
 }

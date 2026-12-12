@@ -5,15 +5,12 @@
  */
 
 import type { Request, Response, NextFunction } from 'express';
+import { ApplicationError } from '../shared/errors';
 import type {} from '../app/types/auth';
-
-type AuthorizationError = Error & { status?: number };
 
 function requireAdmin(req: Request, res: Response, next: NextFunction): void {
     if (!req.auth || typeof req.auth === 'string' || !req.auth.admin) {
-        const err: AuthorizationError = new Error('Administrator access required');
-        err.status = 403;
-        return next(err);
+        return next(new ApplicationError('ADMIN_REQUIRED'));
     }
     next();
 }

@@ -115,13 +115,13 @@ test('registration saves a non-admin User and responds with the existing 201 tok
     assert.equal(payload.exp - payload.iat, 20 * 60);
 });
 
-test('registration retains duplicate-key status and the original save error', async context => {
+test('registration forwards the original save error for centralized classification', async context => {
     const auth = loadAuth(context);
     const failure = Object.assign(new Error('Synthetic duplicate'), { code: 11000 });
     context.mock.method(User.prototype, 'save', async () => { throw failure; });
     const result = await invoke(auth.register, { body: { email: 'student@example.invalid', password } });
     assert.equal(result.error, failure);
-    assert.equal(failure.status, 409);
+    assert.equal(failure.status, undefined);
     assert.equal(result.body, undefined);
 });
 

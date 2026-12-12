@@ -42,7 +42,7 @@ for (const operation of ['getEvents', 'getEventById', 'createEvent', 'updateEven
         }, error => { throw error; });
         assert.equal(status, operation === 'createEvent' ? 201 : 200);
         assert.deepEqual(body, scenario.body);
-        assert.equal(log.mock.callCount(), operation === 'getEventById' ? 1 : 0);
+        assert.equal(log.mock.callCount(), 0);
     });
 }
 

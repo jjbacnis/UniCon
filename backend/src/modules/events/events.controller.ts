@@ -4,6 +4,7 @@
  * Translates Event requests, service outcomes and legacy actor context into HTTP.
  */
 
+import { asRequestError } from '../../shared/errors';
 import type { Request, RequestHandler } from 'express';
 import type eventsService = require('./events.service');
 import type {} from '../../app/types/auth';
@@ -34,7 +35,7 @@ function createEventsController(service: EventsService) {
             const events = await service.getEvents();
             res.json({ success: true, events });
         } catch (err) {
-            next(err);
+            next(asRequestError(err));
         }
     };
 
@@ -45,10 +46,9 @@ function createEventsController(service: EventsService) {
                 // Preserve the known missing-detail failure until its separate P3 fix.
                 throw new TypeError("Cannot read properties of null (reading 'title')");
             }
-            console.log(`Event: ${event.title} found`);
             res.json({ success: true, event });
         } catch (err) {
-            next(err);
+            next(asRequestError(err));
         }
     };
 
@@ -57,7 +57,7 @@ function createEventsController(service: EventsService) {
             const event = await service.createEvent(req.body, currentAuth(req));
             res.status(201).json({ success: true, event });
         } catch (err) {
-            next(err);
+            next(asRequestError(err));
         }
     };
 
@@ -72,7 +72,7 @@ function createEventsController(service: EventsService) {
             }
             res.json({ success: true, event: result.event });
         } catch (err) {
-            next(err);
+            next(asRequestError(err));
         }
     };
 
@@ -84,7 +84,7 @@ function createEventsController(service: EventsService) {
             }
             res.json({ success: true, message: 'Event deleted successfully' });
         } catch (err) {
-            next(err);
+            next(asRequestError(err));
         }
     };
 
@@ -93,7 +93,7 @@ function createEventsController(service: EventsService) {
             const history = await service.getEventHistory(req.params.id);
             res.json({ success: true, history });
         } catch (err) {
-            next(err);
+            next(asRequestError(err));
         }
     };
 

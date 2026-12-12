@@ -9,25 +9,22 @@
  */
 
 import express = require('express');
-import createError = require('http-errors');
-import logger = require('morgan');
 import cors = require('cors');
 import createRouter = require('../app/routers');
 import type { Environment } from './environment';
-
-// Preserve the existing error response contract; validation redesign belongs to P3.
-type ApplicationError = Error & {
-  status?: number;
-  statusCode?: number;
-  code?: number | string;
-};
+import { ApplicationError } from '../shared/errors';
+import { requestContext } from '../middleware/request-context';
+import { requestLogger } from '../middleware/request-logger';
+import { bodyParserErrorHandler, errorHandler } from '../middleware/error-handler';
 
 function createApplication(config: Pick<Environment, 'JWT_SECRET'>): express.Express {
     const app = express();
+    app.use(requestContext);
+    app.use(requestLogger);
     app.use(cors());
-    app.use(logger('dev'));
     app.use(express.json());
     app.use(express.urlencoded({ extended: false }));
+    app.use(bodyParserErrorHandler);
 
     const apiRouter = createRouter(config);
     app.use('/api', apiRouter);
@@ -36,20 +33,11 @@ function createApplication(config: Pick<Environment, 'JWT_SECRET'>): express.Exp
 
     // catch 404 and forward to error handler
     app.use(function(req: express.Request, res: express.Response, next: express.NextFunction) {
-      next(createError(404));
+      next(new ApplicationError('ROUTE_NOT_FOUND'));
     });
 
     // error handler
-    app.use(function(err: ApplicationError, req: express.Request, res: express.Response, next: express.NextFunction) {
-      let status = err.status || err.statusCode || 500;
-      if (err.name === 'ValidationError') status = 400;
-      if (err.name === 'CastError') status = 400;
-      if (err.code === 11000) status = 409;
-      res.status(status).json({
-        success: false,
-        message: err.message
-      });
-    });
+    app.use(errorHandler);
 
     return app;
 }

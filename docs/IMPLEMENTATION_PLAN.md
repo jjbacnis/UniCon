@@ -104,7 +104,7 @@ Release gates:
 - Tests: API/validation/authorization and error/log-redaction tests alongside changes; safe DB only where persistence must be proven; both apps/builds. Do not wait for P4 to write tests.
 - Risks: changing responses unnoticed, formatter-wide churn, old frontend delete controls, account status semantics. Any no-delete UI change coordinated without starting new Event domain redesign.
 - Academic: G1, G4-G7, T1-T2.
-- Small sessions / commits: 04A source-root move (implemented below); subsequent independently reviewed iterations extract existing feature modules before validation/errors and legacy ownership/account/no-delete fixes with matching current UI controls. 04B authentication, 04C User and 04D Event/history extractions are implemented below; validation/errors and behavior fixes remain subsequent iterations.
+- Small sessions / commits: 04A source-root move (implemented below); subsequent independently reviewed iterations extract existing feature modules before validation/errors and legacy ownership/account/no-delete fixes with matching current UI controls. 04B authentication, 04C User and 04D Event/history extractions are implemented below; 04E safe errors/logging is implemented below; request validation and access/domain behavior fixes remain subsequent iterations.
 
 ### Session 04A - Backend source root (implemented)
 
@@ -143,6 +143,16 @@ Preserved: model names/collections/schemas/references/indexes/timestamps/seriali
 Verification: typecheck, build from an absent dist and all 126 database-free tests pass; frontend build passes with the existing bundle warning. Fourteen new cases cover controller/service/audit boundaries and mounted Event PATCH/DELETE. All eighteen existing Event cases also pass against the pre-extraction HEAD controller via an external adapter. Both model sources match except filename headers. Clean output has twenty runtime files, no stale layer controllers/models/test/env copies. Isolated startup/import checks pass; no real DB, live HTTP/proxy, browser or nodemon-watch check. No commit or push performed.
 
 Proposed commit: `refactor(events): isolate event and audit services`. Safe centralized errors/logging are the next separately reviewed P3 step.
+
+### Session 04E - Safe centralized errors and request logging (implemented)
+
+Add a fixed ApplicationError catalog, actual-instance persistence-error classification, a parser-only boundary and final error handler. Preserve the current success:false/message envelope; known auth/User errors retain statuses/messages. Unknown/spoofed metadata becomes safe 500; actual Mongoose validation/cast becomes 400, MongoServerError 11000 becomes 409. Parser categories become safe 400/413/415 at the parser boundary. Wrap non-Error controller rejections so falsy values and Express route-control strings cannot bypass the error handler. No raw errors/stack/cause are written to responses/logs.
+
+Remove Morgan middleware and per-controller account/content/error logs, retaining dependencies for P4 cleanup. Generate crypto.randomUUID on the server and return X-Request-ID. Context/logger precede CORS/parsers/routes. Emit one allowlisted JSON request record with monotonic hrtime.bigint duration, completed/aborted outcome, committed status (or null before headers), request ID, method and optional controlled errorCode. Finish/close/aborted share one guard and clean up listeners. After headersSent/abort/destruction, close without a second response or Express default stack logging. Late errors after finish do not amend or duplicate the emitted record.
+
+Verification: typecheck, build from an absent dist and 142 database-free tests pass; frontend build passes with its existing bundle warning. Sixteen new HTTP/privacy/lifecycle cases use real Express/parser behavior over in-memory HTTP streams and mocked lifecycle events; no network listener or real DB is used. Regression expectations for duplicate-error mutation and controller logging are updated. Output contains twenty-four runtime files, no test/env copies. No live proxy/browser or watch verification. Models, routes, request validation, authorization decisions, DTOs, lifecycle, startup/env and dependencies/frontend remain unchanged. No commit/push or automatic continuation.
+
+Proposed commit: `fix(api): centralize safe errors and request logging`.
 
 ## P4 - Testing infrastructure, ESLint, Prettier and CI
 

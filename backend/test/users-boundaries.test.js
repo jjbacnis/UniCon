@@ -37,12 +37,10 @@ for (const [operation, message] of [
     });
 }
 
-test('HTTP account handlers forward failures once and log only the legacy listing failure', async context => {
+test('HTTP account handlers forward failures once without logging raw errors', async context => {
     const log = context.mock.method(console, 'log', () => {});
-    const failures = [];
     for (const operation of ['usersList', 'me', 'updateMe', 'softDeleteMe']) {
         const failure = new Error('Synthetic account failure');
-        failures.push(failure);
         const controller = createController({ [operation]: async () => { throw failure; } });
         const forwarded = [];
         await controller[operation]({ auth: { id: 'synthetic-actor' }, body: {} }, {
@@ -51,8 +49,7 @@ test('HTTP account handlers forward failures once and log only the legacy listin
         assert.deepEqual(forwarded, [failure]);
         assert.equal(failure.status, undefined);
     }
-    assert.equal(log.mock.callCount(), 1);
-    assert.deepEqual(log.mock.calls[0].arguments, [failures[0]]);
+    assert.equal(log.mock.callCount(), 0);
 });
 
 test('service preserves the legacy password write when a later profile update fails', async context => {

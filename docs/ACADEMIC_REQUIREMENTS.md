@@ -2,6 +2,8 @@
 
 Session 03B evidence: startup now validates explicit NODE_ENV, integer PORT, JWT-secret byte length and database target/URI consistency before connection, supplies explicit dbName, and omits raw configuration/driver errors from startup logs. ATLASDB/SECRETKEY support is removed. Database-free regression tests and development-only startup/proxy checks pass; this does not establish production grants, deployment readiness, request-level log privacy or full G1/G7 compliance. Statuses below remain partial pending their broader acceptance criteria.
 
+Session 04E evidence: safe centralized request errors and structured completion/abort logs are implemented, with server-generated X-Request-ID and monotonic duration. Raw request-error/account/content logging and Morgan middleware are removed. Typecheck/build, 142 database-free tests and frontend build pass; new HTTP tests use in-memory streams without sockets or a database. This supports G7 but does not establish request validation, current-account/session checks, DTO privacy or full compliance; matrix statuses remain partial.
+
 ## Sources, interpretation and evidence
 
 Fully read by text extraction and rendered-page review on December 12, 2026:

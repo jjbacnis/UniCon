@@ -5,6 +5,7 @@
  */
 
 import User = require('../users/users.model');
+import { ApplicationError } from '../../shared/errors';
 import jwt = require('jsonwebtoken');
 import type { AuthClaims } from '../../app/types/auth';
 import type { Environment } from '../../config/environment';
@@ -25,23 +26,17 @@ interface AuthenticationResult {
     user: ReturnType<typeof User.hydrate>;
 }
 
-type AuthenticationError = Error & { status?: number };
-
 function createAuthService({ JWT_SECRET }: Pick<Environment, 'JWT_SECRET'>) {
     async function signin(input: SignInInput): Promise<AuthenticationResult> {
         const { email, password } = input;
         if (!email || !password) {
-            const err: AuthenticationError = new Error('Email and password are required');
-            err.status = 400;
-            throw err;
+            throw new ApplicationError('CREDENTIALS_REQUIRED');
         }
 
         const user = await User.findOne({ email: email.toLowerCase(), status: 'active' })
             .select('+hashed_password');
         if (!user || !user.authenticate(password)) {
-            const err: AuthenticationError = new Error('Email and/or password do not match');
-            err.status = 401;
-            throw err;
+            throw new ApplicationError('INVALID_CREDENTIALS');
         }
 
         const payload: AuthClaims = { id: user._id.toString(), email: user.email, admin: user.admin };
@@ -52,9 +47,7 @@ function createAuthService({ JWT_SECRET }: Pick<Environment, 'JWT_SECRET'>) {
     async function register(input: RegistrationInput): Promise<AuthenticationResult> {
         const { firstName, lastName, email, password } = input;
         if (!email || !password) {
-            const err: AuthenticationError = new Error('Email and password are required');
-            err.status = 400;
-            throw err;
+            throw new ApplicationError('CREDENTIALS_REQUIRED');
         }
 
         const user = new User({ firstName, lastName, email, admin: false });

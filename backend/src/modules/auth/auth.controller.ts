@@ -4,6 +4,7 @@
  * Translates legacy authentication requests/results into the existing HTTP responses.
  */
 
+import { asRequestError } from '../../shared/errors';
 import type { Request, Response, NextFunction } from 'express';
 import type createAuthService = require('./auth.service');
 
@@ -20,9 +21,8 @@ function createAuthController(service: AuthService) {
         try {
             const { token, user } = await service.signin(req.body);
             res.json({ success: true, message: 'User authenticated successfully', token, user });
-            console.log(`User: ${user.email} signed in successfully`);
         } catch (err) {
-            next(err);
+            next(asRequestError(err));
         }
     }
 
@@ -34,14 +34,8 @@ function createAuthController(service: AuthService) {
         try {
             const { token, user } = await service.register(req.body);
             res.status(201).json({ success: true, message: 'User registered successfully', token, user });
-            console.log(`User: ${user.email} registered successfully`);
         } catch (err) {
-            // Preserve legacy HTTP metadata/logging until the centralized-error iteration.
-            if (typeof err === 'object' && err !== null && 'code' in err && err.code === 11000) {
-                Object.assign(err, { status: 409 });
-            }
-            console.log(err);
-            next(err);
+            next(asRequestError(err));
         }
     }
 
