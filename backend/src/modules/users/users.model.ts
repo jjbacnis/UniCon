@@ -1,5 +1,5 @@
 /**
- * @file users.ts (model)
+ * @file users.model.ts
  * Application: UniCon
  * Developer: 301468504 - Vadim Iskakov
  * Mongoose schema for users: name, unique email, hashed password (never

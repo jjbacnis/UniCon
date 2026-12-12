@@ -14,7 +14,7 @@ import createAuthRouter = require('../../modules/auth/auth.routes');
 import createAuthenticate = require('../../middleware/authenticate');
 import requireAdmin = require('../../middleware/require-admin');
 import type { Environment } from '../../config/environment';
-import users = require('../controllers/users');
+import createUsersRouter = require('../../modules/users/users.routes');
 import eventController = require('../controllers/events');
 
 function createRouter(config: Pick<Environment, 'JWT_SECRET'>): express.Router {
@@ -26,11 +26,7 @@ function createRouter(config: Pick<Environment, 'JWT_SECRET'>): express.Router {
     router.use('/auth', createAuthRouter(config));
 
     // Routes for user management
-    router.get('/users', validateToken, requireAdmin, users.usersList);
-    router.get('/users/me', validateToken, users.me);
-    router.patch('/users/me', validateToken, users.updateMe);
-    router.put('/users/me', validateToken, users.updateMe);
-    router.delete('/users/me', validateToken, users.softDeleteMe);
+    router.use('/users', createUsersRouter(validateToken));
 
     // Routes for event management
     router.get('/events', eventController.getEvents);

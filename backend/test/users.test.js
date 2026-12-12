@@ -7,14 +7,14 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const bcrypt = require('bcryptjs');
-const User = require('../dist/app/models/users');
+const User = require('../dist/modules/users/users.model');
 
 function loadUsers(context) {
     context.mock.method(console, 'log', () => {});
     for (const method of ['find', 'findOne', 'findOneAndUpdate', 'insertOne', 'updateOne', 'deleteOne']) {
         context.mock.method(User.collection, method, () => { throw new Error('Unexpected database operation'); });
     }
-    return require('../dist/app/controllers/users');
+    return require('../dist/modules/users/users.controller')(require('../dist/modules/users/users.service'));
 }
 
 function makeUser(overrides = {}) {

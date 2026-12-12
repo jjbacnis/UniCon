@@ -4,7 +4,7 @@
  * Performs legacy password registration/sign-in and JWT issuance without HTTP objects.
  */
 
-import User = require('../../app/models/users');
+import User = require('../users/users.model');
 import jwt = require('jsonwebtoken');
 import type { AuthClaims } from '../../app/types/auth';
 import type { Environment } from '../../config/environment';

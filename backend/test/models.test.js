@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
-const User = require('../dist/app/models/users');
+const User = require('../dist/modules/users/users.model');
 const Event = require('../dist/app/models/events');
 const EventHistory = require('../dist/app/models/eventHistory');
 

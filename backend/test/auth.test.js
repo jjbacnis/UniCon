@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
-const User = require('../dist/app/models/users');
+const User = require('../dist/modules/users/users.model');
 
 const signingSecret = 'authentication-test-only-secret-32-bytes';
 const password = 'synthetic-password';

@@ -104,7 +104,7 @@ Release gates:
 - Tests: API/validation/authorization and error/log-redaction tests alongside changes; safe DB only where persistence must be proven; both apps/builds. Do not wait for P4 to write tests.
 - Risks: changing responses unnoticed, formatter-wide churn, old frontend delete controls, account status semantics. Any no-delete UI change coordinated without starting new Event domain redesign.
 - Academic: G1, G4-G7, T1-T2.
-- Small sessions / commits: 04A source-root move (implemented below); subsequent independently reviewed iterations extract existing feature modules before validation/errors and legacy ownership/account/no-delete fixes with matching current UI controls. 04B authentication extraction is implemented below; User/Event extractions remain subsequent iterations.
+- Small sessions / commits: 04A source-root move (implemented below); subsequent independently reviewed iterations extract existing feature modules before validation/errors and legacy ownership/account/no-delete fixes with matching current UI controls. 04B authentication and 04C User extractions are implemented below; Event extraction remains a subsequent iteration.
 
 ### Session 04A - Backend source root (implemented)
 
@@ -123,6 +123,16 @@ Preserved: routes, response shapes/messages/statuses, middleware order, active-e
 Verification: backend typecheck, build from an absent dist, all 102 database-free tests and frontend build pass (existing bundle warning). Seven new tests cover controller/service boundaries and successful mounted login/register. The sixteen existing auth cases also pass against the pre-extraction HEAD controller via a temporary external adapter. Existing isolated startup/import cases pass; clean output has fifteen runtime JS files and no stale auth controller/test/env copies. No real DB, live HTTP/proxy, browser or nodemon-watch check in this iteration. No commit or push performed.
 
 Proposed commit: `refactor(auth): isolate legacy authentication module`. Next scoped iteration: User module extraction with behavior parity, to be reviewed separately.
+
+### Session 04C - User module boundaries (implemented)
+
+Move the User model into src/modules/users/users.model.ts and split existing account operations into users.service.ts, users.controller.ts and users.routes.ts. The controller receives the stateless service, narrows legacy req.auth and handles HTTP responses/errors/logging. The service receives an unknown actor ID and profile input, directly uses Mongoose, and has no Express/Auth dependency. The root router mounts /users with the existing token middleware passed to its route factory; token/admin gates remain route-specific. Auth and tests import the moved User model. Remove old User model/controller sources without compatibility shims.
+
+Preserved: model name Users, collection users, schema/indexes/hooks/virtuals/hashing; API messages/envelopes; listing admin restriction; self actor selection; partial PATCH/PUT and update allowlist; separate password/profile writes; deleted/suspended account behavior; status-only soft deletion; raw errors and listing-error logging. No request validation, account-state hardening, DTO, atomic update or account-facts helper is introduced. Scripts/dependencies/compiler options/env/frontend remain unchanged.
+
+Verification: typecheck, build from an absent dist and all 112 database-free tests pass; frontend build passes with the existing chunk warning. Ten new cases cover controller/service boundaries and mounted self routes, alongside existing guest/admin tests. All eighteen User regressions pass against the pre-extraction HEAD controller through an external adapter. User model source differs only in its filename header; clean output has seventeen runtime files with no stale User modules/test/env copies. Isolated startup/import tests pass. No real DB, live HTTP/proxy, browser or nodemon-watch check in this iteration. No commit or push performed.
+
+Proposed commit: `refactor(users): extract account module boundaries`. Event/history module extraction is the next separately reviewed structural step.
 
 ## P4 - Testing infrastructure, ESLint, Prettier and CI
 

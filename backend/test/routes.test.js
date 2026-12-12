@@ -9,7 +9,7 @@ const test = require('node:test');
 const jwt = require('jsonwebtoken');
 const Event = require('../dist/app/models/events');
 const History = require('../dist/app/models/eventHistory');
-const User = require('../dist/app/models/users');
+const User = require('../dist/modules/users/users.model');
 const signingSecret = 'router-test-only-secret-of-at-least-32-bytes';
 const router = require('../dist/app/routers')({ JWT_SECRET: signingSecret });
 
@@ -117,6 +117,57 @@ test('admin listing and history still reach their handlers after authentication'
     assert.deepEqual((await dispatch('GET', '/events/synthetic/history', { headers: bearer(true) })).body.history, []);
 });
 
+test('mounted self-profile read uses the token actor and keeps its response contract', async context => {
+    prepare(context);
+    const user = new User({ email: 'student@example.invalid' });
+    context.mock.method(User, 'findById', async id => {
+        assert.equal(id, 'synthetic-user');
+        return user;
+    });
+    const result = await dispatch('GET', '/users/me', { headers: bearer() });
+    assert.equal(result.status, 200);
+    assert.equal(result.body.data.id, user._id.toString());
+    assert.equal(result.body.success, true);
+    assert.equal('message' in result.body, false);
+});
+
+test('mounted PATCH and PUT retain the same self-update allowlist and actor', async context => {
+    prepare(context);
+    const user = new User({ email: 'student@example.invalid', firstName: 'Changed' });
+    const update = context.mock.method(User, 'findByIdAndUpdate', async (id, changes, options) => {
+        assert.equal(id, 'synthetic-user');
+        assert.deepEqual(changes, { $set: { firstName: 'Changed' } });
+        assert.deepEqual(options, { new: true, runValidators: true });
+        return user;
+    });
+    for (const method of ['PATCH', 'PUT']) {
+        const result = await dispatch(method, '/users/me', {
+            headers: bearer(), body: { firstName: 'Changed', id: 'other-user', admin: true }
+        });
+        assert.equal(result.status, 200);
+        assert.equal(result.body.message, 'User updated successfully');
+        assert.equal(result.body.data.firstName, 'Changed');
+        assert.equal(result.body.data.admin, false);
+    }
+    assert.equal(update.mock.callCount(), 2);
+});
+
+test('mounted self deletion retains its status-only update and response', async context => {
+    prepare(context);
+    const user = new User({ email: 'student@example.invalid', status: 'deleted' });
+    context.mock.method(User, 'findByIdAndUpdate', async (id, changes, options) => {
+        assert.equal(id, 'synthetic-user');
+        assert.equal(changes.$set.status, 'deleted');
+        assert.ok(changes.$set.updated instanceof Date);
+        assert.deepEqual(options, { new: true });
+        return user;
+    });
+    const result = await dispatch('DELETE', '/users/me', { headers: bearer() });
+    assert.equal(result.status, 200);
+    assert.equal(result.body.message, 'User deleted successfully');
+    assert.equal(result.body.data.status, 'deleted');
+});
+
 test('authenticated Event creation attaches the token actor and reaches the audit write', async context => {
     prepare(context);
     const event = new Event({ title: 'Synthetic event' });
@@ -132,4 +183,6 @@ test('unmatched routes and methods still fall through to the application 404 han
     prepare(context);
     assert.equal((await dispatch('GET', '/not-a-route')).passedThrough, true);
     assert.equal((await dispatch('PUT', '/events/synthetic')).passedThrough, true);
+    assert.equal((await dispatch('GET', '/users/not-a-route')).passedThrough, true);
+    assert.equal((await dispatch('POST', '/users/me')).passedThrough, true);
 });
