@@ -74,13 +74,20 @@ From `backend/`, use `npm ci`, privately create `.env` from `.env.example` if ab
 
 | Script | Current behavior |
 | --- | --- |
-| `npm run build` | `tsc -p tsconfig.json`, emits runtime files into dist |
+| `npm run clean` | Removes only this package's generated dist directory using node:fs |
+| `npm run build` | Cleans dist, then runs `tsc -p tsconfig.json` to emit runtime files |
 | `npm run typecheck` | `tsc -p tsconfig.json --noEmit` |
 | `npm start` | `node dist/server.js`; run build first |
 | `npm run dev` | nodemon watches src/**/*.ts, runs build then start |
 | `npm test` | pretest builds, then `node --test` runs 214 database-free tests |
 
 Production-style local startup: `npm run build` followed by `npm start`. Keep the working directory at backend/; .env is not copied into dist. Development builds require development dependencies installed. Current local runtime observed: Node 22.19.0; Mongoose lockfile engine minimum is 20.19.0.
+
+Session 05A.1 adds clean-before-build through scripts/clean.cjs, anchored to the backend package rather than the caller's working directory. Failed compilation leaves no previous build to start; npm start still requires a successful build. npm test and nodemon rebuilds use the same build command. CommonJS, TypeScript settings and application behavior are unchanged.
+
+Unused direct dependencies morgan/uuid and @types/morgan are removed. Nodemon and the test-only direct use of http-errors belong to devDependencies. The unused direct @types/http-errors declaration is removed; Express types still require it transitively. Express also retains http-errors as a runtime dependency. Debug remains required by startup. Retained package versions are unchanged; the lockfile loses eight package entries. ESLint/Prettier, integration infrastructure and CI remain subsequent P4 steps.
+
+05A.1 verification: npm ci, backend typecheck/clean builds/all 214 database-free tests and frontend build pass. Clean builds remove a synthetic stale artifact and emit exactly 34 runtime files; cleanup also succeeds repeatedly from another working directory with absent output. The existing MapLibre bundle warning remains. No real database, live HTTP/proxy, browser or nodemon-watch check was performed.
 
 | Current variable | Behavior |
 | --- | --- |

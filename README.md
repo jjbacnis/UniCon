@@ -92,6 +92,8 @@ npm run build
 npm test
 ```
 
+Session 05A.1 adds `npm run clean` in backend and makes every backend build remove its own generated dist before compilation. Unused Morgan/UUID dependencies are removed; nodemon and the direct test dependency http-errors move to development tooling. Runtime/module/compiler versions remain unchanged. Lint/format, isolated integration tests and CI remain subsequent P4 steps.
+
 The 214 tests include eleven configuration/import checks, nine isolated startup cases, three mocked connector checks, ten model/controller checks, sixteen auth/middleware cases, eighteen User-controller cases, fifteen Event-controller cases, nineteen routing cases, six auth and seven User service/controller boundary cases, eleven Event/audit boundary cases, thirty-six in-memory HTTP/error/privacy cases, eight logging/lifecycle cases, nine auth-validation cases, eight User-validation cases, ten Event-validation cases, eight claims/account-policy cases, two Event behavior cases, five DTO mapper cases, and three coordinate checks. They use synthetic config, mocked database operations and isolated children; none connect to MongoDB or read actual .env values. Auth settings are passed explicitly; startup tests stub dotenv/network effects. npm test builds first through pretest. These checks do not establish full API/security compliance.
 
 ```sh

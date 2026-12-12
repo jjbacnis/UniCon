@@ -231,7 +231,19 @@ Remaining accepted limits: password authentication/localStorage and client-only 
 - Tests: run existing regression suites, prove guard failure paths, test workflow equivalent commands; fake email adapter contract ready for P5.
 - Risks: .env import side effects, shared test cleanup, Mongo service without replica set, overlapping runners and unjustified dependencies.
 - Academic: G7, T1-T3; supports every later phase.
-- Small sessions / commits: 4A isolated tests/helpers (`test: establish guarded backend integration infrastructure`); 4B ESLint/Prettier without unrelated reformats; 4C CI (`ci: verify both applications with isolated tests`).
+- Owner-approved Session 05 sequence: **05A.1** clean build/dependency cleanup; **05A.2** ESLint/Prettier with explicit, reproducible formatting scope; **05B.1** guarded integration infrastructure; **05B.2** minimal persistence/transaction smoke tests; **05C** GitHub Actions. Five independently reviewable commits; no commit/push or advancement to the next step without owner authorization. Frontend test tooling and the fake email adapter remain P7 and P5 respectively.
+
+### Session 05A.1 - Build and dependency cleanup
+
+Implementation: backend scripts/clean.cjs removes only backend/dist using built-in node:fs and a script-relative path. Build runs clean before tsc, including pretest and nodemon rebuilds. CommonJS, strict TypeScript, compile-then-run, source structure and HTTP/security behavior remain unchanged. npm start still needs a successful build; failed compilation cannot leave an older dist to run.
+
+Remove unused morgan, uuid and @types/morgan; move nodemon and the test-only direct http-errors dependency to devDependencies. Remove direct @types/http-errors while retaining the transitive Express type dependency. Debug remains used by startup; http-errors remains in the runtime tree through Express. No added packages or retained package version changes; lockfile package entries decrease from 153 to 145 (including the root entry).
+
+Verification: backend npm ci, strict typecheck, clean builds and all 214 database-free tests pass; frontend production build passes with the existing MapLibre chunk-size warning. A synthetic obsolete nested dist file is removed before compilation; all 34 generated files match the TS runtime source paths, with no tests/env copies. Cleanup succeeds twice from an unrelated working directory, including absent output, without changing the startup source. Retained lockfile entries change only dev classification (26 entries); versions/resolved URLs/integrities remain unchanged. No database, live HTTP/proxy, browser or nodemon watch/restart check was performed. No commit/push or 05A.2 continuation.
+
+Subsequent approved constraints: 05B uses one temporary Docker replica set per run with loopback/dynamic port, verified container ownership/mapping, bounded timeouts and no persistent volumes or application environment fallback. Each independent test owns a unique temporary database and its fixtures, uses before/after cleanup and independent process/connection/application context without concurrent default-connection switching. Temporary database names are allowed only within the confirmed run-owned container; verify isolation with identical unique fixture values in two contexts. Do not refactor all models or add an overlapping test framework. 05C pins the current runtime in .nvmrc, documents npm, pins actions to full commit SHAs, uses contents: read, persist-credentials: false and job timeouts. No pull_request_target, application secrets or deployment; closing P4 requires a successful real Actions run after an authorized push.
+
+Proposed commit: `chore(backend): clean build output and remove unused dependencies`.
 
 ## P5 - Institutions, Email OTP and JWT sessions
 
