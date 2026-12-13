@@ -68,6 +68,21 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
 }
 
 async function main() {
+  const directory = resolve(root, 'test/integration');
+  const available = readdirSync(directory)
+    .filter((file) => file.endsWith('.test.cjs'))
+    .sort();
+  const reverse = process.argv[2] === '--reverse';
+  const requested = process.argv.slice(reverse ? 3 : 2);
+  if (
+    requested.some((file) => !available.includes(file)) ||
+    new Set(requested).size !== requested.length
+  ) {
+    throw new Error('Select only unique integration test basenames from test/integration');
+  }
+  const files = requested.length ? requested : available;
+  if (!files.length) throw new Error('No integration test files selected');
+  if (reverse) files.reverse();
   host = JSON.parse(docker(['context', 'inspect', '--format', '{{json .Endpoints.docker.Host}}']));
   if (!/^unix:\/\/\//.test(host))
     throw new Error('Integration tests require a local Unix-socket Docker daemon');
@@ -141,32 +156,44 @@ async function main() {
   }
   if (!ready) throw new Error('Integration replica set did not become ready within 40 seconds');
   verifyContainer(run);
-  const directory = resolve(root, 'test/integration');
-  const files = readdirSync(directory)
-    .filter((file) => file.endsWith('.test.cjs'))
-    .sort();
-  if (!files.length) throw new Error('No integration test files selected');
   // node:test's default file-level process isolation keeps Mongoose globals independent.
-  const code = await new Promise((resolveCode) => {
-    child = spawn(process.execPath, ['--test', ...files.map((file) => resolve(directory, file))], {
-      cwd: root,
-      env: { ...childEnvironment(), NODE_ENV: 'test', UNICON_INTEGRATION_RUN: JSON.stringify(run) },
-      stdio: 'inherit',
-      detached: true,
+  // The CLI sorts files itself; separate invocations enforce reverse order on this same container.
+  const batches = reverse ? files.map((file) => [file]) : [files];
+  const testDeadline = Date.now() + 90000;
+  for (const batch of batches) {
+    const remaining = testDeadline - Date.now();
+    if (remaining <= 0) throw new Error('Integration tests exceeded the 90-second timeout');
+    const code = await new Promise((resolveCode) => {
+      child = spawn(
+        process.execPath,
+        ['--test', ...batch.map((file) => resolve(directory, file))],
+        {
+          cwd: root,
+          env: {
+            ...childEnvironment(),
+            NODE_ENV: 'test',
+            UNICON_INTEGRATION_RUN: JSON.stringify(run),
+          },
+          stdio: 'inherit',
+          detached: true,
+        },
+      );
+      processGroup = child.pid;
+      const timer = setTimeout(stopTests, remaining);
+      child.once('error', () => {
+        clearTimeout(timer);
+        resolveCode(1);
+      });
+      child.once('exit', (status) => {
+        clearTimeout(timer);
+        child = undefined;
+        resolveCode(status === 0 ? 0 : 1);
+      });
     });
-    processGroup = child.pid;
-    const timer = setTimeout(stopTests, 90000);
-    child.once('error', () => {
-      clearTimeout(timer);
-      resolveCode(1);
-    });
-    child.once('exit', (status) => {
-      clearTimeout(timer);
-      child = undefined;
-      resolveCode(status === 0 ? 0 : 1);
-    });
-  });
-  if (code !== 0) throw new Error('Integration tests failed or exceeded the 90-second timeout');
+    if (code !== 0) throw new Error('Integration tests failed or exceeded the 90-second timeout');
+    stopTests();
+    processGroup = undefined;
+  }
 }
 
 main()

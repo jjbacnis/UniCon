@@ -271,6 +271,16 @@ Verification: all 218 database-free cases, backend lint/format/typecheck/clean b
 
 Proposed commit: `test: add guarded isolated MongoDB test infrastructure`.
 
+### Session 05B.2 - Minimal integration smoke suite
+
+Three independently set up node:test files add Event persistence/fresh hydration, infrastructure-only commit/rollback and real loopback HTTP -> DB -> exact public DTO checks to the existing isolation scenario. Each owns its own process/database/fixtures and existing before/after cleanup. Transactions use only a temporary probe collection, rollback both insert/update on a synthetic error, retain committed data and close the session in finally. Existing Event/history services remain non-atomic. HTTP uses createApplication on an ephemeral loopback port, bounded native fetch and after-hook server cleanup; the public response excludes identity/internal fields, while authenticated detail rejects guests with private no-store. No password-auth expansion or new business functionality.
+
+Runner adds allowlisted basename selection and --reverse. Unsafe selectors/Node options/duplicates are rejected before Docker; a new database-free CLI regression also proves missing Docker fails without an application environment fallback. Reverse mode runs one file per native CLI invocation to avoid its internal file sorting, retaining one container and one total 90-second subprocess budget. Default full-suite process concurrency remains. The three new tests join the explicit formatting lists; no dependencies/lockfiles, model, application source/config, module/runtime or frontend changes. CI remains 05C.
+
+Verification: backend lint/format/typecheck/clean build and 219 database-free tests pass; four integration scenarios pass together, the three new scenarios individually, and all four in confirmed reverse order (transactions -> persistence -> isolation -> HTTP) on one container. The subsequent normal run on a fresh container passes again. Frontend lint/format/build pass with the existing MapLibre warning; no residual integration containers. Scope includes real local HTTP reads but no browser/proxy/watch, Atlas/production, real email or application-level transaction/audit claim. No commit/push or automatic 05C continuation; P4 closure still requires the separately authorized successful real GitHub Actions run.
+
+Proposed commit: `test: verify persistence and transaction infrastructure`.
+
 ## P5 - Institutions, Email OTP and JWT sessions
 
 - Objective / priority: establish new identity/session foundation before Event business logic; **Critical** for selected product direction.

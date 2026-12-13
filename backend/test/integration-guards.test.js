@@ -164,3 +164,31 @@ test('missing run and failed container verification prevent context connection a
     assert.equal(result.stdout.includes('application-environment.invalid'), false);
   }
 });
+
+test('integration CLI rejects arbitrary paths and missing Docker without an environment fallback', () => {
+  const script = resolve(__dirname, '../scripts/test-integration.cjs');
+  for (const args of [
+    ['../support/isolation-worker.cjs'],
+    ['--test-isolation=none'],
+    ['http-dto.test.cjs', 'http-dto.test.cjs'],
+    [],
+  ]) {
+    const result = spawnSync(process.execPath, [script, ...args], {
+      encoding: 'utf8',
+      timeout: 5000,
+      env: {
+        PATH: '/nonexistent',
+        MONGODB_URI: 'mongodb+srv://forbidden-environment.invalid/unicon',
+      },
+    });
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(
+      result.stderr,
+      args.length
+        ? /Select only unique integration test basenames/
+        : /Integration Docker operation failed/,
+    );
+    assert.equal(result.stderr.includes('forbidden-environment.invalid'), false);
+    assert.equal(result.stdout.includes('Integration container'), false);
+  }
+});
