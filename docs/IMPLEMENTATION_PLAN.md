@@ -259,6 +259,18 @@ Verification: fresh npm ci in both apps, lint with zero warnings and explicit fo
 
 Proposed commit: `chore: add scoped lint and formatting checks`.
 
+### Session 05B.1 - Guarded isolated integration infrastructure
+
+Implemented: explicit node:test discovery for database-free versus Docker-backed suites. The ordinary runner selects test/*.test.js, strips application environment and preloads a real Mongoose/socket deny guard. Four added database-free tests validate temporary names, live-container inspection data, pre-connect/fixture rejection and the socket guard; the existing 214 tests are retained.
+
+Integration runner owns one local MongoDB 8.0.17 replica set per run, pinned to official multi-platform image digest sha256:9814652e33f0cf8b9fddea8b46dfc9d8e19b130dcfdd7b510ca58bb0d40c8b71. Explicit prior image pull, no automatic pull, no remote daemon/application env/Atlas fallback. Random container name/label, loopback dynamic port, verified ID/image/mapping, tmpfs only (1 GiB data + 32 MiB config), 1 GiB container limit/256 MiB WiredTiger cache and bounded command/readiness/test/cleanup phases. directConnection=true handles the single published endpoint; production environment validation stays unchanged.
+
+useTestDatabase registers before/after hooks owning one default Mongoose connection, createApplication and strict unicon_it_<runId>_<testId> database per isolated process. Cleanup revalidates the container, exact name and database ownership marker before dropping only its database and disconnecting. No model rewrites/new framework/dependencies or shared mutable test database. One infrastructure scenario runs two separate processes with identical unique email/qrToken fixtures, verifies uniqueness within each, then verifies mutation/drop in one cannot affect the other. Future standalone scenarios use separate node:test files/contexts and independent fixtures; persistence/transaction/HTTP smoke remains 05B.2.
+
+Verification: all 218 database-free cases, backend lint/format/typecheck/clean build and real Docker isolation pass. Temporary intentional-failure probe proves after-hook database removal/disconnection and finally container removal; SIGTERM probe proves interrupted-run removal. No integration containers remain. Frontend lint/format/build pass with the existing MapLibre warning. No production/Atlas, real email, browser/live HTTP or transaction claims. No dependency/lockfile or application/model/config changes. New helper/runner/test files are added to the literal formatting lists; no existing-code reformat. SIGKILL/host/daemon failure remains a documented cleanup limitation. No commit/push or 05B.2 continuation.
+
+Proposed commit: `test: add guarded isolated MongoDB test infrastructure`.
+
 ## P5 - Institutions, Email OTP and JWT sessions
 
 - Objective / priority: establish new identity/session foundation before Event business logic; **Critical** for selected product direction.

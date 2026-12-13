@@ -10,10 +10,12 @@
     "start": "node dist/server.js",
     "dev": "nodemon --watch src --ext ts --exec \"npm run build && npm start\"",
     "pretest": "npm run build",
-    "test": "node --test",
+    "test": "node scripts/test-unit.cjs",
     "lint": "eslint . --max-warnings=0",
-    "format": "prettier --write eslint.config.cjs .prettierrc.json package.json scripts/clean.cjs",
-    "format:check": "prettier --check eslint.config.cjs .prettierrc.json package.json scripts/clean.cjs"
+    "format": "prettier --write eslint.config.cjs .prettierrc.json package.json scripts/clean.cjs scripts/test-unit.cjs scripts/test-integration.cjs test/support/docker.cjs test/support/no-network.cjs test/support/database.cjs test/support/isolation-worker.cjs test/integration/isolation.test.cjs test/integration-guards.test.js",
+    "format:check": "prettier --check eslint.config.cjs .prettierrc.json package.json scripts/clean.cjs scripts/test-unit.cjs scripts/test-integration.cjs test/support/docker.cjs test/support/no-network.cjs test/support/database.cjs test/support/isolation-worker.cjs test/integration/isolation.test.cjs test/integration-guards.test.js",
+    "pretest:integration": "npm run build",
+    "test:integration": "node scripts/test-integration.cjs"
   },
   "keywords": [],
   "author": "",
