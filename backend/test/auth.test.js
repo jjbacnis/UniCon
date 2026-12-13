@@ -152,7 +152,7 @@ test('independent auth instances use only their supplied secret', async context 
     assert.equal(request.auth.id, accountId);
     const result = await invoke(otherValidateToken, { headers: request.headers });
     assert.equal(result.error.status, 401);
-    assert.equal(result.error.message, 'Invalid or expired token');
+    assert.equal(result.error.message, 'Invalid access token');
 });
 
 test('token middleware rejects missing or non-Bearer authorization headers', async context => {
@@ -181,14 +181,15 @@ for (const scenario of ['malformed', 'expired', 'wrong secret', 'wrong algorithm
     test(`token middleware rejects a ${scenario} token`, async context => {
         const auth = loadAuth(context);
         const token = scenario === 'malformed' ? 'invalid-token' : jwt.sign(
-            { id: 'synthetic-user' },
+            { ...claims, ...(scenario === 'expired' ? { iat: Math.floor(Date.now() / 1000) - 120 } : {}) },
             scenario === 'wrong secret' ? 'incorrect-test-secret' : signingSecret,
-            { algorithm: scenario === 'wrong algorithm' ? 'HS384' : 'HS256', expiresIn: scenario === 'expired' ? -1 : 60 }
+            { algorithm: scenario === 'wrong algorithm' ? 'HS384' : 'HS256', expiresIn: scenario === 'expired' ? 1 : 60 }
         );
         const request = { headers: { authorization: `Bearer ${token}` } };
         const result = await invoke(auth.validateToken, request);
         assert.equal(result.error.status, 401);
-        assert.equal(result.error.message, 'Invalid or expired token');
+        assert.equal(result.error.errorCode, scenario === 'malformed' ? 'ACCESS_TOKEN_MALFORMED'
+            : scenario === 'expired' ? 'ACCESS_TOKEN_EXPIRED' : 'ACCESS_TOKEN_INVALID');
         assert.equal(result.nextCalls, 1);
         assert.equal(request.auth, undefined);
     });
@@ -215,7 +216,7 @@ test('signed string and incomplete payloads are rejected before an actor is atta
         const token = jwt.sign(payload, signingSecret, { algorithm: 'HS256' });
         const request = { headers: { authorization: `Bearer ${token}` } };
         const result = await invoke(auth.validateToken, request);
-        assert.equal(result.error.errorCode, 'INVALID_TOKEN');
+        assert.equal(result.error.errorCode, 'ACCESS_TOKEN_MALFORMED');
         assert.equal(request.auth, undefined);
         assert.equal(request.actor, undefined);
     }

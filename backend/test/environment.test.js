@@ -11,7 +11,10 @@ const { spawnSync } = require('node:child_process');
 const path = require('node:path');
 const { parseEnvironment, EnvironmentError } = require('../dist/config/environment');
 
+const { authenticationEnvironment } = require('./support/authentication-config.cjs');
+
 const valid = {
+    ...authenticationEnvironment(),
     NODE_ENV: 'test',
     MONGODB_URI: 'mongodb://test.invalid/unicon_test',
     MONGODB_DATABASE_NAME: 'unicon_test',
@@ -21,7 +24,12 @@ const valid = {
 test('parser is independent of process.env, ignores unrelated keys and does not mutate input', () => {
     const input = Object.freeze({ ...valid, UNRELATED: 'ignored' });
     const output = parseEnvironment(input);
-    assert.deepEqual(output, { ...valid, PORT: 3000 });
+    assert.equal(output.PORT, 3000);
+    for (const field of ['NODE_ENV', 'MONGODB_URI', 'MONGODB_DATABASE_NAME', 'JWT_SECRET']) {
+        assert.equal(output[field], valid[field]);
+    }
+    assert.deepEqual(Object.keys(output).sort(),
+        ['JWT_SECRET', 'MONGODB_DATABASE_NAME', 'MONGODB_URI', 'NODE_ENV', 'PORT', 'authentication']);
     assert.equal(Object.isFrozen(output), true);
     assert.equal(Object.hasOwn(input, 'PORT'), false);
 });
@@ -30,7 +38,7 @@ for (const [NODE_ENV, MONGODB_DATABASE_NAME] of [
     ['development', 'unicon_dev'], ['test', 'unicon_test'], ['production', 'unicon']
 ]) {
     test(`accepts ${NODE_ENV} only with its assigned database`, () => {
-        assert.equal(parseEnvironment({ ...valid, NODE_ENV, MONGODB_DATABASE_NAME,
+        assert.equal(parseEnvironment({ ...valid, ...authenticationEnvironment({ NODE_ENV }), MONGODB_DATABASE_NAME,
             MONGODB_URI: 'mongodb+srv://cluster.invalid/' }).MONGODB_DATABASE_NAME,
         MONGODB_DATABASE_NAME);
         for (const other of ['unicon_dev', 'unicon_test', 'unicon']) {

@@ -5,7 +5,7 @@
  */
 
 import type { ErrorRequestHandler } from 'express';
-import { ApplicationError, normalizeError } from '../shared/errors';
+import { ApplicationError, normalizeError, type ApiErrorDTO } from '../shared/errors';
 import type {} from './request-context';
 
 /** Installed immediately after body parsers, before routes can supply lookalike errors. */
@@ -13,7 +13,7 @@ export const bodyParserErrorHandler: ErrorRequestHandler = (error: unknown, req,
     if (error instanceof Error && 'type' in error) {
         switch (error.type) {
             case 'entity.parse.failed':
-                return next(new ApplicationError(error instanceof SyntaxError ? 'INVALID_JSON' : 'INVALID_INPUT'));
+                return next(new ApplicationError(error instanceof SyntaxError ? 'INVALID_JSON' : 'VALIDATION_ERROR'));
             case 'entity.too.large':
             case 'parameters.too.many':
                 return next(new ApplicationError('PAYLOAD_TOO_LARGE'));
@@ -24,7 +24,7 @@ export const bodyParserErrorHandler: ErrorRequestHandler = (error: unknown, req,
                 return next(new ApplicationError('REQUEST_ABORTED'));
             case 'request.size.invalid':
             case 'querystring.parse.rangeError':
-                return next(new ApplicationError('INVALID_INPUT'));
+                return next(new ApplicationError('VALIDATION_ERROR'));
         }
     }
     next(error);
@@ -38,5 +38,9 @@ export const errorHandler: ErrorRequestHandler = (error: unknown, req, res, _nex
         res.destroy();
         return;
     }
-    res.status(safeError.status).json({ success: false, message: safeError.message });
+    if (safeError.retryAfterSeconds !== undefined) {
+        res.setHeader('Retry-After', String(safeError.retryAfterSeconds));
+    }
+    const body: ApiErrorDTO = { success: false, code: safeError.errorCode, message: safeError.message };
+    res.status(safeError.status).json(body);
 };

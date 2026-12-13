@@ -11,7 +11,10 @@ const mongoose = require('mongoose');
 const connectDatabase = require('../dist/config/db');
 const { parseEnvironment } = require('../dist/config/environment');
 
+const { authenticationEnvironment } = require('./support/authentication-config.cjs');
+
 const config = parseEnvironment({
+    ...authenticationEnvironment(),
     NODE_ENV: 'test', MONGODB_URI: 'mongodb://test.invalid/',
     MONGODB_DATABASE_NAME: 'unicon_test', JWT_SECRET: 'synthetic-test-secret-of-32-bytes!'
 });

@@ -6,6 +6,9 @@
 
 import { z } from 'zod';
 import { ConnectionString } from 'mongodb-connection-string-url';
+import { parseAuthenticationSettings, type AuthenticationSettings } from './authentication';
+import { EnvironmentError } from './configuration-error';
+export { EnvironmentError } from './configuration-error';
 
 const databaseNames = {
     development: 'unicon_dev',
@@ -22,7 +25,7 @@ const environmentSchema = z.object({
     JWT_SECRET: z.string().refine(secret => Buffer.byteLength(secret, 'utf8') >= 32)
 });
 
-export type Environment = Readonly<z.output<typeof environmentSchema>>;
+export type Environment = Readonly<z.output<typeof environmentSchema> & { authentication: AuthenticationSettings }>;
 
 const fieldRequirements: Record<string, string> = {
     NODE_ENV: 'NODE_ENV is required: development, test or production',
@@ -31,14 +34,6 @@ const fieldRequirements: Record<string, string> = {
     MONGODB_DATABASE_NAME: 'MONGODB_DATABASE_NAME is required and must be a string',
     JWT_SECRET: 'JWT_SECRET is required and must contain at least 32 UTF-8 bytes'
 };
-
-/** Never retain raw Zod/URI errors: their inputs or messages may contain credentials. */
-export class EnvironmentError extends Error {
-    constructor(message: string) {
-        super(`Invalid environment configuration: ${message}`);
-        this.name = 'EnvironmentError';
-    }
-}
 
 /** Only the startup boundary supplies process.env; tests pass explicit synthetic inputs. */
 export function parseEnvironment(variables: Record<string, unknown>): Environment {
@@ -68,5 +63,6 @@ export function parseEnvironment(variables: Record<string, unknown>): Environmen
         throw new EnvironmentError('MONGODB_URI database does not match MONGODB_DATABASE_NAME');
     }
 
-    return Object.freeze(environment);
+    return Object.freeze({ ...environment, authentication:
+        parseAuthenticationSettings(variables, environment.NODE_ENV, environment.JWT_SECRET) });
 }

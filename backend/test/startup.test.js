@@ -12,7 +12,10 @@ const path = require('node:path');
 const test = require('node:test');
 
 const backendDirectory = path.resolve(__dirname, '..');
+const { authenticationEnvironment } = require('./support/authentication-config.cjs');
+
 const syntheticEnvironment = {
+    ...authenticationEnvironment(),
     NODE_ENV: 'test', PORT: '4321',
     MONGODB_URI: 'mongodb://test.invalid/unicon_test',
     MONGODB_DATABASE_NAME: 'unicon_test',
@@ -109,6 +112,10 @@ for (const [label, overrides, expectedField] of [
     ['missing NODE_ENV', { NODE_ENV: undefined }, 'NODE_ENV'],
     ['production database in development', { NODE_ENV: 'development', MONGODB_DATABASE_NAME: 'unicon' }, 'MONGODB_DATABASE_NAME'],
     ['URI database mismatch', { MONGODB_URI: 'mongodb://sensitive-user:sensitive-password@test.invalid/unicon' }, 'MONGODB_URI'],
+    ['missing OTP key ring', { OTP_KEYS_JSON: undefined }, 'OTP_KEYS_JSON'],
+    ['invalid refresh key ring', { REFRESH_KEYS_JSON: '{bad' }, 'REFRESH_KEYS_JSON'],
+    ['missing pseudonym key', { RATE_LIMIT_KEY: undefined }, 'RATE_LIMIT_KEY'],
+    ['unsafe origin', { API_ORIGIN: 'http://untrusted.invalid' }, 'origins'],
     ['invalid port', { PORT: '65536' }, 'PORT'],
     ['short secret', { JWT_SECRET: 'sensitive-short-secret' }, 'JWT_SECRET'],
     ['legacy-only configuration', { MONGODB_URI: undefined, JWT_SECRET: undefined,

@@ -130,8 +130,8 @@ test('arbitrary method strings cannot carry sensitive values into request logs',
 
 test('known parser categories map only at the parser boundary, never by arbitrary status/message', () => {
     for (const [type, status, code] of [
-        ['request.size.invalid', 400, 'INVALID_INPUT'],
-        ['querystring.parse.rangeError', 400, 'INVALID_INPUT'],
+        ['request.size.invalid', 400, 'VALIDATION_ERROR'],
+        ['querystring.parse.rangeError', 400, 'VALIDATION_ERROR'],
         ['parameters.too.many', 413, 'PAYLOAD_TOO_LARGE'],
         ['stream.not.readable', 500, 'INTERNAL_ERROR']
     ]) {

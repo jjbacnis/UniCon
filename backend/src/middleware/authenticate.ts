@@ -24,14 +24,31 @@ function createAuthenticate(
         if (!authorization || !authorization.startsWith('Bearer ')) {
             return next(new ApplicationError('AUTHENTICATION_REQUIRED'));
         }
-        let decoded: unknown;
+        const token = authorization.slice(7);
+        // Decode is only a bounded syntax check; it never supplies authenticated request context.
         try {
-            decoded = jwt.verify(authorization.slice(7), JWT_SECRET, { algorithms: ['HS256'] });
-        } catch {
-            return next(new ApplicationError('INVALID_TOKEN'));
+            if (token.length > 8192 || !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token)
+                || jwt.decode(token, { complete: true }) === null) {
+                return next(new ApplicationError('ACCESS_TOKEN_MALFORMED'));
+            }
+        } catch { return next(new ApplicationError('ACCESS_TOKEN_MALFORMED')); }
+        let decoded: unknown;
+        let expired = false;
+        try {
+            decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
+        } catch (error) {
+            if (!(error instanceof jwt.TokenExpiredError)) {
+                return next(new ApplicationError('ACCESS_TOKEN_INVALID'));
+            }
+            // Expired classification requires the genuine signature/algorithm and valid claims.
+            try {
+                decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'], ignoreExpiration: true });
+                expired = true;
+            } catch { return next(new ApplicationError('ACCESS_TOKEN_INVALID')); }
         }
         const parsed = authClaimsSchema.safeParse(decoded);
-        if (!parsed.success) return next(new ApplicationError('INVALID_TOKEN'));
+        if (!parsed.success) return next(new ApplicationError('ACCESS_TOKEN_MALFORMED'));
+        if (expired) return next(new ApplicationError('ACCESS_TOKEN_EXPIRED'));
         req.auth = parsed.data;
         try {
             req.actor = requireActiveAccount(await loadAccount(parsed.data.id));

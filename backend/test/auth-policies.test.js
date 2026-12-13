@@ -62,13 +62,13 @@ test('verified malformed claims never reach account lookup and stale request con
         req.auth = claims;
         req.actor = account;
         const error = await invoke(authenticate, req);
-        assert.equal(error.errorCode, 'INVALID_TOKEN');
+        assert.equal(error.errorCode, 'ACCESS_TOKEN_MALFORMED');
         assert.equal(req.auth, undefined);
         assert.equal(req.actor, undefined);
         assert.equal(error.cause, undefined);
         assert.equal(error.issues, undefined);
     }
-    assert.equal((await invoke(authenticate, requestFor(claims, { noTimestamp: true }))).errorCode, 'INVALID_TOKEN');
+    assert.equal((await invoke(authenticate, requestFor(claims, { noTimestamp: true }))).errorCode, 'ACCESS_TOKEN_MALFORMED');
     assert.equal(lookups, 0);
 });
 

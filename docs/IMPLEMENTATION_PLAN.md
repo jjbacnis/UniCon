@@ -347,7 +347,7 @@ Every iteration below has the same mandatory baseline: reviewed dependent decisi
 
 Each iteration specifies its objective, scope, dependencies, expected files, decisions/tasks, exclusions, unit/integration tests, acceptance, security, commit scope and additional DoD. Paths below are planned, relative to backend/ unless prefixed docs/; create files only as justified.
 
-### 06A.1 - Contracts and security configuration foundation
+### 06A.1 - Contracts and security configuration foundation (implemented)
 
 - Objective: freeze the first reviewed contracts and typed policy/configuration surface before building dependent services.
 - Scope: stable auth browser DTO/schema/OpenAPI skeleton; approved JWT/OTP/pseudonym/Resend and independent versioned refresh signing-key settings, initial policy constants, origin/proxy/email settings and safe error-code mapping. No Institution HTTP operation or refresh model/rotation implementation.
@@ -362,6 +362,10 @@ Each iteration specifies its objective, scope, dependencies, expected files, dec
 - Security: independent JWT/OTP/pseudonym/refresh signing secrets; production cannot select Fake; no environment reads in services.
 - Commit scope: `feat(config): define reviewed authentication security contracts`.
 - DoD: shared baseline plus reviewed OpenAPI/error migration; no P5 route is mounted.
+
+06A.1 implementation evidence: pure config/authentication.ts and authentication-policies.ts extend startup validation without global env reads or import side effects; missing required keys fail before DB/HTTP setup. Immutable typed settings retain approved defaults and reject unsafe key/origin/proxy/policy combinations. Future OTP schemas/DTOs are separate/unmounted; OpenAPI marks all P5 contracts planned. Error responses expose safe code, use canonical VALIDATION_ERROR and distinguish malformed/invalid/genuine-expired legacy tokens without changing legacy claims/issuance. Existing factories still capture only needed legacy JWT settings; P5 consumers arrive in their own iterations. No models, handlers/routes, provider calls, CORS/cookie enforcement, Helmet or legacy removal. Package changes only extend both literal formatting lists; dependencies/lockfiles/CI unchanged.
+
+Verification: backend lint/format/typecheck/clean build and 235 database-free tests, frontend lint/format/build; isolated startup tests prove configuration failure before mocked connector/listener and module imports without env/DB access. All four existing guarded Docker replica-set integration scenarios pass, including real HTTP guest denial with the new code envelope; only that expectation changes, with safety guards/cleanup unchanged. Existing private .env is not rewritten: populate new OTP_KEYS_JSON/REFRESH_KEYS_JSON/RATE_LIMIT_KEY privately before real startup. No actual Atlas/production, real email, browser/watch or live-development startup claim. Suggested commit remains `feat(config): define reviewed authentication security contracts`; no automatic commit/push or 06A.2 continuation.
 
 ### 06A.2 - Browser security boundary
 

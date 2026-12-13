@@ -19,7 +19,7 @@ export function validateRequest<ParsedRequest>(schema: ZodType<ParsedRequest>): 
         delete res.locals.validated;
         try {
             const result = schema.safeParse({ body: req.body, params: req.params, query: req.query });
-            if (!result.success) return next(new ApplicationError('INVALID_INPUT'));
+            if (!result.success) return next(new ApplicationError('VALIDATION_ERROR'));
             res.locals.validated = result.data;
             next();
         } catch (error) {

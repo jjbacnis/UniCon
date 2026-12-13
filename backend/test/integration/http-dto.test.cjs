@@ -67,6 +67,7 @@ test(
     assert.equal(privateResponse.headers.get('cache-control'), 'private, no-store');
     assert.deepEqual(await privateResponse.json(), {
       success: false,
+      code: 'AUTHENTICATION_REQUIRED',
       message: 'Authentication required',
     });
   },

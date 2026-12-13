@@ -101,7 +101,7 @@ test('validation failures discard stale locals and never retain Zod inputs/issue
         assert.equal(errors.length, 1);
         assert.ok(errors[0] instanceof ApplicationError);
         assert.equal(normalizeError(errors[0]).status, 400);
-        assert.equal(errors[0].errorCode, 'INVALID_INPUT');
+        assert.equal(errors[0].errorCode, 'VALIDATION_ERROR');
         assert.equal(errors[0].cause, undefined);
         assert.equal(errors[0].issues, undefined);
         assert.equal(res.locals.validated, undefined);
@@ -137,7 +137,7 @@ test('invalid requests or missing middleware cannot reach an auth service', asyn
             if (error) errors.push(error);
             else throw new Error('Invalid request reached controller');
         });
-        assert.equal(errors[0].errorCode, 'INVALID_INPUT');
+        assert.equal(errors[0].errorCode, 'VALIDATION_ERROR');
         await controller[operation](request(credentials), res, error => { errors.push(error); });
         assert.equal(errors[1].errorCode, 'INTERNAL_ERROR');
         assert.equal(calls, 0);

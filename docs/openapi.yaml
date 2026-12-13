@@ -1,0 +1,1166 @@
+"openapi": "3.1.0"
+"info":
+  "title": "UniCon P5 authentication contracts"
+  "version": "0.1.0"
+  "description": "06A.1 contract foundation. Every operation below is a planned P5 contract; OTP/session handlers are NOT mounted. GET /api/users/me currently has a different legacy contract documented in backend/README.md. Live legacy password routes remain until 06G.1 cutover. No Institution Admin HTTP API. No real personal data or credentials in examples."
+"x-deferred-paths":
+  "POST /api/users/me/complete-onboarding": "P6; same-Session credential-epoch elevation."
+  "PATCH /api/users/me": "P6; legacy PUT/DELETE self removed at P5 cutover."
+"x-error-catalog":
+  "CREDENTIALS_REQUIRED":
+    "status": 400
+    "message": "Email and password are required"
+  "INVALID_CREDENTIALS":
+    "status": 401
+    "message": "Email and/or password do not match"
+  "AUTHENTICATION_REQUIRED":
+    "status": 401
+    "message": "Authentication required"
+  "ACCESS_TOKEN_MALFORMED":
+    "status": 401
+    "message": "Malformed access token"
+  "ACCESS_TOKEN_INVALID":
+    "status": 401
+    "message": "Invalid access token"
+  "ACCESS_TOKEN_EXPIRED":
+    "status": 401
+    "message": "Access token expired"
+  "ACCOUNT_UNAVAILABLE":
+    "status": 401
+    "message": "Authentication required"
+  "ACCOUNT_INACTIVE":
+    "status": 403
+    "message": "Account access denied"
+  "ADMIN_REQUIRED":
+    "status": 403
+    "message": "Administrator access required"
+  "USER_NOT_FOUND":
+    "status": 404
+    "message": "User not found"
+  "EVENT_NOT_FOUND":
+    "status": 404
+    "message": "Event not found"
+  "EVENT_FORBIDDEN":
+    "status": 403
+    "message": "Not authorized"
+  "ROUTE_NOT_FOUND":
+    "status": 404
+    "message": "Not Found"
+  "VALIDATION_ERROR":
+    "status": 400
+    "message": "Invalid request data"
+  "DUPLICATE_RESOURCE":
+    "status": 409
+    "message": "Resource already exists"
+  "INVALID_JSON":
+    "status": 400
+    "message": "Invalid JSON body"
+  "PAYLOAD_TOO_LARGE":
+    "status": 413
+    "message": "Request body too large"
+  "UNSUPPORTED_BODY_ENCODING":
+    "status": 415
+    "message": "Unsupported request body encoding"
+  "REQUEST_ABORTED":
+    "status": 400
+    "message": "Request aborted"
+  "UNSUPPORTED_EMAIL_DOMAIN":
+    "status": 400
+    "message": "Email domain is not supported"
+  "OTP_INVALID":
+    "status": 400
+    "message": "Invalid verification code or challenge"
+  "OTP_EXPIRED":
+    "status": 410
+    "message": "Verification challenge expired"
+  "OTP_CHALLENGE_LOCKED":
+    "status": 429
+    "message": "Verification challenge is locked"
+  "RATE_LIMIT_EXCEEDED":
+    "status": 429
+    "message": "Too many requests"
+  "ONBOARDING_REQUIRED":
+    "status": 403
+    "message": "Complete your profile to continue"
+  "REGISTRATION_UNAVAILABLE":
+    "status": 403
+    "message": "New account registration is unavailable"
+  "SESSION_LIMIT_REACHED":
+    "status": 409
+    "message": "Active session limit reached"
+  "SESSION_MANAGEMENT_RESTRICTED":
+    "status": 403
+    "message": "Session management is temporarily restricted"
+  "SESSION_NOT_FOUND":
+    "status": 404
+    "message": "Session not found"
+  "SESSION_EXPIRED":
+    "status": 401
+    "message": "Session expired"
+  "SESSION_REVOKED":
+    "status": 401
+    "message": "Session revoked"
+  "REFRESH_CONFLICT":
+    "status": 409
+    "message": "Refresh credential was recently consumed"
+  "REFRESH_TOKEN_INVALID":
+    "status": 401
+    "message": "Invalid refresh credential"
+  "EMAIL_DELIVERY_UNAVAILABLE":
+    "status": 503
+    "message": "Email delivery is unavailable"
+  "AUTHENTICATION_UNAVAILABLE":
+    "status": 503
+    "message": "Authentication is temporarily unavailable"
+  "AUTH_ORIGIN_FORBIDDEN":
+    "status": 403
+    "message": "Authentication origin is not allowed"
+  "AUTH_CLIENT_REQUIRED":
+    "status": 403
+    "message": "Authentication client header is required"
+  "UNSUPPORTED_MEDIA_TYPE":
+    "status": 415
+    "message": "JSON content type is required"
+  "INTERNAL_ERROR":
+    "status": 500
+    "message": "Internal server error"
+"tags":
+  - "name": "Authentication"
+  - "name": "Sessions"
+  - "name": "Users"
+"paths":
+  "/api/auth/request-code":
+    "post":
+      "operationId": "requestCode"
+      "tags":
+        - "Authentication"
+      "x-implementation-status": "planned"
+      "summary": "requestCode (planned, not mounted)"
+      "description": "Strict empty params/query. Required exact trusted Origin and X-UniCon-Client: web. Account-neutral. Repeat active challenge returns original metadata without implicit resend/reset."
+      "parameters":
+        - "$ref": "#/components/parameters/Origin"
+        - "$ref": "#/components/parameters/Client"
+      "security": []
+      "responses":
+        "200":
+          "description": "Planned P5 success; this operation is not mounted yet."
+          "headers":
+            "X-Request-ID":
+              "schema":
+                "type": "string"
+                "format": "uuid"
+            "Cache-Control":
+              "schema":
+                "type": "string"
+                "const": "private, no-store"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/ChallengeResponse"
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "403":
+          "$ref": "#/components/responses/Error403"
+        "415":
+          "$ref": "#/components/responses/Error415"
+        "429":
+          "$ref": "#/components/responses/Error429"
+        "503":
+          "$ref": "#/components/responses/Error503"
+        "500":
+          "$ref": "#/components/responses/Error500"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "$ref": "#/components/schemas/RequestCodeBody"
+  "/api/auth/resend-code":
+    "post":
+      "operationId": "resendCode"
+      "tags":
+        - "Authentication"
+      "x-implementation-status": "planned"
+      "summary": "resendCode (planned, not mounted)"
+      "description": "Strict empty params/query. Required exact trusted Origin and X-UniCon-Client: web. Same OTP, original expiry and attempts; reserve a new logical delivery attempt."
+      "parameters":
+        - "$ref": "#/components/parameters/Origin"
+        - "$ref": "#/components/parameters/Client"
+      "security": []
+      "responses":
+        "200":
+          "description": "Planned P5 success; this operation is not mounted yet."
+          "headers":
+            "X-Request-ID":
+              "schema":
+                "type": "string"
+                "format": "uuid"
+            "Cache-Control":
+              "schema":
+                "type": "string"
+                "const": "private, no-store"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/ChallengeResponse"
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "403":
+          "$ref": "#/components/responses/Error403"
+        "410":
+          "$ref": "#/components/responses/Error410"
+        "415":
+          "$ref": "#/components/responses/Error415"
+        "429":
+          "$ref": "#/components/responses/Error429"
+        "503":
+          "$ref": "#/components/responses/Error503"
+        "500":
+          "$ref": "#/components/responses/Error500"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "$ref": "#/components/schemas/ResendCodeBody"
+  "/api/auth/verify-code":
+    "post":
+      "operationId": "verifyCode"
+      "tags":
+        - "Authentication"
+      "x-implementation-status": "planned"
+      "summary": "verifyCode (planned, not mounted)"
+      "description": "Strict empty params/query. Required exact trusted Origin and X-UniCon-Client: web. Credentials only after successful commit. Refresh credential is in HttpOnly cookie, never JSON."
+      "parameters":
+        - "$ref": "#/components/parameters/Origin"
+        - "$ref": "#/components/parameters/Client"
+      "security": []
+      "responses":
+        "200":
+          "description": "Planned P5 success; this operation is not mounted yet."
+          "headers":
+            "X-Request-ID":
+              "schema":
+                "type": "string"
+                "format": "uuid"
+            "Cache-Control":
+              "schema":
+                "type": "string"
+                "const": "private, no-store"
+            "Set-Cookie":
+              "schema":
+                "type": "string"
+              "description": "HttpOnly host-only refresh cookie. Production __Host-unicon-refresh; development unicon-refresh-dev. Never present on refresh conflict."
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AccessResponse"
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "403":
+          "$ref": "#/components/responses/Error403"
+        "409":
+          "$ref": "#/components/responses/Error409"
+        "410":
+          "$ref": "#/components/responses/Error410"
+        "415":
+          "$ref": "#/components/responses/Error415"
+        "429":
+          "$ref": "#/components/responses/Error429"
+        "503":
+          "$ref": "#/components/responses/Error503"
+        "500":
+          "$ref": "#/components/responses/Error500"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "$ref": "#/components/schemas/VerifyCodeBody"
+  "/api/auth/refresh":
+    "post":
+      "operationId": "refresh"
+      "tags":
+        - "Authentication"
+      "x-implementation-status": "planned"
+      "summary": "refresh (planned, not mounted)"
+      "description": "Strict empty params/query. Required exact trusted Origin and X-UniCon-Client: web. Body MUST be absent, including JSON {}. Hardened C, same Session; 409 REFRESH_CONFLICT issues no credentials and MUST NOT set or clear cookie. Unknown credential never revokes a Session."
+      "parameters":
+        - "$ref": "#/components/parameters/Origin"
+        - "$ref": "#/components/parameters/Client"
+      "security":
+        - "refreshCookie": []
+      "responses":
+        "200":
+          "description": "Planned P5 success; this operation is not mounted yet."
+          "headers":
+            "X-Request-ID":
+              "schema":
+                "type": "string"
+                "format": "uuid"
+            "Cache-Control":
+              "schema":
+                "type": "string"
+                "const": "private, no-store"
+            "Set-Cookie":
+              "schema":
+                "type": "string"
+              "description": "HttpOnly host-only refresh cookie. Production __Host-unicon-refresh; development unicon-refresh-dev. Never present on refresh conflict."
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AccessResponse"
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "401":
+          "$ref": "#/components/responses/Error401"
+        "403":
+          "$ref": "#/components/responses/Error403"
+        "409":
+          "$ref": "#/components/responses/Error409"
+        "415":
+          "$ref": "#/components/responses/Error415"
+        "429":
+          "$ref": "#/components/responses/Error429"
+        "503":
+          "$ref": "#/components/responses/Error503"
+        "500":
+          "$ref": "#/components/responses/Error500"
+  "/api/auth/logout":
+    "post":
+      "operationId": "logout"
+      "tags":
+        - "Authentication"
+      "x-implementation-status": "planned"
+      "summary": "logout (planned, not mounted)"
+      "description": "Strict empty params/query. Required exact trusted Origin and X-UniCon-Client: web. Body MUST be absent, including JSON {}. Idempotent 204; current refresh credential can authorize logout with expired Access JWT. Invalid/consumed credential cannot revoke an arbitrary Session."
+      "parameters":
+        - "$ref": "#/components/parameters/Origin"
+        - "$ref": "#/components/parameters/Client"
+      "security":
+        - "refreshCookie": []
+      "responses":
+        "204":
+          "description": "No response body; clear matching refresh cookie with the configured profile."
+          "headers":
+            "X-Request-ID":
+              "schema":
+                "type": "string"
+                "format": "uuid"
+            "Cache-Control":
+              "schema":
+                "type": "string"
+                "const": "private, no-store"
+            "Set-Cookie":
+              "schema":
+                "type": "string"
+              "description": "HttpOnly host-only refresh cookie. Production __Host-unicon-refresh; development unicon-refresh-dev. Never present on refresh conflict."
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "403":
+          "$ref": "#/components/responses/Error403"
+        "415":
+          "$ref": "#/components/responses/Error415"
+        "429":
+          "$ref": "#/components/responses/Error429"
+        "503":
+          "$ref": "#/components/responses/Error503"
+        "500":
+          "$ref": "#/components/responses/Error500"
+  "/api/users/me":
+    "get":
+      "operationId": "getSelf"
+      "tags":
+        - "Users"
+      "x-implementation-status": "planned"
+      "summary": "getSelf (P5 contract, not mounted with P5 auth yet)"
+      "description": "Bearer current User/Session required; no nonempty query. Onboarding may read self/list and rename/revoke self only; full scope and managementAllowedAt eligibility are required for other-session management. Unknown/foreign IDs both SESSION_NOT_FOUND. Current-session cookie clearing also observes browser Origin/header policy."
+      "security":
+        - "accessBearer": []
+      "responses":
+        "200":
+          "description": "Planned P5 success; this operation is not mounted yet."
+          "headers":
+            "X-Request-ID":
+              "schema":
+                "type": "string"
+                "format": "uuid"
+            "Cache-Control":
+              "schema":
+                "type": "string"
+                "const": "private, no-store"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/SelfUserResponse"
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "401":
+          "$ref": "#/components/responses/Error401"
+        "403":
+          "$ref": "#/components/responses/Error403"
+        "404":
+          "$ref": "#/components/responses/Error404"
+        "409":
+          "$ref": "#/components/responses/Error409"
+        "500":
+          "$ref": "#/components/responses/Error500"
+        "503":
+          "$ref": "#/components/responses/Error503"
+  "/api/sessions":
+    "get":
+      "operationId": "listSessions"
+      "tags":
+        - "Sessions"
+      "x-implementation-status": "planned"
+      "summary": "listSessions (P5 contract, not mounted with P5 auth yet)"
+      "description": "Bearer current User/Session required; no nonempty query. Onboarding may read self/list and rename/revoke self only; full scope and managementAllowedAt eligibility are required for other-session management. Unknown/foreign IDs both SESSION_NOT_FOUND. Current-session cookie clearing also observes browser Origin/header policy."
+      "security":
+        - "accessBearer": []
+      "responses":
+        "200":
+          "description": "Planned P5 success; this operation is not mounted yet."
+          "headers":
+            "X-Request-ID":
+              "schema":
+                "type": "string"
+                "format": "uuid"
+            "Cache-Control":
+              "schema":
+                "type": "string"
+                "const": "private, no-store"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/SessionListResponse"
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "401":
+          "$ref": "#/components/responses/Error401"
+        "403":
+          "$ref": "#/components/responses/Error403"
+        "404":
+          "$ref": "#/components/responses/Error404"
+        "409":
+          "$ref": "#/components/responses/Error409"
+        "500":
+          "$ref": "#/components/responses/Error500"
+        "503":
+          "$ref": "#/components/responses/Error503"
+  "/api/sessions/{id}":
+    "patch":
+      "operationId": "renameSession"
+      "tags":
+        - "Sessions"
+      "x-implementation-status": "planned"
+      "summary": "renameSession (P5 contract, not mounted with P5 auth yet)"
+      "description": "Bearer current User/Session required; no nonempty query. Onboarding may read self/list and rename/revoke self only; full scope and managementAllowedAt eligibility are required for other-session management. Unknown/foreign IDs both SESSION_NOT_FOUND. Current-session cookie clearing also observes browser Origin/header policy."
+      "security":
+        - "accessBearer": []
+      "responses":
+        "200":
+          "description": "Planned P5 success; this operation is not mounted yet."
+          "headers":
+            "X-Request-ID":
+              "schema":
+                "type": "string"
+                "format": "uuid"
+            "Cache-Control":
+              "schema":
+                "type": "string"
+                "const": "private, no-store"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/SessionResponse"
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "401":
+          "$ref": "#/components/responses/Error401"
+        "403":
+          "$ref": "#/components/responses/Error403"
+        "404":
+          "$ref": "#/components/responses/Error404"
+        "409":
+          "$ref": "#/components/responses/Error409"
+        "500":
+          "$ref": "#/components/responses/Error500"
+        "503":
+          "$ref": "#/components/responses/Error503"
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+            "pattern": "^[0-9a-fA-F]{24}$"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "$ref": "#/components/schemas/SessionNameBody"
+    "delete":
+      "operationId": "revokeSession"
+      "tags":
+        - "Sessions"
+      "x-implementation-status": "planned"
+      "summary": "revokeSession (P5 contract, not mounted with P5 auth yet)"
+      "description": "Bearer current User/Session required; no nonempty query. Onboarding may read self/list and rename/revoke self only; full scope and managementAllowedAt eligibility are required for other-session management. Unknown/foreign IDs both SESSION_NOT_FOUND. Current-session cookie clearing also observes browser Origin/header policy."
+      "security":
+        - "accessBearer": []
+      "responses":
+        "204":
+          "description": "Logical revocation, no response body."
+          "headers":
+            "X-Request-ID":
+              "schema":
+                "type": "string"
+                "format": "uuid"
+            "Cache-Control":
+              "schema":
+                "type": "string"
+                "const": "private, no-store"
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "401":
+          "$ref": "#/components/responses/Error401"
+        "403":
+          "$ref": "#/components/responses/Error403"
+        "404":
+          "$ref": "#/components/responses/Error404"
+        "409":
+          "$ref": "#/components/responses/Error409"
+        "500":
+          "$ref": "#/components/responses/Error500"
+        "503":
+          "$ref": "#/components/responses/Error503"
+      "parameters":
+        - "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+            "pattern": "^[0-9a-fA-F]{24}$"
+  "/api/sessions/revoke-others":
+    "post":
+      "operationId": "revokeOtherSessions"
+      "tags":
+        - "Sessions"
+      "x-implementation-status": "planned"
+      "summary": "revokeOtherSessions (P5 contract, not mounted with P5 auth yet)"
+      "description": "Bearer current User/Session required; no nonempty query. Onboarding may read self/list and rename/revoke self only; full scope and managementAllowedAt eligibility are required for other-session management. Unknown/foreign IDs both SESSION_NOT_FOUND. Current-session cookie clearing also observes browser Origin/header policy."
+      "security":
+        - "accessBearer": []
+      "responses":
+        "204":
+          "description": "Logical revocation, no response body."
+          "headers":
+            "X-Request-ID":
+              "schema":
+                "type": "string"
+                "format": "uuid"
+            "Cache-Control":
+              "schema":
+                "type": "string"
+                "const": "private, no-store"
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "401":
+          "$ref": "#/components/responses/Error401"
+        "403":
+          "$ref": "#/components/responses/Error403"
+        "404":
+          "$ref": "#/components/responses/Error404"
+        "409":
+          "$ref": "#/components/responses/Error409"
+        "500":
+          "$ref": "#/components/responses/Error500"
+        "503":
+          "$ref": "#/components/responses/Error503"
+"components":
+  "schemas":
+    "Error":
+      "type": "object"
+      "additionalProperties": false
+      "required":
+        - "success"
+        - "code"
+        - "message"
+      "properties":
+        "success":
+          "const": false
+        "code":
+          "type": "string"
+          "enum":
+            - "CREDENTIALS_REQUIRED"
+            - "INVALID_CREDENTIALS"
+            - "AUTHENTICATION_REQUIRED"
+            - "ACCESS_TOKEN_MALFORMED"
+            - "ACCESS_TOKEN_INVALID"
+            - "ACCESS_TOKEN_EXPIRED"
+            - "ACCOUNT_UNAVAILABLE"
+            - "ACCOUNT_INACTIVE"
+            - "ADMIN_REQUIRED"
+            - "USER_NOT_FOUND"
+            - "EVENT_NOT_FOUND"
+            - "EVENT_FORBIDDEN"
+            - "ROUTE_NOT_FOUND"
+            - "VALIDATION_ERROR"
+            - "DUPLICATE_RESOURCE"
+            - "INVALID_JSON"
+            - "PAYLOAD_TOO_LARGE"
+            - "UNSUPPORTED_BODY_ENCODING"
+            - "REQUEST_ABORTED"
+            - "UNSUPPORTED_EMAIL_DOMAIN"
+            - "OTP_INVALID"
+            - "OTP_EXPIRED"
+            - "OTP_CHALLENGE_LOCKED"
+            - "RATE_LIMIT_EXCEEDED"
+            - "ONBOARDING_REQUIRED"
+            - "REGISTRATION_UNAVAILABLE"
+            - "SESSION_LIMIT_REACHED"
+            - "SESSION_MANAGEMENT_RESTRICTED"
+            - "SESSION_NOT_FOUND"
+            - "SESSION_EXPIRED"
+            - "SESSION_REVOKED"
+            - "REFRESH_CONFLICT"
+            - "REFRESH_TOKEN_INVALID"
+            - "EMAIL_DELIVERY_UNAVAILABLE"
+            - "AUTHENTICATION_UNAVAILABLE"
+            - "AUTH_ORIGIN_FORBIDDEN"
+            - "AUTH_CLIENT_REQUIRED"
+            - "UNSUPPORTED_MEDIA_TYPE"
+            - "INTERNAL_ERROR"
+        "message":
+          "type": "string"
+    "RequestCodeBody":
+      "type": "object"
+      "additionalProperties": false
+      "required":
+        - "email"
+      "properties":
+        "email":
+          "type": "string"
+          "maxLength": 320
+          "pattern": "^[ -~]+$"
+          "x-normalized-max-length": 254
+          "description": "After trim/lowercase, valid email syntax and maximum 254 characters are enforced. ASCII mailbox; reject raw controls/Unicode, trim surrounding spaces and lowercase whole email. Preserve dots/plus aliases. Exact domain eligibility is checked by Institutions."
+    "ResendCodeBody":
+      "type": "object"
+      "additionalProperties": false
+      "required":
+        - "challengeId"
+      "properties":
+        "challengeId":
+          "type": "string"
+          "pattern": "^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$"
+          "description": "Canonical unpadded base64url encoding of a 32-byte random challenge ID."
+    "VerifyCodeBody":
+      "type": "object"
+      "additionalProperties": false
+      "required":
+        - "challengeId"
+        - "code"
+      "properties":
+        "challengeId":
+          "type": "string"
+          "pattern": "^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$"
+          "description": "Canonical unpadded base64url encoding of a 32-byte random challenge ID."
+        "code":
+          "type": "string"
+          "pattern": "^[0-9]{6}$"
+    "ChallengeData":
+      "type": "object"
+      "additionalProperties": false
+      "required":
+        - "challengeId"
+        - "expiresAt"
+        - "resendAvailableAt"
+      "properties":
+        "challengeId":
+          "type": "string"
+          "pattern": "^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$"
+          "description": "Canonical unpadded base64url encoding of a 32-byte random challenge ID."
+        "expiresAt":
+          "type": "string"
+          "format": "date-time"
+          "pattern": "Z$"
+        "resendAvailableAt":
+          "type": "string"
+          "format": "date-time"
+          "pattern": "Z$"
+    "ChallengeResponse":
+      "type": "object"
+      "additionalProperties": false
+      "required":
+        - "success"
+        - "data"
+      "properties":
+        "success":
+          "const": true
+        "data":
+          "$ref": "#/components/schemas/ChallengeData"
+    "AccessData":
+      "type": "object"
+      "additionalProperties": false
+      "required":
+        - "accessToken"
+        - "expiresIn"
+        - "scope"
+      "properties":
+        "accessToken":
+          "type": "string"
+          "minLength": 1
+          "maxLength": 8192
+        "expiresIn":
+          "type": "integer"
+          "minimum": 1
+          "maximum": 900
+        "scope":
+          "type": "string"
+          "enum":
+            - "onboarding"
+            - "full"
+    "AccessResponse":
+      "type": "object"
+      "additionalProperties": false
+      "required":
+        - "success"
+        - "data"
+      "properties":
+        "success":
+          "const": true
+        "data":
+          "$ref": "#/components/schemas/AccessData"
+    "SessionNameBody":
+      "type": "object"
+      "additionalProperties": false
+      "required":
+        - "name"
+      "properties":
+        "name":
+          "type":
+            - "string"
+            - "null"
+          "maxLength": 50
+    "SessionData":
+      "type": "object"
+      "additionalProperties": false
+      "required":
+        - "id"
+        - "name"
+        - "browser"
+        - "os"
+        - "createdAt"
+        - "lastActiveAt"
+      "properties":
+        "id":
+          "type": "string"
+          "pattern": "^[0-9a-fA-F]{24}$"
+        "name":
+          "type":
+            - "string"
+            - "null"
+          "maxLength": 50
+        "browser":
+          "type": "string"
+        "os":
+          "type": "string"
+        "createdAt":
+          "type": "string"
+          "format": "date-time"
+          "pattern": "Z$"
+        "lastActiveAt":
+          "type": "string"
+          "format": "date-time"
+          "pattern": "Z$"
+    "SessionResponse":
+      "type": "object"
+      "additionalProperties": false
+      "required":
+        - "success"
+        - "data"
+      "properties":
+        "success":
+          "const": true
+        "data":
+          "$ref": "#/components/schemas/SessionData"
+    "SessionListData":
+      "type": "object"
+      "additionalProperties": false
+      "required":
+        - "limit"
+        - "activeCount"
+        - "currentSessionId"
+        - "managementAllowedAt"
+        - "canManageOtherSessions"
+        - "sessions"
+      "properties":
+        "limit":
+          "type": "integer"
+          "const": 20
+        "activeCount":
+          "type": "integer"
+          "minimum": 0
+          "maximum": 20
+        "currentSessionId":
+          "type": "string"
+          "pattern": "^[0-9a-fA-F]{24}$"
+        "managementAllowedAt":
+          "type": "string"
+          "format": "date-time"
+          "pattern": "Z$"
+        "canManageOtherSessions":
+          "type": "boolean"
+        "sessions":
+          "type": "array"
+          "maxItems": 20
+          "items":
+            "$ref": "#/components/schemas/SessionData"
+    "SessionListResponse":
+      "type": "object"
+      "additionalProperties": false
+      "required":
+        - "success"
+        - "data"
+      "properties":
+        "success":
+          "const": true
+        "data":
+          "$ref": "#/components/schemas/SessionListData"
+    "InstitutionSelf":
+      "type": "object"
+      "additionalProperties": false
+      "required":
+        - "id"
+        - "name"
+        - "shortName"
+        - "slug"
+      "properties":
+        "id":
+          "type": "string"
+          "pattern": "^[0-9a-fA-F]{24}$"
+        "name":
+          "type": "string"
+        "shortName":
+          "type": "string"
+        "slug":
+          "type": "string"
+    "SelfUserData":
+      "type": "object"
+      "additionalProperties": false
+      "required":
+        - "id"
+        - "email"
+        - "emailVerifiedAt"
+        - "institution"
+        - "onboardingCompletedAt"
+        - "onboardingState"
+      "properties":
+        "id":
+          "type": "string"
+          "pattern": "^[0-9a-fA-F]{24}$"
+        "email":
+          "type": "string"
+          "format": "email"
+        "emailVerifiedAt":
+          "type": "string"
+          "format": "date-time"
+          "pattern": "Z$"
+        "institution":
+          "$ref": "#/components/schemas/InstitutionSelf"
+        "onboardingCompletedAt":
+          "anyOf":
+            - "type": "string"
+              "format": "date-time"
+              "pattern": "Z$"
+            - "type": "null"
+        "onboardingState":
+          "type": "string"
+          "enum":
+            - "incomplete"
+            - "complete"
+        "firstName":
+          "type": "string"
+        "lastName":
+          "type": "string"
+        "avatarUrl":
+          "type": "string"
+          "format": "uri"
+    "SelfUserResponse":
+      "type": "object"
+      "additionalProperties": false
+      "required":
+        - "success"
+        - "data"
+      "properties":
+        "success":
+          "const": true
+        "data":
+          "$ref": "#/components/schemas/SelfUserData"
+  "responses":
+    "Error400":
+      "description": "Safe 400 catalog error; no raw credentials or provider details."
+      "headers":
+        "X-Request-ID":
+          "schema":
+            "type": "string"
+            "format": "uuid"
+        "Cache-Control":
+          "schema":
+            "type": "string"
+            "const": "private, no-store"
+      "content":
+        "application/json":
+          "schema":
+            "allOf":
+              - "$ref": "#/components/schemas/Error"
+              - "properties":
+                  "code":
+                    "enum":
+                      - "CREDENTIALS_REQUIRED"
+                      - "VALIDATION_ERROR"
+                      - "INVALID_JSON"
+                      - "REQUEST_ABORTED"
+                      - "UNSUPPORTED_EMAIL_DOMAIN"
+                      - "OTP_INVALID"
+    "Error401":
+      "description": "Safe 401 catalog error; no raw credentials or provider details."
+      "headers":
+        "X-Request-ID":
+          "schema":
+            "type": "string"
+            "format": "uuid"
+        "Cache-Control":
+          "schema":
+            "type": "string"
+            "const": "private, no-store"
+      "content":
+        "application/json":
+          "schema":
+            "allOf":
+              - "$ref": "#/components/schemas/Error"
+              - "properties":
+                  "code":
+                    "enum":
+                      - "INVALID_CREDENTIALS"
+                      - "AUTHENTICATION_REQUIRED"
+                      - "ACCESS_TOKEN_MALFORMED"
+                      - "ACCESS_TOKEN_INVALID"
+                      - "ACCESS_TOKEN_EXPIRED"
+                      - "ACCOUNT_UNAVAILABLE"
+                      - "SESSION_EXPIRED"
+                      - "SESSION_REVOKED"
+                      - "REFRESH_TOKEN_INVALID"
+    "Error403":
+      "description": "Safe 403 catalog error; no raw credentials or provider details."
+      "headers":
+        "X-Request-ID":
+          "schema":
+            "type": "string"
+            "format": "uuid"
+        "Cache-Control":
+          "schema":
+            "type": "string"
+            "const": "private, no-store"
+      "content":
+        "application/json":
+          "schema":
+            "allOf":
+              - "$ref": "#/components/schemas/Error"
+              - "properties":
+                  "code":
+                    "enum":
+                      - "ACCOUNT_INACTIVE"
+                      - "ADMIN_REQUIRED"
+                      - "EVENT_FORBIDDEN"
+                      - "ONBOARDING_REQUIRED"
+                      - "REGISTRATION_UNAVAILABLE"
+                      - "SESSION_MANAGEMENT_RESTRICTED"
+                      - "AUTH_ORIGIN_FORBIDDEN"
+                      - "AUTH_CLIENT_REQUIRED"
+    "Error404":
+      "description": "Safe 404 catalog error; no raw credentials or provider details."
+      "headers":
+        "X-Request-ID":
+          "schema":
+            "type": "string"
+            "format": "uuid"
+        "Cache-Control":
+          "schema":
+            "type": "string"
+            "const": "private, no-store"
+      "content":
+        "application/json":
+          "schema":
+            "allOf":
+              - "$ref": "#/components/schemas/Error"
+              - "properties":
+                  "code":
+                    "enum":
+                      - "USER_NOT_FOUND"
+                      - "EVENT_NOT_FOUND"
+                      - "ROUTE_NOT_FOUND"
+                      - "SESSION_NOT_FOUND"
+    "Error409":
+      "description": "Safe 409 catalog error; no raw credentials or provider details."
+      "headers":
+        "X-Request-ID":
+          "schema":
+            "type": "string"
+            "format": "uuid"
+        "Cache-Control":
+          "schema":
+            "type": "string"
+            "const": "private, no-store"
+      "content":
+        "application/json":
+          "schema":
+            "allOf":
+              - "$ref": "#/components/schemas/Error"
+              - "properties":
+                  "code":
+                    "enum":
+                      - "DUPLICATE_RESOURCE"
+                      - "SESSION_LIMIT_REACHED"
+                      - "REFRESH_CONFLICT"
+    "Error410":
+      "description": "Safe 410 catalog error; no raw credentials or provider details."
+      "headers":
+        "X-Request-ID":
+          "schema":
+            "type": "string"
+            "format": "uuid"
+        "Cache-Control":
+          "schema":
+            "type": "string"
+            "const": "private, no-store"
+      "content":
+        "application/json":
+          "schema":
+            "allOf":
+              - "$ref": "#/components/schemas/Error"
+              - "properties":
+                  "code":
+                    "enum":
+                      - "OTP_EXPIRED"
+    "Error415":
+      "description": "Safe 415 catalog error; no raw credentials or provider details."
+      "headers":
+        "X-Request-ID":
+          "schema":
+            "type": "string"
+            "format": "uuid"
+        "Cache-Control":
+          "schema":
+            "type": "string"
+            "const": "private, no-store"
+      "content":
+        "application/json":
+          "schema":
+            "allOf":
+              - "$ref": "#/components/schemas/Error"
+              - "properties":
+                  "code":
+                    "enum":
+                      - "UNSUPPORTED_BODY_ENCODING"
+                      - "UNSUPPORTED_MEDIA_TYPE"
+    "Error429":
+      "description": "Safe 429 catalog error; no raw credentials or provider details."
+      "headers":
+        "X-Request-ID":
+          "schema":
+            "type": "string"
+            "format": "uuid"
+        "Cache-Control":
+          "schema":
+            "type": "string"
+            "const": "private, no-store"
+        "Retry-After":
+          "$ref": "#/components/headers/RetryAfter"
+      "content":
+        "application/json":
+          "schema":
+            "allOf":
+              - "$ref": "#/components/schemas/Error"
+              - "properties":
+                  "code":
+                    "enum":
+                      - "OTP_CHALLENGE_LOCKED"
+                      - "RATE_LIMIT_EXCEEDED"
+    "Error503":
+      "description": "Safe 503 catalog error; no raw credentials or provider details."
+      "headers":
+        "X-Request-ID":
+          "schema":
+            "type": "string"
+            "format": "uuid"
+        "Cache-Control":
+          "schema":
+            "type": "string"
+            "const": "private, no-store"
+        "Retry-After":
+          "$ref": "#/components/headers/RetryAfter"
+      "content":
+        "application/json":
+          "schema":
+            "allOf":
+              - "$ref": "#/components/schemas/Error"
+              - "properties":
+                  "code":
+                    "enum":
+                      - "EMAIL_DELIVERY_UNAVAILABLE"
+                      - "AUTHENTICATION_UNAVAILABLE"
+    "Error500":
+      "description": "Safe 500 catalog error; no raw credentials or provider details."
+      "headers":
+        "X-Request-ID":
+          "schema":
+            "type": "string"
+            "format": "uuid"
+        "Cache-Control":
+          "schema":
+            "type": "string"
+            "const": "private, no-store"
+      "content":
+        "application/json":
+          "schema":
+            "allOf":
+              - "$ref": "#/components/schemas/Error"
+              - "properties":
+                  "code":
+                    "enum":
+                      - "INTERNAL_ERROR"
+  "headers":
+    "RetryAfter":
+      "schema":
+        "type": "integer"
+        "minimum": 1
+        "maximum": 2678400
+      "description": "Rounded-up retry delay in seconds for rate limits; optional safe recovery delay for unavailability."
+  "parameters":
+    "Origin":
+      "name": "Origin"
+      "in": "header"
+      "required": true
+      "schema":
+        "type": "string"
+      "description": "One exact configured trusted origin. Missing/null/malformed/multiple/untrusted values rejected; development has no bypass."
+    "Client":
+      "name": "X-UniCon-Client"
+      "in": "header"
+      "required": true
+      "schema":
+        "type": "string"
+        "const": "web"
+  "securitySchemes":
+    "accessBearer":
+      "type": "http"
+      "scheme": "bearer"
+      "bearerFormat": "JWT"
+    "refreshCookie":
+      "type": "apiKey"
+      "in": "cookie"
+      "name": "__Host-unicon-refresh"
+      "description": "Development name unicon-refresh-dev; opaque to frontend code. HttpOnly, SameSite Strict, host-only, Path=/; Secure in HTTPS production."

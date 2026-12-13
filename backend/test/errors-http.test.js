@@ -80,19 +80,22 @@ function dispatch(app, { method = 'GET', url = '/api/health', body, headers = {}
 
 function assertError(result, status, message) {
     assert.equal(result.status, status);
-    assert.deepEqual(result.body, { success: false, message });
+    assert.equal(result.body.success, false);
+    assert.equal(result.body.message, message);
+    assert.equal(typeof result.body.code, 'string');
+    assert.deepEqual(Object.keys(result.body).sort(), ['code', 'message', 'success']);
     assert.match(result.headers['x-request-id'], /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
 }
 
-test('server IDs replace client headers and controlled errors preserve the existing envelope', async context => {
+test('server IDs replace client headers and controlled errors expose safe machine-readable codes', async context => {
     const logs = captureLogs(context);
     const app = createApplication({ JWT_SECRET: secret });
     context.mock.method(User, 'findById', async () => null);
     const token = jwt.sign({ id: accountId, email: 'student@example.invalid', admin: false }, secret, { expiresIn: '20m' });
     const cases = [
-        [{ method: 'POST', url: '/api/auth/login', body: '{}' }, 400, 'Invalid request data', 'INVALID_INPUT'],
+        [{ method: 'POST', url: '/api/auth/login', body: '{}' }, 400, 'Invalid request data', 'VALIDATION_ERROR'],
         [{ url: '/api/users/me' }, 401, 'Authentication required', 'AUTHENTICATION_REQUIRED'],
-        [{ url: '/api/users/me', headers: { authorization: 'Bearer invalid-token' } }, 401, 'Invalid or expired token', 'INVALID_TOKEN'],
+        [{ url: '/api/users/me', headers: { authorization: 'Bearer invalid-token' } }, 401, 'Malformed access token', 'ACCESS_TOKEN_MALFORMED'],
         [{ url: '/api/users', headers: { authorization: `Bearer ${token}` } }, 403, 'Administrator access required', 'ADMIN_REQUIRED'],
         [{ url: '/api/users/me', headers: { authorization: `Bearer ${token}` } }, 404, 'User not found', 'USER_NOT_FOUND'],
         [{ url: `/unknown/${sentinel}?email=${sentinel}` }, 404, 'Not Found', 'ROUTE_NOT_FOUND']
@@ -164,7 +167,7 @@ test('actual Mongoose validation/cast errors map to safe 400 without field value
     context.mock.method(Event, 'find', async () => { throw failure; });
     for (failure of [validation, new mongoose.Error.CastError('ObjectId', sentinel, '_id')]) {
         assertError(await dispatch(app, { url: '/api/public/events' }), 400, 'Invalid request data');
-        assert.equal(logs.at(-1).errorCode, 'INVALID_INPUT');
+        assert.equal(logs.at(-1).errorCode, 'VALIDATION_ERROR');
     }
     assert.equal(logs.length, 2);
     assert.equal(JSON.stringify(logs).includes(sentinel), false);
@@ -198,6 +201,7 @@ test('real body-parser failures use safe messages and one completion log', async
         const result = await dispatch(app, { method: 'POST', url: '/api/auth/login', ...input });
         assertError(result, status, message);
         assert.equal(logs.at(-1).errorCode, code);
+        assert.equal(result.body.code, code);
         assert.equal(logs.at(-1).outcome, 'completed');
     }
     assert.equal(logs.length, cases.length);
@@ -211,7 +215,7 @@ test('missing Event returns a catalog 404 while wrong credential types are rejec
     assertError(await dispatch(app, { url: '/api/public/events/000000000000000000000001' }), 404, 'Event not found');
     assertError(await dispatch(app, { method: 'POST', url: '/api/auth/login', body: '{"email":42,"password":"synthetic-password"}' }), 400, 'Invalid request data');
     assert.equal(logs.length, 2);
-    assert.deepEqual(logs.map(record => record.errorCode), ['EVENT_NOT_FOUND', 'INVALID_INPUT']);
+    assert.deepEqual(logs.map(record => record.errorCode), ['EVENT_NOT_FOUND', 'VALIDATION_ERROR']);
 });
 
 test('successful login and Event reads log neither account credentials nor content', async context => {
@@ -249,8 +253,8 @@ test('invalid auth bodies/queries fail before persistence and produce only safe 
         for (const body of bodies) {
             const result = await dispatch(app, { method: 'POST', url, body: body === undefined ? undefined : JSON.stringify(body) });
             assert.equal(result.status, 400);
-            assert.deepEqual(Object.keys(result.body).sort(), ['message', 'success']);
-            assert.ok(['INVALID_INPUT', 'INVALID_JSON'].includes(logs.at(-1).errorCode));
+            assert.deepEqual(Object.keys(result.body).sort(), ['code', 'message', 'success']);
+            assert.ok(['VALIDATION_ERROR', 'INVALID_JSON'].includes(logs.at(-1).errorCode));
             requests += 1;
         }
         assertError(await dispatch(app, { method: 'POST', url: `${url}?token=${sentinel}`, body: JSON.stringify(valid) }), 400, 'Invalid request data');
@@ -334,7 +338,7 @@ test('invalid User request sources fail after access checks and before persisten
     ];
     for (const input of cases) {
         assertError(await dispatch(app, input), 400, 'Invalid request data');
-        assert.equal(logs.at(-1).errorCode, 'INVALID_INPUT');
+        assert.equal(logs.at(-1).errorCode, 'VALIDATION_ERROR');
     }
     assert.equal(lookup.mock.callCount(), 0);
     assert.equal(update.mock.callCount(), 0);
@@ -395,6 +399,7 @@ test('current-account HTTP failures keep safe envelopes/logs and prevent feature
         const result = await dispatch(app, { method: 'POST', url: '/api/events', headers, body: '{}' });
         assertError(result, status, message);
         assert.equal(logs.at(-1).errorCode, code);
+        assert.equal(result.body.code, code);
     }
     for (const failure of [new Error(sentinel), new mongoose.mongo.MongoServerError({ message: sentinel, code: 91 })]) {
         context.mock.method(usersService, 'getAccountFacts', async () => { throw failure; });
@@ -468,7 +473,7 @@ test('Event errors distinguish malformed ID, missing record and forbidden owners
     const save = context.mock.method(event, 'save', () => { throw new Error('Unexpected save'); });
     assertError(await dispatch(app, { method: 'PATCH', url: `/api/events/${accountId}`, headers, body: '{}' }),
         403, 'Not authorized');
-    assert.deepEqual(logs.map(record => record.errorCode), ['INVALID_INPUT', 'EVENT_NOT_FOUND', 'EVENT_FORBIDDEN']);
+    assert.deepEqual(logs.map(record => record.errorCode), ['VALIDATION_ERROR', 'EVENT_NOT_FOUND', 'EVENT_FORBIDDEN']);
     assert.equal(save.mock.callCount(), 0);
     assert.equal(audit.mock.callCount(), 0);
     assert.equal(JSON.stringify(logs).includes(sentinel), false);
@@ -491,7 +496,7 @@ test('deleted Event status is rejected for create/update before feature persiste
     assert.equal(create.mock.callCount(), 0);
     assert.equal(lookup.mock.callCount(), 0);
     assert.equal(audit.mock.callCount(), 0);
-    assert.deepEqual(logs.map(record => record.errorCode), ['INVALID_INPUT', 'INVALID_INPUT']);
+    assert.deepEqual(logs.map(record => record.errorCode), ['VALIDATION_ERROR', 'VALIDATION_ERROR']);
 });
 
 const dtoEndpointCases = [
@@ -596,7 +601,7 @@ test('authenticated Event reads require an active account and never fall back to
         for (const headers of [{}, { authorization: 'Bearer invalid-token' }]) {
             const result = await dispatch(app, { url, headers });
             assert.equal(result.status, 401);
-            assert.deepEqual(Object.keys(result.body).sort(), ['message', 'success']);
+            assert.deepEqual(Object.keys(result.body).sort(), ['code', 'message', 'success']);
             assert.equal(result.headers['cache-control'], 'private, no-store');
         }
     }
@@ -607,7 +612,7 @@ test('authenticated Event reads require an active account and never fall back to
             const result = await dispatch(app, { url, headers });
             assert.equal(result.status, expected);
             assert.equal(result.headers['cache-control'], 'private, no-store');
-            assert.deepEqual(Object.keys(result.body).sort(), ['message', 'success']);
+            assert.deepEqual(Object.keys(result.body).sort(), ['code', 'message', 'success']);
         }
     }
     assert.equal(lookup.mock.callCount(), 0);
@@ -658,6 +663,67 @@ test('private cache policy also covers denied admin/history, validation and cred
         const result = await dispatch(app, { method, url, body, headers });
         assert.equal(result.status, status);
         assert.equal(result.headers['cache-control'], 'private, no-store');
-        assert.deepEqual(Object.keys(result.body).sort(), ['message', 'success']);
+        assert.deepEqual(Object.keys(result.body).sort(), ['code', 'message', 'success']);
+    }
+});
+
+test('public catalog codes and bounded Retry-After never trust arbitrary error metadata', async context => {
+    captureLogs(context);
+    const app = createApplication({ JWT_SECRET: secret });
+    let failure;
+    context.mock.method(Event, 'find', async () => { throw failure; });
+    for (const [error, status, code, retry] of [
+        [new ApplicationError('RATE_LIMIT_EXCEEDED', { retryAfterSeconds: 65 }), 429, 'RATE_LIMIT_EXCEEDED', '65'],
+        [new ApplicationError('AUTHENTICATION_UNAVAILABLE', { retryAfterSeconds: 30 }), 503, 'AUTHENTICATION_UNAVAILABLE', '30'],
+        [new ApplicationError('REFRESH_CONFLICT', { retryAfterSeconds: 5 }), 409, 'REFRESH_CONFLICT', undefined],
+        [new ApplicationError('RATE_LIMIT_EXCEEDED', { retryAfterSeconds: Infinity }), 429, 'RATE_LIMIT_EXCEEDED', undefined],
+        [Object.assign(new Error(sentinel), { status: 429, retryAfterSeconds: 65, errorCode: 'RATE_LIMIT_EXCEEDED' }),
+            500, 'INTERNAL_ERROR', undefined]
+    ]) {
+        failure = error;
+        const response = await dispatch(app, { url: '/api/public/events' });
+        assert.equal(response.status, status);
+        assert.equal(response.body.code, code);
+        assert.equal(response.headers['retry-after'], retry);
+        assert.equal(response.headers['set-cookie'], undefined);
+        assert.equal(JSON.stringify(response.body).includes(sentinel), false);
+    }
+});
+
+test('expired code classification requires genuine signature and structurally valid legacy claims', async context => {
+    const logs = captureLogs(context);
+    const app = createApplication({ JWT_SECRET: secret });
+    const now = Math.floor(Date.now() / 1000);
+    const payload = { id: accountId, email: 'synthetic@example.invalid', admin: false, iat: now - 120, exp: now - 60 };
+    let lookups = 0;
+    context.mock.method(usersService, 'getAccountFacts', async () => { lookups += 1; throw new Error('Unexpected lookup'); });
+    for (const [token, code] of [
+        [jwt.sign(payload, secret), 'ACCESS_TOKEN_EXPIRED'],
+        [jwt.sign(payload, 'synthetic-wrong-key'), 'ACCESS_TOKEN_INVALID'],
+        [jwt.sign(payload, secret, { algorithm: 'HS384' }), 'ACCESS_TOKEN_INVALID'],
+        [jwt.sign({ ...payload, id: 'invalid-id' }, secret), 'ACCESS_TOKEN_MALFORMED'],
+        ['not-a-token', 'ACCESS_TOKEN_MALFORMED']
+    ]) {
+        const response = await dispatch(app, { url: '/api/users/me', headers: { authorization: `Bearer ${token}` } });
+        assert.equal(response.status, 401);
+        assert.equal(response.body.code, code);
+        assert.equal(logs.at(-1).errorCode, code);
+        assert.equal(response.headers['cache-control'], 'private, no-store');
+        assert.equal(JSON.stringify(logs).includes(token), false);
+    }
+    assert.equal(lookups, 0);
+});
+
+test('06A.1 defines contracts without exposing future P5 handlers or Institution HTTP provisioning', async context => {
+    captureLogs(context);
+    const app = createApplication({ JWT_SECRET: secret });
+    for (const [method, url] of [
+        ['POST', '/api/auth/request-code'], ['POST', '/api/auth/resend-code'],
+        ['POST', '/api/auth/verify-code'], ['POST', '/api/auth/refresh'], ['POST', '/api/auth/logout'],
+        ['GET', '/api/sessions'], ['POST', '/api/institutions'], ['POST', '/api/users/me/complete-onboarding']
+    ]) {
+        const response = await dispatch(app, { method, url });
+        assert.equal(response.status, 404);
+        assert.equal(response.body.code, 'ROUTE_NOT_FOUND');
     }
 });
