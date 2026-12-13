@@ -19,7 +19,11 @@ async function start(): Promise<http.Server> {
   // Configuration is evaluated only at explicit startup, never on application import.
   dotenv.config({ quiet: true });
   const config = parseEnvironment(process.env);
-  const app = createApplication({ JWT_SECRET: config.JWT_SECRET });
+  const app = createApplication({
+    JWT_SECRET: config.JWT_SECRET,
+    NODE_ENV: config.NODE_ENV,
+    browser: config.authentication.browser
+  });
   const port = config.PORT;
   app.set('port', port);
   await configDB({

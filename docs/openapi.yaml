@@ -2,7 +2,13 @@
 "info":
   "title": "UniCon P5 authentication contracts"
   "version": "0.1.0"
-  "description": "06A.1 contract foundation. Every operation below is a planned P5 contract; OTP/session handlers are NOT mounted. GET /api/users/me currently has a different legacy contract documented in backend/README.md. Live legacy password routes remain until 06G.1 cutover. No Institution Admin HTTP API. No real personal data or credentials in examples."
+  "description": "06A.1 contracts with 06A.2 browser-security foundation. Every operation below is a planned P5 contract; OTP/session handlers are NOT mounted. GET /api/users/me currently has a different legacy contract documented in backend/README.md. Live legacy password routes remain until 06G.1 cutover. No Institution Admin HTTP API. No real personal data or credentials in examples."
+"x-browser-security-foundation":
+  "implemented": "Exact configured-origin credentialed CORS, checked OPTIONS preflight before auth/parsing, Vary: Origin, allowed Content-Type/Authorization/X-UniCon-Client and exposed Retry-After/X-Request-ID. Helmet and explicit trusted proxy IP/CIDR handling are connected."
+  "limits": "Auth request bodies: 8192 bytes; general resource bodies: 102400 bytes. Safe PAYLOAD_TOO_LARGE 413. Auth responses are private, no-store before parsing/CORS."
+  "guards": "Reusable but unmounted until cutover: exact single trusted Origin, X-UniCon-Client: web, application/json when a body is specified. Missing/null/malformed/multiple/untrusted Origin: AUTH_ORIGIN_FORBIDDEN 403; marker: AUTH_CLIENT_REQUIRED 403; media type: UNSUPPORTED_MEDIA_TYPE 415. Development has no bypass."
+  "preflight": "Allowed preflight: 204 without mutations, cookies or auth; invalid Origin: 403; unsupported requested method/headers: VALIDATION_ERROR 400. Untrusted ordinary resource requests get no CORS permission but still require normal authorization."
+  "cookies": "Set/clear helpers only; no live refresh handler. HttpOnly, SameSite Strict, host-only Path /, Secure for production/HTTPS; expiry supplied by Session caller. Express 5 clearing uses an expiry in the past without positive Max-Age."
 "x-deferred-paths":
   "POST /api/users/me/complete-onboarding": "P6; same-Session credential-epoch elevation."
   "PATCH /api/users/me": "P6; legacy PUT/DELETE self removed at P5 cutover."

@@ -7,6 +7,7 @@
 const { randomBytes } = require('node:crypto');
 const { before, after } = require('node:test');
 const mongoose = require('mongoose');
+const { applicationSettings } = require('./authentication-config.cjs');
 const createApplication = require('../../dist/config/express');
 const { databaseTarget, verifyContainer } = require('./docker.cjs');
 
@@ -53,7 +54,9 @@ function useTestDatabase() {
       Object.assign(context, {
         mongoose,
         databaseName: target.databaseName,
-        app: createApplication({ JWT_SECRET: randomBytes(32).toString('hex') }),
+        app: createApplication(
+          applicationSettings({ JWT_SECRET: randomBytes(32).toString('hex') }),
+        ),
       });
     },
     { timeout: 20000 },

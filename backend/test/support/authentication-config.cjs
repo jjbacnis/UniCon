@@ -33,4 +33,18 @@ function authenticationEnvironment(overrides = {}) {
   };
 }
 
-module.exports = { authenticationEnvironment };
+function applicationSettings(overrides = {}) {
+  return {
+    NODE_ENV: 'test',
+    JWT_SECRET: 'synthetic-application-only-secret-of-32-bytes',
+    browser: {
+      apiOrigin: 'http://localhost:3000',
+      siteDomain: undefined,
+      origins: ['http://localhost:5173'],
+      trustedProxyCidrs: [],
+    },
+    ...overrides,
+  };
+}
+
+module.exports = { authenticationEnvironment, applicationSettings };

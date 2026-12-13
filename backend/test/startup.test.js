@@ -32,7 +32,7 @@ test('app and server imports need no dotenv, configuration, connection or listen
         const start = require('./dist/server');
         assert.equal(typeof createApplication, 'function');
         assert.equal(typeof start, 'function');
-        const app = createApplication({ JWT_SECRET: 'synthetic-test-secret-of-32-bytes!' });
+        const app = createApplication(require('./test/support/authentication-config.cjs').applicationSettings({ JWT_SECRET: 'synthetic-test-secret-of-32-bytes!' }));
         assert.equal(typeof app, 'function');
         assert.equal(app.get('port'), undefined);
     `], { cwd: backendDirectory, env: {}, encoding: 'utf8', timeout: 10000 });
@@ -73,6 +73,8 @@ function runEntryPoint({ databaseFails = false, overrides = {}, expectInvalid = 
             assert.equal(databaseReady, true, 'HTTP creation must await the database');
             assert.equal(typeof app, 'function');
             assert.equal(app.get('port'), 4321);
+            assert.equal(app.get('env'), 'test');
+            assert.equal(app.get('trust proxy'), false);
             const server = new EventEmitter();
             server.listen = port => {
                 assert.equal(port, 4321);

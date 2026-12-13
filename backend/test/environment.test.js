@@ -137,7 +137,7 @@ test('parser and Express app import without dotenv, configuration or database ac
         assert.equal(typeof parseEnvironment, 'function');
         const createApplication = require('./dist/config/express');
         assert.equal(typeof createApplication, 'function');
-        assert.equal(typeof createApplication({ JWT_SECRET: 'synthetic-test-secret-of-32-bytes!' }), 'function');
+        assert.equal(typeof createApplication(require('./test/support/authentication-config.cjs').applicationSettings({ JWT_SECRET: 'synthetic-test-secret-of-32-bytes!' })), 'function');
     `], {
         cwd: path.resolve(__dirname, '..'), env: { PATH: process.env.PATH },
         encoding: 'utf8', timeout: 10000

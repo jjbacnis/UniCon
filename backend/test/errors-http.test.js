@@ -17,6 +17,7 @@ const usersService = require('../dist/modules/users/users.service');
 const loadAccountFacts = usersService.getAccountFacts;
 const { ApplicationError } = require('../dist/shared/errors');
 const createApplication = require('../dist/config/express');
+const { applicationSettings } = require('./support/authentication-config.cjs');
 const secret = 'synthetic-http-error-test-secret-32-bytes';
 const sentinel = 'sensitive-synthetic-sentinel';
 const accountId = '000000000000000000000002';
@@ -89,7 +90,7 @@ function assertError(result, status, message) {
 
 test('server IDs replace client headers and controlled errors expose safe machine-readable codes', async context => {
     const logs = captureLogs(context);
-    const app = createApplication({ JWT_SECRET: secret });
+    const app = createApplication(applicationSettings({ JWT_SECRET: secret }));
     context.mock.method(User, 'findById', async () => null);
     const token = jwt.sign({ id: accountId, email: 'student@example.invalid', admin: false }, secret, { expiresIn: '20m' });
     const cases = [
@@ -118,7 +119,7 @@ test('server IDs replace client headers and controlled errors expose safe machin
 
 test('unknown errors and forged library metadata cannot control public status or diagnostics', async context => {
     const logs = captureLogs(context);
-    const app = createApplication({ JWT_SECRET: secret });
+    const app = createApplication(applicationSettings({ JWT_SECRET: secret }));
     let failure;
     context.mock.method(Event, 'find', async () => { throw failure; });
     const failures = [
@@ -145,7 +146,7 @@ test('unknown errors and forged library metadata cannot control public status or
 
 test('catalog messages/statuses override mutated application error properties', async context => {
     const logs = captureLogs(context);
-    const app = createApplication({ JWT_SECRET: secret });
+    const app = createApplication(applicationSettings({ JWT_SECRET: secret }));
     const failure = new ApplicationError('AUTHENTICATION_REQUIRED');
     failure.message = sentinel;
     failure.status = 202;
@@ -160,7 +161,7 @@ test('catalog messages/statuses override mutated application error properties', 
 
 test('actual Mongoose validation/cast errors map to safe 400 without field values', async context => {
     const logs = captureLogs(context);
-    const app = createApplication({ JWT_SECRET: secret });
+    const app = createApplication(applicationSettings({ JWT_SECRET: secret }));
     const validation = new mongoose.Error.ValidationError();
     validation.addError('email', new mongoose.Error.ValidatorError({ path: 'email', value: sentinel, message: sentinel }));
     let failure;
@@ -175,7 +176,7 @@ test('actual Mongoose validation/cast errors map to safe 400 without field value
 
 test('registration duplicate errors are classified centrally without mutating/logging the driver error', async context => {
     const logs = captureLogs(context);
-    const app = createApplication({ JWT_SECRET: secret });
+    const app = createApplication(applicationSettings({ JWT_SECRET: secret }));
     const failure = new mongoose.mongo.MongoServerError({ message: sentinel, code: 11000, keyValue: { email: sentinel } });
     context.mock.method(User.prototype, 'save', async () => { throw failure; });
     assertError(await dispatch(app, {
@@ -189,7 +190,7 @@ test('registration duplicate errors are classified centrally without mutating/lo
 
 test('real body-parser failures use safe messages and one completion log', async context => {
     const logs = captureLogs(context);
-    const app = createApplication({ JWT_SECRET: secret });
+    const app = createApplication(applicationSettings({ JWT_SECRET: secret }));
     const cases = [
         [{ body: `{"password":"${sentinel}"` }, 400, 'Invalid JSON body', 'INVALID_JSON'],
         [{ body: JSON.stringify({ password: sentinel, text: 'a'.repeat(103000) }) }, 413, 'Request body too large', 'PAYLOAD_TOO_LARGE'],
@@ -210,7 +211,7 @@ test('real body-parser failures use safe messages and one completion log', async
 
 test('missing Event returns a catalog 404 while wrong credential types are rejected as 400', async context => {
     const logs = captureLogs(context);
-    const app = createApplication({ JWT_SECRET: secret });
+    const app = createApplication(applicationSettings({ JWT_SECRET: secret }));
     context.mock.method(Event, 'findById', async () => null);
     assertError(await dispatch(app, { url: '/api/public/events/000000000000000000000001' }), 404, 'Event not found');
     assertError(await dispatch(app, { method: 'POST', url: '/api/auth/login', body: '{"email":42,"password":"synthetic-password"}' }), 400, 'Invalid request data');
@@ -220,7 +221,7 @@ test('missing Event returns a catalog 404 while wrong credential types are rejec
 
 test('successful login and Event reads log neither account credentials nor content', async context => {
     const logs = captureLogs(context);
-    const app = createApplication({ JWT_SECRET: secret });
+    const app = createApplication(applicationSettings({ JWT_SECRET: secret }));
     const user = new User({ email: 'student@example.invalid', hashed_password: sentinel });
     context.mock.method(user, 'authenticate', () => true);
     context.mock.method(User, 'findOne', () => ({ select: async () => user }));
@@ -240,7 +241,7 @@ test('successful login and Event reads log neither account credentials nor conte
 
 test('invalid auth bodies/queries fail before persistence and produce only safe validation logs', async context => {
     const logs = captureLogs(context);
-    const app = createApplication({ JWT_SECRET: secret });
+    const app = createApplication(applicationSettings({ JWT_SECRET: secret }));
     const lookup = context.mock.method(User, 'findOne', () => { throw new Error('Unexpected database lookup'); });
     const save = context.mock.method(User.prototype, 'save', () => { throw new Error('Unexpected database save'); });
     const valid = { email: 'student@example.invalid', password: sentinel };
@@ -271,7 +272,7 @@ test('invalid auth bodies/queries fail before persistence and produce only safe 
 
 test('current frontend login payload normalizes email and keeps password bytes intact', async context => {
     const logs = captureLogs(context);
-    const app = createApplication({ JWT_SECRET: secret });
+    const app = createApplication(applicationSettings({ JWT_SECRET: secret }));
     const password = '  synthetic-password  ';
     const user = new User({ email: 'student@example.invalid', hashed_password: 'synthetic-placeholder' });
     context.mock.method(user, 'authenticate', actual => {
@@ -294,7 +295,7 @@ test('current frontend login payload normalizes email and keeps password bytes i
 
 test('registration accepts both frontend names and optional names without changing password hashing', async context => {
     const logs = captureLogs(context);
-    const app = createApplication({ JWT_SECRET: secret });
+    const app = createApplication(applicationSettings({ JWT_SECRET: secret }));
     const password = '  synthetic-password  ';
     const save = context.mock.method(User.prototype, 'save', async function () {
         assert.equal(this.email, 'student@example.invalid');
@@ -319,7 +320,7 @@ test('registration accepts both frontend names and optional names without changi
 
 test('invalid User request sources fail after access checks and before persistence', async context => {
     const logs = captureLogs(context, true);
-    const app = createApplication({ JWT_SECRET: secret });
+    const app = createApplication(applicationSettings({ JWT_SECRET: secret }));
     const token = jwt.sign({ id: accountId, email: 'student@example.invalid', admin: false }, secret, { algorithm: 'HS256', expiresIn: '20m' });
     const adminToken = jwt.sign({ id: accountId, email: 'student@example.invalid', admin: true }, secret, { algorithm: 'HS256', expiresIn: '20m' });
     const lookup = context.mock.method(User, 'findById', () => { throw new Error('Unexpected user lookup'); });
@@ -349,7 +350,7 @@ test('invalid User request sources fail after access checks and before persisten
 
 test('profile update normalizes email and preserves password bytes through the mounted API', async context => {
     const logs = captureLogs(context);
-    const app = createApplication({ JWT_SECRET: secret });
+    const app = createApplication(applicationSettings({ JWT_SECRET: secret }));
     const token = jwt.sign({ id: accountId, email: 'student@example.invalid', admin: false }, secret, { algorithm: 'HS256', expiresIn: '20m' });
     const password = '  new-synthetic-password  ';
     const user = new User({ email: 'student@example.invalid', hashed_password: 'synthetic-placeholder' });
@@ -384,7 +385,7 @@ test('profile update normalizes email and preserves password bytes through the m
 
 test('current-account HTTP failures keep safe envelopes/logs and prevent feature writes', async context => {
     const logs = captureLogs(context);
-    const app = createApplication({ JWT_SECRET: secret });
+    const app = createApplication(applicationSettings({ JWT_SECRET: secret }));
     const token = jwt.sign({ id: accountId, email: 'student@example.invalid', admin: true }, secret,
         { algorithm: 'HS256', expiresIn: '20m' });
     const headers = { authorization: `Bearer ${token}` };
@@ -416,7 +417,7 @@ test('current-account HTTP failures keep safe envelopes/logs and prevent feature
 test('mounted authentication uses real projected account lookup once and no hydrated defaults', async context => {
     captureLogs(context);
     context.mock.method(usersService, 'getAccountFacts', loadAccountFacts);
-    const app = createApplication({ JWT_SECRET: secret });
+    const app = createApplication(applicationSettings({ JWT_SECRET: secret }));
     const token = jwt.sign({ id: accountId, email: 'old@example.invalid', admin: false }, secret,
         { algorithm: 'HS256', expiresIn: '20m' });
     const headers = { authorization: `Bearer ${token}` };
@@ -440,7 +441,7 @@ test('mounted authentication uses real projected account lookup once and no hydr
 
 test('removed Event DELETE returns safe route 404 for every role without database operations', async context => {
     const logs = captureLogs(context);
-    const app = createApplication({ JWT_SECRET: secret });
+    const app = createApplication(applicationSettings({ JWT_SECRET: secret }));
     const account = context.mock.method(usersService, 'getAccountFacts', () => { throw new Error('Unexpected lookup'); });
     const remove = context.mock.method(Event.collection, 'findOneAndDelete', () => { throw new Error('Unexpected delete'); });
     const audit = context.mock.method(History, 'create', () => { throw new Error('Unexpected history'); });
@@ -459,7 +460,7 @@ test('removed Event DELETE returns safe route 404 for every role without databas
 
 test('Event errors distinguish malformed ID, missing record and forbidden ownership safely', async context => {
     const logs = captureLogs(context, true);
-    const app = createApplication({ JWT_SECRET: secret });
+    const app = createApplication(applicationSettings({ JWT_SECRET: secret }));
     const token = jwt.sign({ id: accountId, email: 'student@example.invalid', admin: true }, secret, { expiresIn: '20m' });
     const headers = { authorization: `Bearer ${token}` };
     let event = null;
@@ -481,7 +482,7 @@ test('Event errors distinguish malformed ID, missing record and forbidden owners
 
 test('deleted Event status is rejected for create/update before feature persistence', async context => {
     const logs = captureLogs(context);
-    const app = createApplication({ JWT_SECRET: secret });
+    const app = createApplication(applicationSettings({ JWT_SECRET: secret }));
     const token = jwt.sign({ id: accountId, email: 'student@example.invalid', admin: false }, secret, { expiresIn: '20m' });
     const headers = { authorization: `Bearer ${token}` };
     const create = context.mock.method(Event, 'create', () => { throw new Error('Unexpected create'); });
@@ -519,7 +520,7 @@ const dtoEndpointCases = [
 for (const [method, url, kind] of dtoEndpointCases) {
     test(`DTO contract: ${method} ${url} has exactly the approved JSON fields`, async context => {
         captureLogs(context, true);
-        const app = createApplication({ JWT_SECRET: secret });
+        const app = createApplication(applicationSettings({ JWT_SECRET: secret }));
         // Every fixture is synthetic. Collection guards make accidental real persistence fail locally.
         for (const model of [User, Event, History]) {
             for (const operation of ['find', 'findOne', 'insertOne', 'updateOne', 'findOneAndUpdate', 'findOneAndDelete']) {
@@ -594,7 +595,7 @@ for (const [method, url, kind] of dtoEndpointCases) {
 
 test('authenticated Event reads require an active account and never fall back to public DTOs', async context => {
     captureLogs(context);
-    const app = createApplication({ JWT_SECRET: secret });
+    const app = createApplication(applicationSettings({ JWT_SECRET: secret }));
     const lookup = context.mock.method(Event, 'find', () => { throw new Error('Unexpected Event read'); });
     const detail = context.mock.method(Event, 'findById', () => { throw new Error('Unexpected Event lookup'); });
     for (const url of ['/api/events', `/api/events/${accountId}`]) {
@@ -622,7 +623,7 @@ test('authenticated Event reads require an active account and never fall back to
 test('public Event API has no write/history/User aliases and does not load account facts', async context => {
     captureLogs(context);
     const account = context.mock.method(usersService, 'getAccountFacts', () => { throw new Error('Unexpected account lookup'); });
-    const app = createApplication({ JWT_SECRET: secret });
+    const app = createApplication(applicationSettings({ JWT_SECRET: secret }));
     for (const [method, url] of [
         ['POST', '/api/public/events'], ['PATCH', `/api/public/events/${accountId}`],
         ['DELETE', `/api/public/events/${accountId}`], ['GET', `/api/public/events/${accountId}/history`],
@@ -633,7 +634,7 @@ test('public Event API has no write/history/User aliases and does not load accou
 
 test('personalized Event reads expose canEdit false for foreign admins and no author identity', async context => {
     captureLogs(context, true);
-    const app = createApplication({ JWT_SECRET: secret });
+    const app = createApplication(applicationSettings({ JWT_SECRET: secret }));
     const event = new Event({ title: 'Synthetic event', description: 'Details',
         date: new Date('2030-01-15T18:00:00Z'), lat: 43, lng: -79, createdBy: new mongoose.Types.ObjectId() });
     context.mock.method(Event, 'find', async () => [event]);
@@ -650,7 +651,7 @@ test('personalized Event reads expose canEdit false for foreign admins and no au
 
 test('private cache policy also covers denied admin/history, validation and credential responses', async context => {
     captureLogs(context);
-    const app = createApplication({ JWT_SECRET: secret });
+    const app = createApplication(applicationSettings({ JWT_SECRET: secret }));
     context.mock.method(User, 'findOne', () => ({ select: async () => null }));
     const headers = { authorization: `Bearer ${jwt.sign({ id: accountId, email: 'student@example.invalid', admin: false }, secret, { expiresIn: '20m' })}` };
     for (const [method, url, body, status] of [
@@ -669,7 +670,7 @@ test('private cache policy also covers denied admin/history, validation and cred
 
 test('public catalog codes and bounded Retry-After never trust arbitrary error metadata', async context => {
     captureLogs(context);
-    const app = createApplication({ JWT_SECRET: secret });
+    const app = createApplication(applicationSettings({ JWT_SECRET: secret }));
     let failure;
     context.mock.method(Event, 'find', async () => { throw failure; });
     for (const [error, status, code, retry] of [
@@ -692,7 +693,7 @@ test('public catalog codes and bounded Retry-After never trust arbitrary error m
 
 test('expired code classification requires genuine signature and structurally valid legacy claims', async context => {
     const logs = captureLogs(context);
-    const app = createApplication({ JWT_SECRET: secret });
+    const app = createApplication(applicationSettings({ JWT_SECRET: secret }));
     const now = Math.floor(Date.now() / 1000);
     const payload = { id: accountId, email: 'synthetic@example.invalid', admin: false, iat: now - 120, exp: now - 60 };
     let lookups = 0;
@@ -716,7 +717,7 @@ test('expired code classification requires genuine signature and structurally va
 
 test('06A.1 defines contracts without exposing future P5 handlers or Institution HTTP provisioning', async context => {
     captureLogs(context);
-    const app = createApplication({ JWT_SECRET: secret });
+    const app = createApplication(applicationSettings({ JWT_SECRET: secret }));
     for (const [method, url] of [
         ['POST', '/api/auth/request-code'], ['POST', '/api/auth/resend-code'],
         ['POST', '/api/auth/verify-code'], ['POST', '/api/auth/refresh'], ['POST', '/api/auth/logout'],

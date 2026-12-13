@@ -337,7 +337,7 @@ flowchart TD
   ADMIN --> G2[06G.2 Acceptance and local load]
 ```
 
-06A.1 is ready for a separate implementation session with approved HTTP/error/security/policy surfaces and independent JWT/OTP/rate/Resend/refresh key settings. It does not implement credential parsing/rotation or models. 06A.2/06B.1/06B.1.1/06B.2/06C.1/06C.2 and unmounted 06F.1 retain their existing prerequisites. 06D.1 implements the approved Session-contained C contract after identity/OTP foundations; 06D.2 follows Session state, and 06E.1 follows Session/JWT/email foundations. No unresolved A/B/C selection or provisional history store is allowed. Full middleware, integration and cutover still require their preceding implementation/tests; architectural approval does not waive those dependencies.
+06A.1 implements approved HTTP/error/security/policy surfaces and independent JWT/OTP/rate/Resend/refresh key settings; 06A.2 implements the HTTP security foundation below. It does not implement credential parsing/rotation or models. 06A.2/06B.1/06B.1.1/06B.2/06C.1/06C.2 and unmounted 06F.1 retain their existing prerequisites. 06D.1 implements the approved Session-contained C contract after identity/OTP foundations; 06D.2 follows Session state, and 06E.1 follows Session/JWT/email foundations. No unresolved A/B/C selection or provisional history store is allowed. Full middleware, integration and cutover still require their preceding implementation/tests; architectural approval does not waive those dependencies.
 
 Foundations are tested without mounting OTP routes. Cutover stays 06G.1: bounded composition/removal after prerequisite reviews, not one implementation commit for the phase. No unsafe public feature flag or mixed password/OTP compatibility layer. Institution HTTP creation is excluded from P5 OpenAPI and acceptance; future Admin API belongs with Admin Panel. Operator commands are a separate interface documented in the operator runbook, not OpenAPI. No data migration/reset/drop. Actual first admin promotion waits for P6 completion, which is an operational dependency rather than a circular P5 implementation dependency.
 
@@ -367,21 +367,25 @@ Each iteration specifies its objective, scope, dependencies, expected files, dec
 
 Verification: backend lint/format/typecheck/clean build and 235 database-free tests, frontend lint/format/build; isolated startup tests prove configuration failure before mocked connector/listener and module imports without env/DB access. All four existing guarded Docker replica-set integration scenarios pass, including real HTTP guest denial with the new code envelope; only that expectation changes, with safety guards/cleanup unchanged. Existing private .env is not rewritten: populate new OTP_KEYS_JSON/REFRESH_KEYS_JSON/RATE_LIMIT_KEY privately before real startup. No actual Atlas/production, real email, browser/watch or live-development startup claim. Suggested commit remains `feat(config): define reviewed authentication security contracts`; no automatic commit/push or 06A.2 continuation.
 
-### 06A.2 - Browser security boundary
+### 06A.2 - Browser security boundary (implemented)
 
 - Objective: provide HTTP protections before cookie/OTP handlers can be mounted.
 - Scope: explicit CORS, Origin/custom-header/JSON policy, cookies helper, body limits, justified Helmet integration and proxy validation.
 - Dependencies: 06A.1; approved D15-D16. Helmet is approved for this implementation iteration; native fetch handles Resend, native crypto handles credentials.
-- Files/modules: config/express.ts, middleware/browser-security.ts, modules/auth/auth.cookies.ts, configuration, docs/openapi.yaml and HTTP tests; manifest/lockfile change only for approved Helmet addition in that later coding iteration.
+- Files/modules: config/express.ts, middleware/browser-security.ts, modules/auth/auth.cookies.ts, configuration, docs/openapi.yaml and HTTP tests; manifest/lockfile change only for approved Helmet 9.0.0 addition.
 - Architectural decisions: strict production/development cookie profiles, exact origin matching, preflight allowlist without auth, allow/expose required headers, fail closed missing/null/untrusted origins on browser auth mutations; avoid applying browser-CSRF rules to ordinary Bearer-only resource requests.
 - Implementation tasks: Wire CORS/body/Helmet boundaries and reusable cookie/browser guards; before cutover, attach P5-specific Origin/client-header guards only in the unmounted P5 composition, preserving live legacy behavior until 06G.1.
 - Out of scope: CSP frontend/P7, DNS, new auth routes or trust proxy true.
 - Unit tests: cookie set/clear equivalence, origin parser and bounded proxy settings.
 - Integration tests: allowed/denied preflight, same-site untrusted subdomain, missing custom header, media type/body limit, localhost and production cookie attributes.
-- Acceptance: no arbitrary Origin reflection; no credentialed wildcard; authenticated responses private/no-store; existing frontend builds despite stricter planned auth boundary.
+- Acceptance: no arbitrary Origin reflection; no credentialed wildcard; authenticated responses private/no-store, including auth CORS/parser failures; 8 KiB auth and 100 KiB general parsing limits; explicit proxy trust; existing frontend builds despite stricter planned auth boundary.
 - Security: cookie values never logged; Secure host-only production cookie, HttpOnly and SameSite Strict; development protection remains on.
 - Commit scope: `feat(security): establish authentication browser request protections`.
 - DoD: shared baseline plus complete HTTP rejection matrix, with no new public auth endpoint.
+
+06A.2 implementation evidence: explicit startup injection into the app factory; exact-origin CORS with checked preflights; Helmet 9.0.0 only, with production-only HSTS/HTTPS upgrades; explicit trusted IP/CIDR proxy chain; 8 KiB auth/100 KiB resource parsing and pre-parser auth no-store. Browser-auth guard/cookie transport helpers remain unmounted on production routes; private test fixtures verify their rejection and set/clear behavior. No OTP/refresh endpoints, models, email calls or token issuance added. Legacy JSON/urlencoded password flow and legacy JWTs remain until 06G.1. No new env variables or private .env edits; configure the existing frontend/API origin and proxy settings appropriately.
+
+Verification: backend lint/format/typecheck/build and 253 database-free tests; guarded local Docker replica-set suite 5/5, including the new real-loopback HTTP browser security scenario. Production Set-Cookie attributes are asserted over HTTP, not claimed as a real HTTPS browser persistence test. Frontend lint/format/build pass (existing Vite large-chunk advisory remains). Baseline 06A.1 remote CI success independently checked at [run 49084249933](https://github.com/jjbacnis/UniCon/actions/runs/49084249933) for a2e63d8b25e11660f9fdd211a05b142372462494; no remote CI claim for these uncommitted 06A.2 changes. Database guards and existing integration ownership/cleanup are preserved. No production DB, real email, public browser smoke, commit/push or automatic 06B.1 continuation.
 
 ### 06B.1 - Institution and User identity primitives
 
