@@ -5,7 +5,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AttributionControl, Map as MapLibreMap, Marker, NavigationControl, Popup, setWorkerUrl } from 'maplibre-gl'
+import { AttributionControl, GeolocateControl, Map as MapLibreMap, Marker, NavigationControl, Popup, setWorkerUrl } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { api } from './api'
 import 'maplibre-gl/dist/maplibre-gl.css'
@@ -16,7 +16,7 @@ const INITIAL_MAP_ZOOM = 10
 const MAX_EVENT_MAP_ZOOM = 12
 setWorkerUrl(workerUrl)
 
-function createMap(container, center, zoom) {
+function createMap(container, center, zoom, { onGeolocate } = {}) {
   const map = new MapLibreMap({
     container,
     style: MAP_STYLE,
@@ -25,8 +25,16 @@ function createMap(container, center, zoom) {
     attributionControl: false
   })
   map.addControl(new NavigationControl({ showCompass: false }), 'bottom-right')
+  const geolocateControl = new GeolocateControl({
+    positionOptions: { enableHighAccuracy: false },
+    trackUserLocation: false,
+    showUserLocation: true,
+    showAccuracyCircle: false
+  })
+  if (onGeolocate) geolocateControl.on('geolocate', onGeolocate)
+  map.addControl(geolocateControl, 'bottom-right')
   map.addControl(new AttributionControl({ compact: true }), 'bottom-left')
-  return map
+  return { map, geolocateControl }
 }
 
 function Auth({ onAuth, initialError = '' }) {
@@ -99,20 +107,64 @@ function fitMapToEvents(map, events) {
 }
 
 function eventPopup(event) {
-  const content = document.createElement('div')
-  const title = document.createElement('strong')
+  const card = document.createElement('article')
+  card.className = 'event-popup-card'
+
+  const header = document.createElement('div')
+  header.className = 'event-popup-header'
+  const status = document.createElement('span')
+  status.className = `event-popup-status ${event.status === 'cancelled' ? 'cancelled' : 'published'}`
+  status.textContent = event.status === 'cancelled' ? 'Cancelled' : 'Published'
+  header.append(status)
+
+  const title = document.createElement('h3')
+  title.className = 'event-popup-title'
   title.textContent = event.title
-  const location = document.createElement('p')
-  location.textContent = event.location || 'Event location'
-  const date = document.createElement('p')
-  date.textContent = new Date(event.date).toLocaleString()
-  content.append(title, location, date)
-  return content
+  const description = document.createElement('p')
+  description.className = 'event-popup-description'
+  description.textContent = event.description
+
+  const date = new Date(event.date)
+  const dateText = Number.isNaN(date.getTime())
+    ? 'Date unavailable'
+    : new Intl.DateTimeFormat(undefined, {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit'
+    }).format(date)
+
+  card.append(
+    header,
+    title,
+    description,
+    createPopupDetail('Location', event.location || 'Location not provided'),
+    createPopupDetail('Date and time', dateText)
+  )
+  return card
+}
+
+function createPopupDetail(label, value) {
+  const detail = document.createElement('div')
+  detail.className = 'event-popup-detail'
+  const detailLabel = document.createElement('span')
+  detailLabel.className = 'event-popup-detail-label'
+  detailLabel.textContent = label
+  const detailValue = document.createElement('span')
+  detailValue.className = 'event-popup-detail-value'
+  detailValue.textContent = value
+  detail.append(detailLabel, detailValue)
+  return detail
 }
 
 function EventMap({ events, totalEvents, loading, query, onQueryChange, apiError }) {
   const container = useRef(null)
   const mapRef = useRef(null)
+  const geolocateRef = useRef(null)
+  const locationRequestedRef = useRef(false)
+  const locationFoundRef = useRef(false)
+  const initialEventsLoadedRef = useRef(false)
   const markersRef = useRef([])
   const [mapReady, setMapReady] = useState(false)
   const [mapError, setMapError] = useState('')
@@ -124,20 +176,24 @@ function EventMap({ events, totalEvents, loading, query, onQueryChange, apiError
       : 'These events do not have map pins yet.'
 
   useEffect(() => {
-    const map = createMap(container.current, CAMPUS_CENTER, INITIAL_MAP_ZOOM)
+    const { map, geolocateControl } = createMap(container.current, CAMPUS_CENTER, INITIAL_MAP_ZOOM, {
+      onGeolocate: () => { locationFoundRef.current = true }
+    })
     mapRef.current = map
+    geolocateRef.current = geolocateControl
     map.once('load', () => setMapReady(true))
     map.on('error', () => setMapError('The map could not be loaded. Check your connection and try again.'))
     return () => {
       markersRef.current.forEach(marker => marker.remove())
       map.remove()
       mapRef.current = null
+      geolocateRef.current = null
     }
   }, [])
 
   useEffect(() => {
     const map = mapRef.current
-    if (!map || !mapReady) return
+    if (!map || !mapReady || loading) return
     markersRef.current.forEach(marker => marker.remove())
     markersRef.current = mappedEvents.map(event => {
       const element = document.createElement('button')
@@ -147,11 +203,24 @@ function EventMap({ events, totalEvents, loading, query, onQueryChange, apiError
       element.innerHTML = '<span aria-hidden="true"></span>'
       return new Marker({ element, anchor: 'center' })
         .setLngLat([event.lng, event.lat])
-        .setPopup(new Popup({ offset: 16, closeButton: false }).setDOMContent(eventPopup(event)))
+        .setPopup(new Popup({
+          offset: 18,
+          closeButton: true,
+          className: 'event-map-popup',
+          maxWidth: '320px'
+        }).setDOMContent(eventPopup(event)))
         .addTo(map)
     })
-    fitMapToEvents(map, mappedEvents)
-  }, [mappedEvents, mapReady])
+    const shouldFitEvents = initialEventsLoadedRef.current || !locationFoundRef.current
+    initialEventsLoadedRef.current = true
+    if (shouldFitEvents) fitMapToEvents(map, mappedEvents)
+  }, [loading, mappedEvents, mapReady])
+
+  useEffect(() => {
+    if (!mapReady || locationRequestedRef.current) return
+    locationRequestedRef.current = true
+    geolocateRef.current?.trigger()
+  }, [mapReady])
 
   return <section className="event-map" aria-label="Map of event locations">
     <div className="event-map-canvas" ref={container} />
@@ -187,7 +256,7 @@ function LocationPicker({ lat, lng, onPick, focusLocationKey }) {
   const center = useMemo(() => hasLocation ? [lng, lat] : CAMPUS_CENTER, [hasLocation, lat, lng])
 
   useEffect(() => {
-    const map = createMap(container.current, center, hasLocation ? 15 : 12)
+    const { map } = createMap(container.current, center, hasLocation ? 15 : 12)
     mapRef.current = map
     map.once('load', () => setMapReady(true))
     map.on('click', event => {
