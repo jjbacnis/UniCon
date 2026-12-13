@@ -42,6 +42,10 @@ Exact-origin CORS, explicit proxy trust, API Helmet headers and bounded request 
 
 Internal Institution schema/unique indexes, strict validation, exact domain lookup, transaction-aware creation/lookup and explicit DTO are implemented. Future OTP and lookup share one mailbox normalization primitive; rate limiting will reuse it. Disabled registration never releases domain ownership. The existing User model/password flow and qrToken remain unchanged. No Institution route, operator command or actual provisioning is added. See [backend details](backend/README.md#06b1---implemented-internal-institution-identity-primitives). [06A.2 CI run 49158008481](https://github.com/jjbacnis/UniCon/actions/runs/49158008481) succeeded for e33ff85 (independently checked).
 
+## 06B.1.1 implementation checkpoint
+
+An explicit Institution operator command is implemented: offline plan by default, guarded --apply with independent target pins, index verification, idempotent create/noop/conflict and safe audit outcomes. No Institution HTTP API or actual provisioning. User/admin promotion remains deferred; legacy authentication is retained. See [operator runbook](docs/OPERATOR_RUNBOOK.md).
+
 ## Current and planned stack
 
 Current: TypeScript for all backend application code, with CommonJS output and no JavaScript interoperability; Node.js/Express 5 (CommonJS), Mongoose 9/MongoDB; React 18/Vite 5 (ES modules), MapLibre GL; bcryptjs, jsonwebtoken; Node built-in test runner. Independent npm lockfiles use lockfileVersion 3. Backend uses TypeScript 5.9.3 with strict checking and a compiled dist entry point; frontend remains JavaScript. Session 05A.2 adds separate ESLint flat configs and explicitly scoped Prettier scripts to both apps. Session 05C implements GitHub Actions CI; P4 remote acceptance is complete. No root npm package exists.

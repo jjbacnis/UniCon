@@ -12,7 +12,7 @@
 "x-institution-identity-foundation":
   "implemented": "Internal Institution model/validation/creation/exact-domain lookup/DTO; shared email normalization with future OTP contracts. Both service operations accept optional caller-owned ClientSession. No HTTP operation or actual provisioning."
   "ownership": "Unique slug and unconditional unique multikey emailDomains index, independent of registrationEnabled; normalized intra-array duplicates rejected. Disabled registration retains domain ownership and identity lookup."
-  "boundary": "Operator command remains 06B.1.1. No POST /api/institutions. Existing User model, legacy password routes, qrToken and current HTTP contracts remain unchanged."
+  "boundary": "06B.1.1 implements a separate guarded institutions:create CLI; no actual provisioning. No POST /api/institutions. Existing User model, legacy password routes, qrToken and current HTTP contracts remain unchanged."
 "x-deferred-paths":
   "POST /api/users/me/complete-onboarding": "P6; same-Session credential-epoch elevation."
   "PATCH /api/users/me": "P6; legacy PUT/DELETE self removed at P5 cutover."
