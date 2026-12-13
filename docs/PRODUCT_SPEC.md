@@ -1,6 +1,6 @@
 # UniCon product specification
 
-Status: Session 01B review, December 12, 2026. This specifies Part 2 target behavior; it is not a description of implemented features. Approved rules come from the owner's brief, subject to [academic requirements](ACADEMIC_REQUIREMENTS.md). Physical storage and technical proposals belong in [Architecture](ARCHITECTURE.md). Delivery scope belongs in [Implementation plan](IMPLEMENTATION_PLAN.md).
+Status: Session 06 planning, December 12, 2026. P4 is complete; P5 below is approved product direction, not implemented functionality. This specifies Part 2 target behavior; it is not a description of implemented features. Approved rules come from the owner's brief, subject to [academic requirements](ACADEMIC_REQUIREMENTS.md). Physical storage and technical proposals belong in [Architecture](ARCHITECTURE.md). Delivery scope belongs in [Implementation plan](IMPLEMENTATION_PLAN.md).
 
 ## Product and core concepts
 
@@ -19,24 +19,40 @@ Approved direction does not make every feature mandatory for the first release. 
 
 Institutional email control is not proof of current student enrollment. Institution support and domains must be curated; `.edu` suffix checks are insufficient. Administrative roles are not academically mandated. Minimal moderation privileges require review and cannot override owner-only editing or no Event deletion.
 
-## Selected authentication and onboarding
+## Institutional authentication and account lifecycle (P5-P7 target)
 
-Email OTP plus JWT is the approved product direction. The owner reports OTP was covered in COMP229; separate instructor OTP approval is not a blocking dependency, and no formal approval is asserted. The PDF registration example remains an academic caveat. Existing password auth stays until the planned coordinated replacement stage. No separate registration/login journeys or mandatory password creation are planned.
+Institutional email OTP replaces passwords at the reviewed P5 backend cutover. There are no separate registration/login journeys, student/teacher account types or mandatory passwords. Any holder of an allowed institutional mailbox is eligible; email control is not proof of enrollment. Institution has name, shortName, slug, multiple exact normalized email domains and registrationEnabled. No suffix or implicit subdomain matching is permitted. Centennial College is first; official domain evidence and activation review are recorded in Architecture. Campus belongs to future Education/Profile functionality.
 
-1. Enter student email; backend validates format and supported domain.
-2. Request a six-digit email code using an account-neutral response.
-3. Verify code; reveal existing/new/onboarding state only after successful email proof.
-4. Existing completed account enters Home; otherwise show one short onboarding form.
-5. Require only first name. Last name and profile photo are optional. Email and institution come from verification, not user editing.
-6. Complete onboarding and enter Home immediately. Reopening an incomplete own profile uses Edit Profile, not another wizard.
+User ID is stable identity. Email and institution are immutable through user APIs in V1; email change is deferred. Institution is assigned by backend from verified email. Registration disabling and future domain-change semantics remain explicit review items; never silently transfer existing users between institutions. Institution creation is admin-only; P5 has no full Institution CRUD, admin panel or public catalog.
 
-Resume unfinished onboarding through fresh email proof or a valid restricted onboarding session. It must not provide full network access. Names/fields are provisional: email, emailVerifiedAt, institutionId, firstName, lastName, profilePhoto, onboardingCompletedAt. Date of birth, education details, lifestyle and bio are never prerequisites for joining.
+| OTP rule | Required behavior |
+| --- | --- |
+| Code / lifetime | Six digits, including leading zeroes; ten minutes from original challenge creation |
+| Attempts | Five incorrect verifications lock the challenge; five-minute lock cooldown before a new challenge, subject to all other limits |
+| Resend | At least 60 seconds between reservations; at most three resends; same OTP, same expiration, unchanged attempt count |
+| Repeat request-code | Reuses an active challenge; never resets expiry/attempts or invalidates its code; does not implicitly resend |
+| State | ACTIVE, CONSUMED, LOCKED, EXPIRED; successful consumption is single-use |
+| Abuse controls | Persistent email/IP limits, rolling failed-verification and email-send budgets, global provider budget; responses include Retry-After when applicable |
 
-Provisional security parameters: six digits, cryptographic generation, ten-minute expiry, 60-second resend cooldown, five attempts per challenge, single use, resend invalidates previous code, no plaintext storage. Rate limit both normalized email and IP. Exact endpoints remain provisional. Selected preferred session architecture: short-lived access JWT in frontend memory, rotating refresh credential in Secure HttpOnly cookie, hashed server-side session records in MongoDB, revocation/server logout/reuse detection and session/account validation. Restore a valid session after page reload through refresh without requiring OTP again. Lifetimes, expiration/concurrency/multi-device behavior, cookie/domain topology/CORS/CSRF and rotation failures remain open configuration decisions.
+Before successful proof, responses do not reveal whether an account exists, its status or onboarding state. Unsupported domains may produce an institution-level error, never an account lookup result. Security errors remain safe and machine-readable. Delivery failure never creates a replacement OTP automatically; provider acceptance is not guaranteed inbox delivery. Limits may temporarily prevent a legitimate person signing in to a targeted email; this residual denial-of-service risk cannot be eliminated by new challenges.
 
-AuthPage and AuthModal share forms, validation and state machine. States: email entry, verification, onboarding; include loading, disabled, validation failure and success. Welcome shows branding, slogan, student email, Continue, Continue as a guest, About/Privacy/Terms/Contact. Verification shows destination email, six-digit input, Verify, countdown, resend and Change email. Onboarding shows optional photo, required first name, optional last name and Join UniCon.
+Only successful verification creates a User. New users are active with onboarding incomplete; account status is separately active/suspended/deleted, never pending. Existing incomplete users resume Setup Profile after valid session restoration or new OTP when required. Reverification reuses the same User. V1 does not automatically delete incomplete accounts. They have no search/recommendations/public profile/social/Post/Event/Message access.
 
-OTP interaction supports digits only, focus advance, Backspace, complete-code paste, accessible labels and resend. Modal must preserve the current guest page. Successful auth refreshes application state/feed without requiring reload. Remembering an intended action is optional; do not automatically like/join/post after auth without user confirmation.
+Setup Profile requires first name only; last name and photo are optional. Email/institution are already established. P5 provides identity and restricted onboarding sessions; P6 implements completion/profile validation and transition to full access; P7 implements the UI. Returning before completion resumes Setup Profile. After completion normal editing uses Edit Profile. No education, birth date, lifestyle or bio prerequisite is introduced. Suspended/deleted accounts cannot receive effective sessions and OTP cannot reactivate them. Physical User deletion, recovery, anonymization and retention require later review; retaining related history does not imply indefinite retention of all personal data.
+
+AuthPage and AuthModal in P7 share email/verification/onboarding state, loading/errors, accessible six-digit paste/input, countdown and resend. Guest route is preserved by the modal. Successful authentication updates application state without automatic execution of a previously attempted protected action. Branding/information links and optional intended-action recovery remain as previously specified.
+
+## Sessions and security management (P5 backend, P7/P13 frontend)
+
+Access JWT lasts 15 minutes, lives only in frontend memory and uses Bearer authorization. A rotating opaque refresh credential lives in an HttpOnly cookie; reload restores a valid session without OTP. Full sessions have a 30-day inactivity timeout renewed by successful refresh, with no absolute lifetime. This deliberate convenience trade-off permits an indefinitely maintained stolen session until detection/revocation; immediate session/account checks, rotation, notifications and session management mitigate but do not remove that risk. Onboarding sessions have a fixed 24-hour lifetime and cannot be renewed indefinitely.
+
+At most 20 active sessions per User, including onboarding sessions. Expired/revoked sessions do not count. A new login at the limit is rejected; it never evicts another session or bypasses the limit. Lost devices require an existing accessible session or UniCon Support; support recovery is out of P5. Lost refresh responses can leave an inaccessible session occupying a slot until expiry or permitted revocation. No automatic eviction is added.
+
+Every subsequent login session has managementAllowedAt = createdAt + 24 hours. It can use ordinary features when onboarding is complete, list sessions, rename itself and revoke itself immediately; it cannot rename/revoke another session, revoke all others or perform future sensitive management without further checks until the cooldown expires. The first registration session has managementAllowedAt = createdAt and gains usable management permissions after onboarding completion. No isPrimary field or first-session visual badge is added. Rotation and onboarding completion preserve session identity, original sign-in time, name and managementAllowedAt.
+
+Settings → Sessions (P13) lists current/other sessions, browser/OS, sign-in and last-active times, editable names (maximum 50 characters; null resets), and individual/revoke-others controls. It explains the 20-session limit and current management restrictions. Backend permissions are evaluated at request time. Device metadata is descriptive, never identity proof. Deleting a session means logical revocation.
+
+A new session on an existing account produces a security email and a future Security-category in-app notification integration record. First registration is excluded. Refresh, another tab, session restoration, rename and onboarding completion never produce new-sign-in alerts. Proven refresh reuse outside a five-second conflict grace period revokes only the affected session and generates a compromise alert. Alerts contain sign-in time/browser/OS and instructions to check Sessions, never tokens or excessive personal data. P5 implements security email and a deduplicated integration boundary; P13 implements in-app infrastructure/settings/UI. Email failure after session commit cannot undo login or create duplicate sessions.
 
 ## Guest Mode and public data
 
@@ -146,7 +162,7 @@ Settings cover profile/field visibility, notification preferences, blocked users
 | Optional future | Reposts, pin/hide/report tools, grouping/reminders, message media/edit/delete/reply/forward, richer recommendations |
 | Out of main scope | Events Hub and maps (future architectural possibilities only), group chat, voice/video, microservices, complex moderation, ML recommendations, premature scaling |
 
-This is a proposed cut of the broader target specification. New Authentication and User foundation precede new Event business logic; the integrated academic Event flow is the P9 gate. If time is short, reduce social/messaging/notification breadth rather than restoring the superseded password-first delivery order. Existing Part 1 password auth remains operational during transition until cutover.
+This is a proposed cut of the broader target specification. New Authentication and User foundation precede new Event business logic; the integrated academic Event flow is the P9 gate. If time is short, reduce social/messaging/notification breadth rather than restoring the superseded password-first delivery order. Existing Part 1 password auth remains operational only until the reviewed P5 backend cutover; the approved temporary frontend-auth exception ends at P7.
 
 ## Inspected design inventory and implications
 
@@ -168,4 +184,4 @@ Conflicts/additional candidates: blocked/private profile headers retain personal
 
 ## Decision register
 
-Approved: Email OTP, preferred memory-JWT/rotating-HttpOnly-refresh/server-session architecture and separate Post/Event collections. Still review: session lifetimes/expiration/devices/concurrency/cookies/topology/CORS/CSRF/rotation failure handling; Feed eligibility/canonical dedup and repeated-announcement rules; independent versus shared Event/Post interactions; linked inaccessible Event presentation; supported institutions/domains; publication Everyone/public consent; private/blocked header defaults; wall privacy intersection/removal; blocking old relationships/interactions/events/messages; Event lifecycle/history audience and check-in method; message initiation/presence; account/email/institution change and retention; share/view semantics; final MVP cut and schedule. No session deadline or complete team roster was provided; known header identity is `301468504 - Vadim Iskakov` (owner-supplied).
+Approved: Email OTP, preferred memory-JWT/rotating-HttpOnly-refresh/server-session architecture and separate Post/Event collections. Session 06 fixes OTP/session lifetimes, limit/cooldown and same-site topology above. Still review: mechanisms in the Architecture P5 decision register; Feed eligibility/canonical dedup and repeated-announcement rules; independent versus shared Event/Post interactions; linked inaccessible Event presentation; supported institutions/domains; publication Everyone/public consent; private/blocked header defaults; wall privacy intersection/removal; blocking old relationships/interactions/events/messages; Event lifecycle/history audience and check-in method; message initiation/presence; account/email/institution change and retention; share/view semantics; final MVP cut and schedule. No session deadline or complete team roster was provided; known header identity is `301468504 - Vadim Iskakov` (owner-supplied).

@@ -2,6 +2,14 @@
 
 CommonJS Express API backed by MongoDB/Mongoose. Sessions 02A-02E complete the initial TypeScript migration for all backend application code, retaining CommonJS output. Tests remain JavaScript and import compiled modules. Current behavior is still Part 1, not the planned Part 2 API. Read [root instructions](../AGENTS.md), [Architecture](../docs/ARCHITECTURE.md) and [academic gaps](../docs/ACADEMIC_REQUIREMENTS.md) before changes.
 
+## Session 06 status and P5 transition (planned)
+
+P4 is closed: [Actions run 49045805392](https://github.com/jjbacnis/UniCon/actions/runs/49045805392), commit `b78c09101816cab5a101f8734df5e3c4cec4042d`, succeeded in all three jobs. Owner-reported totals are 219/219 backend database-free tests and 4/4 integration scenarios; Session 06 checked remote job summaries and changed documentation only. Scripts and current API below remain descriptions of implemented code; P5 is not implemented.
+
+See [P5 architecture/review register](../docs/ARCHITECTURE.md#p5-architecture-session-06-planned) and [implementation iterations](../docs/IMPLEMENTATION_PLAN.md#p5---institutions-otp-authentication-jwt-and-sessions-planned). P5 selects institutional OTP, Resend through a small adapter, persistent MongoDB admission limits and JWT/refresh/server sessions. P6 owns completion/profile APIs; P7 owns frontend auth; P13 owns Sessions UI/in-app notifications; P14 owns remote loads/deployment acceptance.
+
+The reviewed P5 backend cutover removes passwords/legacy JWTs with no compatibility/data migration. Until P7, backend must run/tests pass and frontend must build, while legacy frontend authentication may fail. No temporary authentication UI or bypass; P7 removes localStorage credentials and restores the complete in-memory-JWT/browser session flow. Do not treat the intermediate state as public-production/submission ready.
+
 ## Structure and initialization
 
 ```text
@@ -230,7 +238,7 @@ P1 application migration is complete; frontend migration and test-source typing 
 
 ## Planned Part 2 changes
 
-Backend initial TypeScript migration, validated startup environment, existing feature modules, safe request errors/logging and auth/User Zod request schemas are implemented. Planned: Event request schemas; claims/current-account/ownership policies; public/authenticated DTO boundaries; no user Event deletion; complete lifecycle/history GUI; selected institutional OTP and rotating refresh/server sessions; onboarding/User foundation before new Event business logic; separate posts/events with optional Post.eventId and read-only Feed composition. Instructor OTP approval is not a blocking dependency; password auth stays until the planned cutover. Initial strict TypeScript migration preserves CommonJS and existing behavior; feature moves, API/business changes and Node runtime upgrade occur separately. Preserve useful startup separation, JWT algorithm restriction, bcrypt during transition and existing test intent. Audit unused uuid (code uses built-in crypto), dependency placement of nodemon, and future bcrypt removal only in the approved auth replacement. Do not remove packages now.
+Backend application TypeScript/CommonJS, validated startup configuration, extracted feature modules, strict auth/User/Event request validation, current-account JWT policies, owner-only/no-delete Event rules, explicit DTOs and P4 lint/format/guarded tests/CI are implemented. Planned P5 identity/OTP/Resend/rate limits/sessions, P6 profiles/onboarding, P7 frontend foundations/auth and later Event/social functionality are detailed in the current Architecture/Plan. Passwords/bcrypt stay only until reviewed P5 backend cutover; no runtime/dependency changes occur in documentation Session 06.
 
 ## Session 04A - Backend source root
 
@@ -383,4 +391,4 @@ actions/checkout v6.1.0 and actions/setup-node v7.1.0 are pinned to verified ful
 
 Owner setup: the workflow file is delivered through a separately authorized commit/push; it does not need to be created in GitHub's UI. Actions must be enabled and official GitHub-created actions permitted in Settings -> Actions -> General. Read-only workflow permissions are sufficient; application secrets are not required. Repository-policy inspection returned 403 with the available credentials, which does not establish that Actions are disabled; a repository owner/admin may need to check those settings if the run is blocked. Branch protection is not changed by this session.
 
-Local evidence: official action tags/manifests/SHAs checked, checksum-verified temporary actionlint 1.7.12 accepts the workflow, clean npm ci/lint/format/typecheck/219 database-free tests/builds and all four Docker integration scenarios pass. Hash snapshots of all tracked files plus the new workflow/.nvmrc remain unchanged through installation/checks/builds. Existing ESLint support and MapLibre size warnings remain. No dependencies/lockfiles, production sources or runtime versions are changed. No real Actions run is claimed at this local-review checkpoint: P4 requires a successful run for the exact authorized pushed commit and review of all three jobs, recorded with its URL/SHA. See [Actions runs](https://github.com/jjbacnis/UniCon/actions).
+Local evidence: official action tags/manifests/SHAs checked, checksum-verified temporary actionlint 1.7.12 accepts the workflow, clean npm ci/lint/format/typecheck/219 database-free tests/builds and all four Docker integration scenarios pass. Hash snapshots of all tracked files plus the new workflow/.nvmrc remain unchanged through installation/checks/builds. Existing ESLint support and MapLibre size warnings remain. No dependencies/lockfiles, production sources or runtime versions are changed. This was the historical local-review checkpoint. Session 06 records successful remote acceptance for the exact P4 commit and all three jobs above; P4 is closed. See [Actions runs](https://github.com/jjbacnis/UniCon/actions).
