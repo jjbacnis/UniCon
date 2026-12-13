@@ -13,6 +13,10 @@
   "implemented": "Internal Institution model/validation/creation/exact-domain lookup/DTO; shared email normalization with future OTP contracts. Both service operations accept optional caller-owned ClientSession. No HTTP operation or actual provisioning."
   "ownership": "Unique slug and unconditional unique multikey emailDomains index, independent of registrationEnabled; normalized intra-array duplicates rejected. Disabled registration retains domain ownership and identity lookup."
   "boundary": "06B.1.1 implements a separate guarded institutions:create CLI; no actual provisioning. No POST /api/institutions. Existing User model, legacy password routes, qrToken and current HTTP contracts remain unchanged."
+"x-rate-limit-foundation":
+  "implemented": "06B.2 unmounted primitives: exact GCRA, strict rolling/cooldown/UTC quotas, HMAC keys and atomic Mongo bundles. No current endpoint rate enforcement is claimed."
+  "integration": "Future handlers use independent outer IP admission and transactional inner/business reservations; mandatory store failure is AUTHENTICATION_UNAVAILABLE 503, denied reservations RATE_LIMIT_EXCEEDED 429 with rounded Retry-After. Unknown commit issues no credentials and never replays business work."
+  "prerequisites": "Explicit index readiness, trusted req.ip, stable pseudonym key/policy identity, correct traffic bundles and post-commit effects. See RATE_LIMITING.md."
 "x-deferred-paths":
   "POST /api/users/me/complete-onboarding": "P6; same-Session credential-epoch elevation."
   "PATCH /api/users/me": "P6; legacy PUT/DELETE self removed at P5 cutover."

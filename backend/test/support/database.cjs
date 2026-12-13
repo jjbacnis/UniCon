@@ -13,7 +13,11 @@ const { databaseTarget, verifyContainer } = require('./docker.cjs');
 
 function useTestDatabase() {
   const testId = randomBytes(6).toString('hex');
-  const context = {};
+  let finishSetup;
+  const ready = new Promise((resolve) => {
+    finishSetup = resolve;
+  });
+  const context = { ready };
   let run;
   let target;
   let ownsDatabase = false;
@@ -58,6 +62,7 @@ function useTestDatabase() {
           applicationSettings({ JWT_SECRET: randomBytes(32).toString('hex') }),
         ),
       });
+      finishSetup();
     },
     { timeout: 20000 },
   );

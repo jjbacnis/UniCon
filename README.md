@@ -46,6 +46,10 @@ Internal Institution schema/unique indexes, strict validation, exact domain look
 
 An explicit Institution operator command is implemented: offline plan by default, guarded --apply with independent target pins, index verification, idempotent create/noop/conflict and safe audit outcomes. No Institution HTTP API or actual provisioning. User/admin promotion remains deferred; legacy authentication is retained. See [operator runbook](docs/OPERATOR_RUNBOOK.md).
 
+## 06B.2 implementation checkpoint
+
+Persistent rate-limit primitives are implemented: exact GCRA, strict rolling windows, cooldowns, UTC quotas, pseudonymous keys and atomic Mongo reservation bundles. They remain unmounted; existing password endpoints are unchanged. See [rate-limit contract](docs/RATE_LIMITING.md) for time/TTL/transaction guarantees, key continuity and integration prerequisites. No actual provisioning, new infrastructure or provider calls.
+
 ## Current and planned stack
 
 Current: TypeScript for all backend application code, with CommonJS output and no JavaScript interoperability; Node.js/Express 5 (CommonJS), Mongoose 9/MongoDB; React 18/Vite 5 (ES modules), MapLibre GL; bcryptjs, jsonwebtoken; Node built-in test runner. Independent npm lockfiles use lockfileVersion 3. Backend uses TypeScript 5.9.3 with strict checking and a compiled dist entry point; frontend remains JavaScript. Session 05A.2 adds separate ESLint flat configs and explicitly scoped Prettier scripts to both apps. Session 05C implements GitHub Actions CI; P4 remote acceptance is complete. No root npm package exists.

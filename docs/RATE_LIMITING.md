@@ -1,0 +1,60 @@
+# UniCon persistent rate limiting
+
+Status: 06B.2 implements unmounted reservation primitives. Existing password endpoints, User/Institution models and frontend behavior are unchanged. No OTP/email/Session handler uses these primitives until its reviewed integration/cutover iteration. No Redis, worker, queue, runtime dependency or in-memory admission fallback is added.
+
+## Boundaries and policies
+
+`shared/rate-limit/gcra.ts` and `rate-limit.algorithms.ts` are pure mathematics; the Mongo store owns persistent atomic admission; `rate-limit.policies.ts` adapts validated settings without reading environment; `rate-limit.service.ts` owns key construction and transaction coordination. Construction/import performs no DB/environment/network I/O. Existing authentication settings and RATE_LIMIT_KEY are injected through factories. Defaults remain the approved 06A.1 policies, not endpoint magic numbers.
+
+| API | Contract |
+| --- | --- |
+| createAuthenticationRateLimitPolicies(settings) | GCRA, strict rolling and total/OTP UTC quota policies from existing validated configuration; no enforcement by itself |
+| service.ready() | Verify the required collection/index metadata; never provision implicitly. Warm before caller-owned transactions |
+| service.reserve(requests) | Own transaction; return allowed + reservedAt only after confirmed commit, or denied + retryAfterSeconds; storage failure throws safe 503 |
+| service.withReservations(requests, callback) | Same transaction for all inner limits and callback writes; callback receives session/reservedAt and may be retried; return callback value only after confirmed commit |
+| service.reserveInTransaction(session, requests) | Join a caller-owned transaction, never commit it; denial/failure aborts it and throws. Outer coordinator owns bounded retries/commit uncertainty |
+| ensureRateLimitIndexes(connection) | Explicit guarded collection/TTL setup for later deployment integration and owned tests; not called by app/import/reservation |
+
+Caller callbacks must pass the supplied session to every participating write, must not commit/end it or swallow abort/denial, and must contain no network/email/token issuance or other external side effects. Send mail/issue credentials after confirmed commit. Driver rejection of a foreign-client session is safe failure, not an alternate target connection. Business lock ordering must also respect the existing User→Session requirements; limiter keys have their own deterministic collection/key order.
+
+Outer IP admission is a separate committed reservation after browser/syntactic validation and before identity/challenge lookup. Inner email/session/windows/quota/business reservations commit or roll back together. If inner work fails, the outer IP remains charged. New challenges and successful verification do not change stable email/IP keys or reset their budgets. Per-challenge failed-attempt/resend counters and timestamps remain in the 06C.1 Challenge lifecycle; the generic cooldown primitive does not introduce duplicate Challenge state. 06C.2 supplies delivery ledgers, traffic classification and total/class/User quota orchestration; these primitives do not send emails or claim provider delivery limits are already enforced.
+
+## Exact GCRA and strict limits
+
+For interval T=periodMs/requests and tolerance (burst-1)*T, new/rested state permits exactly burst simultaneous arrivals. Store theoretical arrival time in **integer scaled units**: tatUnits = theoretical milliseconds × requests. Admission is nowMs×requests >= tatUnits - (burst-1)×periodMs; accepted successor is max(tatUnits,nowMs×requests)+periodMs. TypeScript uses BigInt and Mongo stores an integral Decimal128. No rounded interval is accumulated. Given existing config/date bounds, scaled integers fit well inside Decimal128's precision; no binary float state or unchecked BSON numeric casts. Decimal exponent notation is parsed exactly; fractional/corrupt TAT fails closed. Cleanup horizon is ceil(tatUnits/requests), plus cleanup grace.
+
+Rolling windows are a different algorithm: keep accepted timestamps strictly greater than now-window, count/append only below the configured limit. The exact cutoff expires an entry; arrays never grow beyond the validated limit (maximum configurable 100000). Cooldown accepts at/after untilAt. Calendar quotas are atomic fixed UTC hour/day/month counters, not rolling windows; February/leap/year boundaries use actual calendar periods.
+
+Email quota counters use one stable pseudonymous policy/class key with current periodStart/periodEnd/count, rather than creating historical period IDs. This refines the planning model to bounded current-period state and avoids reopening an older period on small clock rollback. No quota history/ledger is claimed; durable delivery history belongs to 06C.2. Only a forward period transition resets a counter under the shared logical time.
+
+## Atomicity and transaction outcomes
+
+All candidate admissions use a transaction write fence (`version` increment via upsert pipeline), unique _id and a version/signature-guarded conditional pipeline. Pure mathematics computes the exact candidate from already-locked state; the Mongo predicate checks the actual stored TAT/window/counter/cooldown and applies the candidate only when allowed. The returned decision must agree with pure evaluation; disagreement aborts/fails closed. There is no unguarded read/calculate/save admission.
+
+A read-only snapshot preflight may **deny only**. It never authorizes or spends capacity. This avoids write-lock contention for exhausted keys; any apparently allowed candidate still takes write fences and rechecks. It uses the same DB-authority time discipline. Inner rejection computes the maximum known blocking delay across policies and aborts all tentative writes, including version/cleanup changes. Caller-owned denial aborts the entire transaction so it cannot accidentally commit partial reservations.
+
+Create/touch keys in deterministic collection/key order; concurrent first insert/duplicate-key races retry the entire aborted transaction from a fresh snapshot. Defaults: eight transaction attempts with bounded exponential full jitter (up to 1023 ms), three commit attempts, 32 operations/bundle and 5000 ms command/commit limits. Typed operational overrides are validated; cleanup grace must exceed permitted clock rollback. Retries remain bounded and can still produce 503 under sustained contention/unavailability; no capacity or production latency guarantee is implied by regression tests.
+
+UnknownTransactionCommitResult retries **only the same commit**, never the reservation/business callback. Exhaustion returns 503 with no rollback/success claim; capacity may already be spent. Known transient failure can retry the callback, so callbacks must be retry-safe and free of external effects. Public storage errors retain no raw causes/queries/driver messages. Callback business errors retain their existing centralized handling; known application errors are not converted into fabricated throttling. There is no automatic refund after ambiguous outcome.
+
+## Time, cleanup and readiness
+
+One DB instant comes from `$$NOW` on the first existing snapshot record or first write fence and is shared by a bundle. No Date.now/client-header/web-host time determines production admission. Common logical time is max(DB sample, all relevant previous accepted observations). Rollback up to 5000 ms is clamped; greater rollback fails with AUTHENTICATION_UNAVAILABLE. Retry delay includes any clamp offset relative to the DB sample, is rounded up, minimum one second, and must fit the existing 31-day safe Retry-After bound; otherwise fail closed. A fixed injected clock is accepted only in explicitly configured test mode.
+
+`rateLimitStates` stores GCRA/rolling/cooldown state; `emailQuotaCounters` stores current UTC counters. Both have unique _id and cleanupAt TTL with expireAfterSeconds=0. Required indexes are checked before use; absent/incompatible infrastructure fails 503. Explicit index setup is exported for reviewed future startup/deployment integration, not run against development/production in 06B.2. Delayed TTL deletion does not prevent algorithmic expiration/refill. Cleanup is scheduled after the full debt/window/cooldown/period horizon plus 60000 ms grace; a denied reservation never refreshes or shortens committed cleanup metadata.
+
+Mongo clocks must remain synchronized. The grace protects bounded rollback, but after state has legitimately been cleaned up a large clock jump/failover cannot be reconstructed from deleted records. The implementation does not promise perfect wall-clock monotonicity or protection against arbitrary administrator deletion/clock manipulation. Store clock rejection surfaces through existing safe error observability when mounted; no alert worker/cache/time service is added here.
+
+## Pseudonyms and continuity
+
+Keys use HMAC-SHA-256 over an unambiguous JSON tuple of domain separator, fixed v1 namespace, environment, stable policy ID, subject kind and normalized identity. Email uses the shared users.identity.ts primitive, preserving plus/dot distinctions. IP accepts only a canonical address (compressed IPv6, IPv4-mapped IPv6 normalized to IPv4); it never parses X-Forwarded-For. Future HTTP orchestration must pass req.ip from the reviewed Express proxy boundary; missing/invalid IP fails closed. No IPv6 prefix aggregation is introduced. User/Session subjects use stable IDs; global budget uses the application subject. No raw email/IP is persisted or logged. Pseudonyms remain security data, not anonymization.
+
+One constant-size non-TTL key-binding record per environment stores a domain-separated HMAC commitment, never the key or identities. Existing binding is read, not rewritten globally on each request; concurrent initial binding insertion uses the same transaction/retry guarantees. A changed pseudonym secret fails closed rather than creating fresh buckets after restart. Numerical policy changes retain the same key and fail closed while old state is live; after its full cleanup horizon, state can be replaced atomically under the fence. Changing policy IDs/algorithms/namespace is a reviewed migration, not an automatic way to change limits.
+
+Online key rotation/dual-enforcement and a maintenance command to change bindings are not implemented. Keep RATE_LIMIT_KEY stable through live windows. Any later authorized rotation must preserve enforcement through all old horizons and explicitly review binding replacement; deleting the binding, changing environment/namespace or generating new IDs to bypass restrictions is unsafe. Compromise remediation can temporarily deny authentication until a reviewed safe procedure is executed. Campus NAT tuning and allowed/rejected-traffic load measurements remain P14 scope.
+
+## Evidence and phase boundaries
+
+Unit tests cover exact/fractional arithmetic, cutoff/refill/UTC boundaries, clock rollback, safe rounding, canonical IP/HMAC separation, bounded retries, same-commit retry and caller abort. Guarded replica-set tests cover first-key races, exactly five accepts among 100 frozen-time requests, strict rolling/counter races, atomic bundle/business rollback, independently spent outer budget, policy/key continuity, delayed cleanup, server time, corrupt/unavailable state and quota headroom. Fresh-process persistence uses a worker that revalidates the parent-owned Docker target and ownership marker before accessing the same database; it never owns cleanup or accepts an arbitrary URI.
+
+No endpoint, password cutover, provider call, actual provisioning, Redis, performance-capacity claim or frontend refresh behavior is introduced. Production integration still needs explicit index readiness, trusted IP wiring, correct policy bundles, business lock ordering and post-commit side effects in their assigned iterations. See [Plan](IMPLEMENTATION_PLAN.md#06b2---persistent-rate-limiting-algorithms-and-storage) for acceptance evidence and remaining scope.
