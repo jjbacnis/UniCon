@@ -1,0 +1,96 @@
+# Application: UniCon
+# Developer: 301468504 - Vadim Iskakov
+# Checks both independent npm applications and the disposable MongoDB integration suite.
+name: UniCon CI
+
+on:
+  push:
+    branches: [main, chore/project-setup]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend quality, types and tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Verify npm baseline
+        run: test "$(npm --version)" = "10.9.3"
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - name: Build and run database-free tests
+        run: npm test
+      - name: Verify tracked files are unchanged
+        run: git diff --exit-code && git diff --cached --exit-code
+
+  frontend:
+    name: Frontend quality and build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Verify npm baseline
+        run: test "$(npm --version)" = "10.9.3"
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run build
+      - name: Verify tracked files are unchanged
+        run: git diff --exit-code && git diff --cached --exit-code
+
+  integration:
+    name: Isolated MongoDB integration
+    needs: backend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Verify npm baseline
+        run: test "$(npm --version)" = "10.9.3"
+      - run: npm ci --no-audit --no-fund
+      - name: Pull the pinned test image
+        timeout-minutes: 3
+        run: docker pull "$(node -p 'require("./test/support/docker.cjs").image')"
+      - run: npm run test:integration
+      - name: Verify tracked files are unchanged
+        run: git diff --exit-code && git diff --cached --exit-code

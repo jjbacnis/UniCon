@@ -4,6 +4,8 @@
 
 React 18.3.1, Vite 5.4.2 and JavaScript ES modules. The existing map-oriented interface will be substantially rewritten for Part 2; social feed, profiles, OTP and messaging are design/planning material, not current functionality.
 
+Use Node 22.19.0 from the repository-root .nvmrc and its bundled npm 10.9.3; run nvm install/nvm use from the root before entering frontend/. Session 05C retains this runtime and adds a separate GitHub Actions frontend job (ubuntu-24.04, 10-minute limit): npm ci, lint, explicit format check, production build and a tracked-file cleanliness check. Its npm cache uses frontend/package-lock.json. Frontend typecheck/component tests remain P7; a Vite build is not presented as type checking. Application secrets/deployment are not part of CI; real remote acceptance follows the authorized workflow push.
+
 Files: `main.jsx` mounts `App.jsx` with StrictMode and global `styles.css`; `index.html` contains page metadata and an external Google Fonts link. `App.jsx` contains authentication, navigation state, map, location picker, forms and event cards in one file. `api.js` wraps fetch and localStorage. No router, server cache, responsive framework, frontend tests or TypeScript setup is installed.
 
 ## Run locally

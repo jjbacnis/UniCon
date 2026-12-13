@@ -281,6 +281,26 @@ Verification: backend lint/format/typecheck/clean build and 219 database-free te
 
 Proposed commit: `test: verify persistence and transaction infrastructure`.
 
+### Session 05C - Continuous integration (local review; remote acceptance pending)
+
+Root .nvmrc pins the retained Node 22.19.0; npm 10.9.3 is documented and checked in CI, with no runtime upgrade. The workflow has backend, frontend and integration jobs on ubuntu-24.04 with 10-minute limits. Official checkout v6.1.0/setup-node v7.1.0 use verified full SHAs, contents: read, persist-credentials: false and separate lockfile/cache paths. Backend lint/format/typecheck and pretest build/database-free tests; frontend lint/format/build without claiming TS/tests before P7. Integration follows backend checks and uses the existing one-container guarded runner/image pin, not a second Mongo service. Pull-step timeout is 3 minutes. Each job checks tracked/index cleanliness after npm ci/checks/builds. Push main/chore/project-setup and pull_request trigger both apps; same-ref concurrency cancels obsolete runs. No pull_request_target, application secrets, production/email, deployment or branch-protection changes.
+
+Local verification: action tags/SHAs/manifests and Node's bundled npm verified; downloaded actionlint 1.7.12 checksum verified and workflow accepted. Clean npm ci in both apps, lint/format checks, backend strict typecheck/build/219 database-free tests, frontend production build and four real Docker integration scenarios pass. File-hash snapshots prove install/check/build does not alter tracked files or the new workflow/.nvmrc. No new dependencies/lockfiles or application source changes; explicit formatting lists add only the workflow. Existing ESLint support and MapLibre bundle warnings remain. This local macOS evidence is not an actual Ubuntu/GitHub Actions run.
+
+Owner action: separately authorize the concrete workflow commit/push, then review a successful real Actions run against that exact SHA (all three jobs) and record its URL/SHA before closing P4. Available credentials cannot read repository Actions policy (403); this is not proof Actions are disabled. If blocked, the owner/admin checks Actions enabled and GitHub-created actions allowed; application secrets/write workflow permissions are not needed. No commit/push is automatic.
+
+| P4 acceptance gate | Evidence at local 05C review |
+| --- | --- |
+| Explicit lint and reproducible formatting scope | Both app checks pass; new YAML included explicitly |
+| Retained runtime/build architecture and clean installs | .nvmrc plus npm baseline; both installs/builds pass without file mutation |
+| Database-free and isolated integration separation | 219 guarded tests and four real Docker scenarios pass |
+| Safe temporary target/fixtures/cleanup | 05B guards, independent contexts and failure/signal evidence retained |
+| CI workflow security and syntax | Read-only/full-SHA/no persisted credentials; actionlint passes |
+| Both applications checked by CI definition | Separate frontend/backend jobs plus guarded integration job |
+| Successful real GitHub Actions run on authorized pushed SHA | Pending remote acceptance; P4 is not closed at this checkpoint |
+
+Proposed commit: `ci: verify both applications with isolated MongoDB tests`.
+
 ## P5 - Institutions, Email OTP and JWT sessions
 
 - Objective / priority: establish new identity/session foundation before Event business logic; **Critical** for selected product direction.
