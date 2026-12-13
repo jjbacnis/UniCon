@@ -303,11 +303,43 @@ Proposed commit: `ci: verify both applications with isolated MongoDB tests`.
 
 ## P5 - Institutions, OTP authentication, JWT and sessions (planned)
 
-Session 06 changes documentation only. Product behavior is normative in [Product](PRODUCT_SPEC.md#institutional-authentication-and-account-lifecycle-p5-p7-target); mechanisms, model proposals, API contracts and unresolved choices are in [Architecture](ARCHITECTURE.md#p5-architecture-session-06-planned). Every recommendation remains subject to owner review before its dependent iteration. No application code, tests, manifests, lockfiles, workflows, collections or data are changed here.
+Session 06 changes documentation only. Product behavior is normative in [Product](PRODUCT_SPEC.md#institutional-authentication-and-account-lifecycle-p5-p7-target); mechanisms, model proposals, API contracts and unresolved choices are in [Architecture](ARCHITECTURE.md#p5-architecture-session-06-planned). All D01-D18 targets are owner-approved, including D01 operator-only provisioning, D12 hardened C and D18 User-route cutover. Approval status and concrete remaining details are recorded in Architecture; no implementation starts in this session. No application code, tests, manifests, lockfiles, workflows, collections or data are changed here.
 
-P5 owns Institutions, identity, OTP/email/rate limiting, restricted onboarding sessions, JWT/refresh/server-session middleware, session management backend, security email/integration boundary, HTTP protections, OpenAPI and legacy backend removal. P6 owns profile completion and scope elevation. P7 owns frontend authentication/modernization. P13 owns Sessions UI and in-app notifications. P14 owns remote load testing, production topology/configuration acceptance, security review and policy tuning.
+P5 owns Institution identity/domain ownership and guarded operator create/admin-promotion commands (no Institution Admin HTTP API), identity, OTP/email/rate limiting, restricted onboarding sessions, JWT/refresh/server-session middleware, session management backend, security email/integration boundary, HTTP protections, OpenAPI and legacy backend removal. P6 owns profile completion and scope elevation. P7 owns frontend authentication/modernization. P13 owns Sessions UI and in-app notifications. P14 owns remote load testing, production topology/configuration acceptance, security review and policy tuning.
 
-Implementation order: **06A.1 → 06A.2 → 06B.1 → 06B.2 → 06C.1 → 06C.2 → 06D.1 → 06D.2 → 06E.1 → 06E.2 → 06E.3 → 06F.1 → 06F.2 → 06G.1 → 06G.2**. This deliberately moves rate limiting/security before endpoint publication and session creation before OTP verification integration. Foundations are exercised through tests without mounting OTP routes. Cutover is 06G.1, a bounded composition/removal change after prior services are reviewed, not a commit implementing the entire phase. New routes remain unmounted until all required protections exist; no publicly selectable unsafe feature flag. Legacy behavior persists only before this explicit cutover.
+Default review order preserves the existing slices, adding only small operator-tool reviews: **06A.1 → 06A.2 → 06B.1 → 06B.1.1 → 06B.2 → 06C.1 → 06C.2 → 06D.1 → 06D.2 → 06E.1 → 06E.2 → 06E.3 → 06F.1 → 06F.2 → 06G.1 → 06G.1.1 → 06G.2**. These are 17 reviewable iterations; dependency edges, not this list alone, define ordinary implementation prerequisites. D12/D18 architecture review gates are closed. No parallel-agent authorization is implied.
+
+```mermaid
+flowchart TD
+  P4[Completed P4] --> A1[06A.1 Stable contracts and configuration]
+  A1 --> A2[06A.2 Browser security]
+  A1 --> B1[06B.1 Institution identity]
+  B1 --> OP[06B.1.1 Institution operator command]
+  A1 --> B2[06B.2 Rate limiting]
+  B1 --> B2
+  B2 --> C1[06C.1 OTP lifecycle]
+  C1 --> C2[06C.2 Email adapters and budgets]
+  C2 --> F1[06F.1 Unmounted request and resend]
+  A2 --> F1
+  C1 --> D1[06D.1 Session and hardened-C refresh-state contract]
+  B1 --> D1
+  D1 --> D2[06D.2 JWT and current state]
+  D2 --> E1[06E.1 Hardened-C rotation]
+  C2 --> E1
+  E1 --> E2[06E.2 Logout and revocation]
+  A2 --> E2
+  E2 --> E3[06E.3 Session management]
+  F1 --> F2[06F.2 Atomic verification integration]
+  E3 --> F2
+  F2 --> G1[06G.1 Reviewed backend cutover]
+  OP --> G1
+  G1 --> ADMIN[06G.1.1 Admin promotion command]
+  ADMIN --> G2[06G.2 Acceptance and local load]
+```
+
+06A.1 is ready for a separate implementation session with approved HTTP/error/security/policy surfaces and independent JWT/OTP/rate/Resend/refresh key settings. It does not implement credential parsing/rotation or models. 06A.2/06B.1/06B.1.1/06B.2/06C.1/06C.2 and unmounted 06F.1 retain their existing prerequisites. 06D.1 implements the approved Session-contained C contract after identity/OTP foundations; 06D.2 follows Session state, and 06E.1 follows Session/JWT/email foundations. No unresolved A/B/C selection or provisional history store is allowed. Full middleware, integration and cutover still require their preceding implementation/tests; architectural approval does not waive those dependencies.
+
+Foundations are tested without mounting OTP routes. Cutover stays 06G.1: bounded composition/removal after prerequisite reviews, not one implementation commit for the phase. No unsafe public feature flag or mixed password/OTP compatibility layer. Institution HTTP creation is excluded from P5 OpenAPI and acceptance; future Admin API belongs with Admin Panel. Operator commands are a separate interface documented in the operator runbook, not OpenAPI. No data migration/reset/drop. Actual first admin promotion waits for P6 completion, which is an operational dependency rather than a circular P5 implementation dependency.
 
 ### Shared iteration Definition of Done
 
@@ -318,16 +350,16 @@ Each iteration specifies its objective, scope, dependencies, expected files, dec
 ### 06A.1 - Contracts and security configuration foundation
 
 - Objective: freeze the first reviewed contracts and typed policy/configuration surface before building dependent services.
-- Scope: auth DTO/schema/OpenAPI skeleton; distinct secret settings, policy defaults, origin/proxy/email settings and error-code mapping.
-- Dependencies: completed P4; decision register D03, D05, D15-D16, D18 reviewed for this surface.
+- Scope: stable auth browser DTO/schema/OpenAPI skeleton; approved JWT/OTP/pseudonym/Resend and independent versioned refresh signing-key settings, initial policy constants, origin/proxy/email settings and safe error-code mapping. No Institution HTTP operation or refresh model/rotation implementation.
+- Dependencies: completed P4; approved D03/D05/D09/D12/D15-D16/D18; no open architecture prerequisite.
 - Files/modules: src/config/environment.ts, shared/errors.ts, middleware/error-handler.ts, modules/auth/auth.validation.ts (future schemas separate from live legacy schemas), docs/openapi.yaml, environment example and READMEs; matching existing test suites.
 - Architectural decisions: keep startup-only env parsing; add narrow factory inputs and finite validated defaults; expose safe code in error envelopes; choose one validation code; separate expired JWT classification; document no-body and retry semantics. OpenAPI is versioned in-repo without requiring Swagger UI/runtime tooling.
 - Implementation tasks: Implement narrow settings/error contract/schema definitions and update OpenAPI and configuration documentation; mount no new endpoint.
-- Out of scope: new models/routes, real provider, legacy removal or source-root redesign.
+- Out of scope: new models/routes, real provider calls, legacy removal, source-root redesign, refresh token format/parser/store/history, refresh signing/rotation implementation or any RefreshToken model/history collection.
 - Unit tests: invalid origin/secret/policy combinations, no import side effects, safe error/code/parser mapping and log redaction.
 - Integration tests: guarded app construction/error HTTP contract; no new persistence invariant yet.
-- Acceptance: valid current app remains constructible, production-invalid combinations fail before connect, no secret/raw error exposure; future API definitions are clearly unavailable.
-- Security: independent JWT/OTP/pseudonym secrets; production cannot select Fake; no environment reads in services.
+- Acceptance: valid current app remains constructible, production-invalid combinations fail before connect, no secret/raw error exposure; future API definitions are clearly unavailable; configuration/factories respect approved C key separation/lifecycle without implementing token issuance or storage; no historical refreshTokens surface.
+- Security: independent JWT/OTP/pseudonym/refresh signing secrets; production cannot select Fake; no environment reads in services.
 - Commit scope: `feat(config): define reviewed authentication security contracts`.
 - DoD: shared baseline plus reviewed OpenAPI/error migration; no P5 route is mounted.
 
@@ -335,7 +367,7 @@ Each iteration specifies its objective, scope, dependencies, expected files, dec
 
 - Objective: provide HTTP protections before cookie/OTP handlers can be mounted.
 - Scope: explicit CORS, Origin/custom-header/JSON policy, cookies helper, body limits, justified Helmet integration and proxy validation.
-- Dependencies: 06A.1; D15-D16. Review Helmet as the one proposed runtime addition; native fetch handles Resend, native crypto handles credentials.
+- Dependencies: 06A.1; approved D15-D16. Helmet is approved for this implementation iteration; native fetch handles Resend, native crypto handles credentials.
 - Files/modules: config/express.ts, middleware/browser-security.ts, modules/auth/auth.cookies.ts, configuration, docs/openapi.yaml and HTTP tests; manifest/lockfile change only for approved Helmet addition in that later coding iteration.
 - Architectural decisions: strict production/development cookie profiles, exact origin matching, preflight allowlist without auth, allow/expose required headers, fail closed missing/null/untrusted origins on browser auth mutations; avoid applying browser-CSRF rules to ordinary Bearer-only resource requests.
 - Implementation tasks: Wire CORS/body/Helmet boundaries and reusable cookie/browser guards; before cutover, attach P5-specific Origin/client-header guards only in the unmounted P5 composition, preserving live legacy behavior until 06G.1.
@@ -351,23 +383,39 @@ Each iteration specifies its objective, scope, dependencies, expected files, dec
 
 - Objective: define curated institution ownership and immutable verified identity without changing live legacy storage yet.
 - Scope: Institution model/domain service/validation/DTO; pure identity normalization and future User contract/schema proposal.
-- Dependencies: 06A.1; D01-D04 reviewed, including bootstrap circular dependency.
+- Dependencies: 06A.1; approved D01-D04; model/identity surface is independent of refresh implementation and has no admin HTTP bootstrap.
 - Files/modules: modules/institutions/institutions.{model,service,validation,dto}.ts, modules/users/users.identity.ts, docs/openapi.yaml and tests. User password field removal is reserved for cutover. Inventory created/updated→createdAt/updatedAt, fullName and qrToken consumers now; retain useful fields/references and explicitly review unused qrToken removal rather than treating it as authentication identity.
-- Architectural decisions: unique slug/multikey domain ownership; reject intra-array duplicates and empty domain list; exact matching; curatable name/shortName; backend-derived institution; proposed admin bootstrap runbook. Do not create an alternative active User model.
+- Architectural decisions: unique slug/multikey domain ownership; reject intra-array duplicates and empty domain list; exact matching; curatable name/shortName; backend-derived institution; approved operator-only provisioning boundary and proposed concrete command runbook. Do not create an alternative active User model.
 - Implementation tasks: Add curated Institution schema/indexes/normalization/DTO and verify the domain and bootstrap runbook against D01-D04.
 - Out of scope: public catalog/CRUD/campus, admin UI, actual bootstrap/data writes.
 - Unit tests: casing/control/Unicode/plus/dot policy, exact domains, array duplicates and DTO keys.
 - Integration tests: normalized unique slug and competing domain inserts against real indexes; no implicit subdomains.
-- Acceptance: indexes enforce inter-Institution ownership, validation enforces intra-array uniqueness; domains stay unactivated until owner review.
+- Acceptance: indexes enforce inter-Institution ownership, validation enforces intra-array uniqueness; only the two approved Centennial domains enter the reviewed operator input; real production activation still requires controlled delivery smoke.
 - Security: bootstrap has no public registration or bypass; email ownership is distinct from enrollment/role.
 - Commit scope: `feat(institutions): define curated institutional identity primitives`.
-- DoD: shared baseline plus documented bootstrap procedure and domain evidence; admin HTTP creation remains unmounted.
+- DoD: shared baseline plus documented bootstrap procedure and domain evidence; no Institution admin HTTP creation route is created; operator implementation is reviewed separately in 06B.1.1.
+
+### 06B.1.1 - Guarded Institution operator command
+
+- Objective: provision the first and subsequent Institutions without any administrative HTTP API.
+- Scope: explicit operator process entrypoint, strict command/target validation, plan/apply modes and Institution create idempotence.
+- Dependencies: 06A.1 narrow validated settings, 06B.1 Institution service/indexes; approved D01-D04/D16. Independent of refresh implementation, User onboarding and HTTP auth.
+- Files/modules: src/operator/{run,operator.validation,operator-target}.ts, src/operator/institutions-create.ts, narrow Institution creation service, future operator runbook and test suites. No new public route/OpenAPI operation.
+- Architectural decisions: explicit node dist/operator/run.js institutions:create invocation, no startup seed; default offline plan, --apply plus expected env/database/target pin required for DB access; stronger production flags and grants. Reuse pure database-target guards and narrow operator settings/connector; never require unrelated auth/provider keys or start Express.
+- Implementation tasks: implement strict input-file/flag validation, credential-free target fingerprint/pin comparison, normalized create or identical no-op, bounded unique-index race resolution, allowlisted audit result and disconnect/exit. Document reviewed Centennial input and subsequent-Institution procedure.
+- Out of scope: actual provisioning, domain updates/retirement/CRUD, User admin promotion, public Institution catalog/API or any production test.
+- Unit tests: reject unknown flags/oversized files/invalid domains/IDs/environment/target mismatch before connect, no import-time env reads, plan mode no connection, redacted output and safe exit codes.
+- Integration tests: run-owned synthetic replica-set target only; same input twice/concurrently creates one Institution, differing fields/domain ownership conflict, no implicit updates; existing guards/cleanup retained.
+- Acceptance: operation requires explicit guarded invocation, correct config/target before connect, no duplicates, no credential/PII output, no startup provisioning or POST /api/institutions route.
+- Security: DB-name guard alone is insufficient; require independently reviewed target binding and production opt-in, bounded execution, scoped grants; test injection cannot bypass test ownership guards.
+- Commit scope: `feat(operator): provision institutions through guarded one-shot commands`.
+- DoD: shared baseline plus reviewed command/runbook and idempotence/target/redaction evidence; no command executed against development/production as part of automated acceptance.
 
 ### 06B.2 - Persistent rate limiting algorithms and storage
 
 - Objective: implement endpoint-independent atomic reservation primitives.
 - Scope: GCRA math, Mongo store, bounded strict rolling windows, cooldown/quota support and pseudonymous keys.
-- Dependencies: 06A.1, 06B.1 normalization; D05-D06, D16.
+- Dependencies: 06A.1, 06B.1 normalization; approved D05-D06/D16; no dependency on refresh-state implementation.
 - Files/modules: shared/rate-limit/{gcra,rate-limit.service,mongo-rate-limit.store,rate-limit.policies}.ts and minimal state model files, unit/integration tests.
 - Architectural decisions: Theoretical Arrival Time, unique-key creation collision retries, server time, TTL horizons; expose atomic policy-bundle transaction input without HTTP dependencies. No read/calculate/save path.
 - Implementation tasks: Implement Mongo admission pipelines/predicates, bounded duplicate-key retries, policy-bundle transactions, cleanup horizons and safe retry results.
@@ -383,7 +431,7 @@ Each iteration specifies its objective, scope, dependencies, expected files, dec
 
 - Objective: enforce same-code resend and single-use state transitions independently of HTTP/email.
 - Scope: challenge slot/model, HMAC derivation/key IDs, guarded lifecycle/resend reservations and challenge attempt/cooldown handling.
-- Dependencies: 06B.1-06B.2; D07, D10 reviewed for transaction interface.
+- Dependencies: 06B.1-06B.2; approved D07/D10 transaction interface; no dependency on refresh-state implementation.
 - Files/modules: modules/auth/otp-challenge.{model,service}.ts, otp-code.ts, auth.validation.ts, configuration and tests.
 - Architectural decisions: serialize one current challenge per email; preserve original expiry and attempts on repeat request/resend; commit incorrect-attempt increments separately from success outcomes; reject consumed/locked/expired handles.
 - Implementation tasks: Implement deterministic code derivation, slot replacement/reuse, guarded resend/attempt transitions and explicit expiry/cleanup.
@@ -399,7 +447,7 @@ Each iteration specifies its objective, scope, dependencies, expected files, dec
 
 - Objective: send controlled transactional attempts without coupling Auth to Resend.
 - Scope: small EmailAdapter, Fake/Resend implementations via HTTP, HTML/text OTP/sign-in/compromise templates and delivery-attempt ledger.
-- Dependencies: 06C.1, 06B.2; D08-D09, D17 reviewed.
+- Dependencies: 06C.1, 06B.2; approved D08-D09/D17, including 30-day operational event/ledger retention; independent of refresh-state implementation.
 - Files/modules: shared/email/{email-adapter,fake-email-adapter,resend-email-adapter,email-delivery.model,email.service,email.templates}.ts, configuration/tests and sender runbook.
 - Architectural decisions: atomically reserve per-email/global budgets and attempt IDs; provider send outside transaction; bounded timeout/idempotent retry with same payload; deliberate resend gets another ID; disable tracking; persist accepted/failed/unknown/suppressed outcomes.
 - Implementation tasks: Implement Fake/native-HTTP Resend adapters, versioned templates, attempt ledger/reservations and bounded post-reservation delivery handling.
@@ -415,14 +463,14 @@ Each iteration specifies its objective, scope, dependencies, expected files, dec
 
 - Objective: implement transaction-aware session creation with a provable 20-session invariant.
 - Scope: Session model, User write-fence operation, first/subsequent session permissions, scope/expiration and initial refresh-credential primitive.
-- Dependencies: 06B.1, 06C.1; D10-D12 approved for model interfaces. Existing live User schema is augmented only with a harmless internal fence until 06G.1 identity cutover.
-- Files/modules: modules/sessions/sessions.{model,service,policy}.ts, refresh-token.model.ts, modules/users narrow session/identity primitives, tests and model contracts.
+- Dependencies: 06B.1, 06C.1; approved D10-D12; hardened C model contract is final, with no separate token-history model or unresolved architecture gate. Existing live User schema is augmented only with a harmless internal fence until 06G.1 identity cutover.
+- Files/modules: modules/sessions/sessions.{model,service,policy}.ts, sessions.refresh-state.ts for bounded C state/transaction outcomes (create a separate helper only if useful; no refresh-token.model.ts), modules/users narrow session/identity primitives, tests and model contracts.
 - Architectural decisions: serialize every session-membership mutation by incrementing User sessionMutationVersion before count/insert; count only unrevoked/unexpired rows; first registration session eligibility is an explicit creation outcome, never activeCount===0.
-- Implementation tasks: Implement transaction-aware User fence, active count, Session insert, initial refresh digest and first-registration permission outcome.
+- Implementation tasks: Implement transaction-aware User fence, active count, Session insert, approved C initial canonical-body commitment, generation/epoch/keyId, eight-entry consumption ring and first-registration permission outcome. Commit the unsigned candidate before post-commit MAC emission; never sign a losing/rolled-back/unresolved candidate.
 - Out of scope: endpoints, OTP verification integration, automatic eviction/support flow, P6 completion.
 - Unit tests: full vs fixed onboarding expiration, first/subsequent managementAllowedAt, fail-closed status/scope, metadata/name bounds.
 - Integration tests: 19→20 and 20→reject concurrent creations, expiry freeing capacity without TTL cleanup, revoke/create races, transaction rollback and first-session rule after all old sessions expire.
-- Acceptance: never >20 live sessions; initial credential/session commit together; no bypass for missing devices; revoked rows retained logically.
+- Acceptance: never >20 live sessions; initial commitment/Session commit together, followed by signing only after confirmed commit; no bypass for missing devices; revoked rows retained logically; Session is the only current/recent credential store and ring stays ≤8.
 - Security: User fence also serializes relevant status/onboarding changes; no password-independent public issuance route exists yet.
 - Commit scope: `feat(sessions): enforce serialized session creation and permissions`.
 - DoD: shared baseline plus documented lock order and hard-limit race proof.
@@ -431,9 +479,9 @@ Each iteration specifies its objective, scope, dependencies, expected files, dec
 
 - Objective: provide P5 authorization without exposing it before cutover.
 - Scope: HS256 15-minute JWT, strict claims and separate current actor/session context with scope policies and throttled lastActiveAt.
-- Dependencies: 06D.1, 06A.1; D14 interface approved.
+- Dependencies: 06D.1, 06A.1; approved D14 epoch contract. Final middleware/current-state acceptance waits for 06D.1 implementation; D12 approval is complete.
 - Files/modules: modules/auth/access-token.ts, future claims validation, middleware session authentication/scope policy, app/types/auth.d.ts, users account-facts projection and tests; retain live legacy middleware until 06G.1 composition swap.
-- Architectural decisions: validate sub/sid/purpose/iss/aud/iat/exp; current DB User+Session every protected request; full-only existing Event/admin routes; me and self-session operations allow onboarding. Bound token expiration by onboarding deadline.
+- Architectural decisions: validate sub/sid/purpose/credentialVersion/iss/aud/iat/exp; current DB User+Session every protected request; full-only existing Event/admin routes; me and self-session operations allow onboarding. Bound token expiration by onboarding deadline.
 - Implementation tasks: Implement issuance/claim validation, projected current facts, route-scope policies and conditional activity timestamp writes.
 - Out of scope: localStorage/frontend changes, cache/Redis, mounted P5 routes or Event business redesign.
 - Unit tests: malformed/invalid/expired/wrong algorithm/issuer/audience/purpose/ID, current permissions and precise error codes.
@@ -446,18 +494,18 @@ Each iteration specifies its objective, scope, dependencies, expected files, dec
 ### 06E.1 - Atomic refresh rotation and reuse detection
 
 - Objective: enforce one-successor rotation and bounded conflict behavior.
-- Scope: refresh token history, transactional predicates, 5-second grace, targeted compromise revocation and event identity.
-- Dependencies: 06D.1-06D.2, 06C.2; D12 retention requires explicit approval, D13 and D17 reviewed.
-- Files/modules: modules/sessions/refresh-token.model.ts, refresh.service.ts, session policy/service, security-event boundary, tests/OpenAPI.
-- Architectural decisions: digest lookup; Session write fence; conditional consume+successor insert+expiry update in one transaction; pre-generate candidate raw credential outside retry callback, release only after confirmed commit; distinguish unknown credential from proven reuse.
-- Implementation tasks: Implement conditional consume/successor/expiry updates, retention cleanup fields, conflict/reuse outcomes and deduplicated compromise event.
+- Scope: approved hardened-C current commitment/authenticated sequence/consumption proof, transactional predicates, five-second grace, targeted compromise revocation and event identity; no assumed historical-token collection.
+- Dependencies: 06D.1-06D.2, 06C.2; approved D12/D13/D17; use C only, with all issuance/classification/grace/key-lifecycle and concurrency obligations from the D12 annex.
+- Files/modules: modules/sessions/refresh.service.ts, refresh-credential.ts canonical parser/commitment/MAC helper and Session-contained refresh state, session policy/service, security-event boundary, tests/OpenAPI. No public change to cookie opacity/response shape.
+- Architectural decisions: current body commitment + authenticated sequence, User→Session transaction fences/CAS, explicit commit outcomes and no cookie on conflict. Atomically update bounded Session state; sign the exact unsigned candidate only after confirmed commit. Preserve every live entry in the eight-entry/five-second ring; defer rotation if full. Apply 90-day signing rotation/35-day retired verifier retention and emergency incident revocation/OTP. No history collection or raw credential recovery.
+- Implementation tasks: implement approved C atomic rotation/classification, key/ring semantics, no-successor conflict and targeted revoke/event; apply the entire [D12 test matrix](D12_REFRESH_TOKEN_REVIEW.md#required-correctness-and-security-test-matrix), including accepted compromise limitations.
 - Out of scope: raw-successor recovery, automatic multi-session revoke, frontend coordination or endpoint mounting.
-- Unit tests: grace boundary, constant digest handling, retention cutoff, no cookie mutation on conflict.
-- Integration tests: concurrent refresh one successor; rollback/unknown commit outcome; revocation racing rotation; stale token before/after grace; pruned history becomes invalid without arbitrary revocation.
+- Unit tests: individual grace boundaries, canonical parser/numeric bounds, equal-length MAC/commitment handling, key cutoff, current-vs-uncommitted candidates and no cookie mutation on conflict. Never evict live grace entries; unknown/removed keys cannot target a Session.
+- Integration tests: concurrent refresh one successor; rollback/unknown commit outcome; revocation racing rotation; stale token before/after grace; retired-key removal becomes invalid without arbitrary revocation; C must cover multiple consumptions within grace, post-commit signer order, losing/rolled-back/unknown-commit candidates and key compromise.
 - Acceptance: 409 issues no credentials/cookie; proven older reuse revokes only known affected session; revoked state cannot be resurrected.
 - Security: reuse timestamp is DB-authoritative consumedAt; alerts deduplicated by security event; no network side effects in transaction.
 - Commit scope: `feat(sessions): rotate refresh credentials with scoped reuse detection`.
-- DoD: shared baseline plus approved retention decision and race/error matrix.
+- DoD: shared baseline plus all approved C issuance/classification/key-lifecycle requirements and full race/error matrix, without false claims of indefinite history detection.
 
 ### 06E.2 - Logout and session revocation service
 
@@ -495,9 +543,9 @@ Each iteration specifies its objective, scope, dependencies, expected files, dec
 
 - Objective: combine challenge, rate and delivery reservations into protected handlers.
 - Scope: request-code/resend services/controllers/routes/DTOs, account-neutral behavior and Retry-After.
-- Dependencies: 06A.2, 06B.2, 06C.1-06C.2, reviewed D04/D06/D08.
+- Dependencies: 06A.2, 06B.2, 06C.1-06C.2, approved D04/D06/D08. May run earlier once 06A.2/06B.2/06C.1-06C.2 are complete; no dependency on Session/refresh implementation.
 - Files/modules: modules/auth/auth.{service,controller,routes,validation,dto}.ts (P5 composition kept unmounted), rate-limit policy bundle, tests/OpenAPI.
-- Architectural decisions: outer IP admission then transactional email/challenge/send admission; existing active request returns original metadata without send; reserve before network; same-code intentional resend; disabled registration response shape reviewed.
+- Architectural decisions: outer IP admission then transactional email/challenge/send admission; existing active request returns original metadata without send; reserve before network; same-code intentional resend; approved registration-disabled new-user behavior without pre-proof account disclosure.
 - Implementation tasks: Compose protected request/resend controllers and admission bundles; dispatch only committed reservations; preserve original challenge metadata.
 - Out of scope: public routing, account creation, debug code endpoint or new code on timeout.
 - Unit tests: admission ordering, exact DTOs, safe failures, same active challenge metadata.
@@ -511,10 +559,10 @@ Each iteration specifies its objective, scope, dependencies, expected files, dec
 
 - Objective: commit proof, one User and one Session as one authentication result.
 - Scope: transaction-aware identity lookup/create, status/onboarding determination, session issuance, challenge consumption and deduplicated security event; bounded post-commit email.
-- Dependencies: 06D-06E, 06F.1, 06C.2; D10-D11 and D17 approved. Use injected narrow identity operations for service tests before the schema switch; live password model contract remains until cutover. Real persistence integration uses transaction-aware identity primitives with synthetic fixtures permitted by the current schema; final new-user creation with no password is verified at 06G.1 against the replaced schema. Do not add a second production User model or mark pre-cutover tests as proof of the final schema.
+- Dependencies: 06D-06E, 06F.1, 06C.2; D10-D12/D17 approved; Session/rotation implementation and tests complete. Use injected narrow identity operations for service tests before the schema switch; live password model contract remains until cutover. Real persistence integration uses transaction-aware identity primitives with synthetic fixtures permitted by the current schema; final new-user creation with no password is verified at 06G.1 against the replaced schema. Do not add a second production User model or mark pre-cutover tests as proof of the final schema.
 - Files/modules: modules/auth verification service/controller, narrow users identity primitives, sessions transaction operations, security-event model/writer, tests/OpenAPI.
 - Architectural decisions: challenge write predicate plus unique email+User fence; lock/failed-window updates commit as rejection outcomes; successful commit creates exactly one initial credential; first registration exempt from alert; existing-user sign-in event ID derived from committed Session.
-- Implementation tasks: Compose transaction outcomes and narrow identity/session operations; emit credentials and bounded security email only after confirmed commit.
+- Implementation tasks: Compose transaction outcomes and narrow identity/session operations; sign the exact committed C candidate and emit credentials only after confirmed commit; perform bounded security email outside the transaction.
 - Out of scope: P6 completion, queue/worker, new public endpoints or model duplication for compatibility.
 - Unit tests: status/scope outcomes, safe before/after-proof errors, success returned only after commit, security-email failure leaves successful auth stable.
 - Integration tests: parallel correct/incorrect verifies, two challenges/same identity race where applicable, duplicate-key retry, session limit rollback, transaction callback retry and no duplicate alerts/sessions. The final password-free User schema end-to-end test belongs to 06G.1; injected/mocked identity tests alone are not atomicity evidence.
@@ -526,24 +574,40 @@ Each iteration specifies its objective, scope, dependencies, expected files, dec
 ### 06G.1 - Reviewed backend cutover and legacy removal
 
 - Objective: switch root composition to already-tested P5 services and remove legacy capabilities together.
-- Scope: mount protected OTP/refresh/logout/sessions/admin Institution routes; replace User password schema with approved identity fields; replace protected-route middleware and self DTO; remove password/JWT legacy source/tests/dependencies.
-- Dependencies: all previous iterations and D01-D18 decisions needed by them approved; full pre-cutover race/HTTP suites green; approved bootstrap runbook.
-- Files/modules: app/routers/index.ts, config factories, auth middleware/types, auth/users modules, Institution controller/routes, manifests/lockfile (bcrypt removal), existing relevant tests, OpenAPI and READMEs.
-- Architectural decisions: migrate no data (owner reports empty databases); remove /auth/register and /auth/login, password hashes/methods/schemas/claims; reject email/institution/password profile mutation. **Proposed, requires D18 review:** defer PATCH /users/me until P6 (alternative: retain a narrowly reviewed names-only update), retire legacy partial PUT and defer legacy DELETE self until deletion/session-revocation semantics are reviewed. No endpoint removal beyond the authorized password surface is silently approved. Mount GET me for both scopes; full scope required for existing Events/admin. Stage the cutover further during review if its actual diff is too broad, without exposing mixed identity systems.
+- Scope: mount protected OTP/refresh/logout/sessions routes, with no Institution Admin HTTP API; replace User password schema with approved identity fields; replace protected-route middleware and self DTO; remove password/JWT legacy source/tests/dependencies.
+- Dependencies: all previous iterations and D01-D18 decisions needed by them approved; full pre-cutover race/HTTP suites green; 06B.1.1 operator creation/runbook complete; approved D18 User-route removal and concrete cutover code review.
+- Files/modules: app/routers/index.ts, config factories, auth middleware/types, auth/users modules, internal Institution service and operator integration, manifests/lockfile (bcrypt removal), existing relevant tests, OpenAPI and READMEs.
+- Architectural decisions: migrate no data (owner reports empty databases); remove /auth/register and /auth/login, password hashes/methods/schemas/claims; reject email/institution/password profile mutation. **Approved D18:** retain/rework GET /users/me in P5, implement PATCH /users/me in P6, and remove legacy PUT/DELETE /users/me at this cutover. No profile-update compatibility alias or account-deletion endpoint is retained. Mount GET me for both scopes; full scope required for existing Events/admin. Stage the cutover further during review if its actual diff is too broad, without exposing mixed identity systems.
 - Implementation tasks: Apply reviewed User/auth composition switch, mount protected P5 handlers, remove authorized legacy password capability and run final schema/route regression coverage.
 - Out of scope: reset/drop/backfill, password compatibility, temporary OTP frontend, P6 completion/UI, Event lifecycle or full Institution CRUD.
-- Unit tests: replacement coverage for auth/security contracts; legacy routes/claims/schema paths absent, remaining source has no bcrypt/password capability; imports/build/startup work.
-- Integration tests: end-to-end Fake OTP→onboarding Session→me/refresh/logout; full-session synthetic fixture for existing Event/admin policy regressions; CSRF/CORS/cookies and legacy absence through real HTTP.
-- Acceptance: backend runs/tests pass; frontend builds (legacy login is permitted broken); no active path bypasses current Session/User/onboarding checks; OpenAPI exactly matches available P5 routes and marks P6 routes unavailable.
+- Unit tests: replacement coverage for auth/security contracts; legacy auth and PUT/DELETE self routes/claims/schema paths absent; PATCH self deferred to P6, remaining source has no bcrypt/password capability; imports/build/startup work.
+- Integration tests: end-to-end Fake OTP→onboarding Session→me/refresh/logout; full-session synthetic fixture for existing Event/admin policy regressions; CSRF/CORS/cookies, C issuance/rotation/grace and exact approved User route surface through real HTTP.
+- Acceptance: backend runs/tests pass; frontend builds (legacy login is permitted broken); no active path bypasses current Session/User/onboarding checks; OpenAPI exactly matches available P5 routes, excludes Institution provisioning HTTP paths, and marks P6 routes unavailable; separate operator runbook matches CLI guards/idempotence.
 - Security: no public/admin bootstrap registration; no deletion route with an undefined account-retention policy; legacy JWT invalid immediately at cutover.
 - Commit scope: `feat(auth): cut over backend to institutional OTP sessions` (bounded integration/removal only).
 - DoD: shared baseline plus owner-reviewed final cutover diff, complete suite and explicit frontend exception/release status recorded.
+
+### 06G.1.1 - Guarded User-ID administrator promotion command
+
+- Objective: complete approved operator tooling without an admin registration/provisioning endpoint.
+- Scope: users:grant-admin for an existing eligible User, using the operator runner/target guards and current User fence.
+- Dependencies: 06B.1.1 operator foundation, 06G.1 final User/session authorization contract; D01/D11/D16 approved. Command implementation tests use synthetic completed profiles; actual first live promotion waits for ordinary P6 onboarding and separate operator invocation authorization.
+- Files/modules: src/operator/users-grant-admin.ts, operator validation/runner command allowlist, narrow users eligibility/promotion service, tests and operator runbook. No HTTP/OpenAPI path.
+- Architectural decisions: stable User ID, active+emailVerifiedAt+onboardingCompletedAt eligibility, guarded admin:false→true or eligible already-admin no-op; no credentials, Session creation, first-user heuristic or profile completion bypass.
+- Implementation tasks: add command validation and User-fenced promotion/idempotence, output only safe operation/target/affected ID/result, and document ordinary OTP→P6 onboarding→operator promotion→current DB role authorization flow.
+- Out of scope: actual promotion, User creation, password/token issuance, admin removal/general role CRUD, Support recovery or Admin Panel/API.
+- Unit tests: malformed ID, inactive/incomplete/unverified inputs, unknown command/flags, target mismatch and safe audit/error output.
+- Integration tests: eligible User promoted once under concurrent retries, already-admin no-op, missing/ineligible User unchanged, no extra Session/token/event and current DB role effective on next authorized request.
+- Acceptance: no duplicate users/permissions side effects, no onboarding/status bypass, same explicit target/apply/production guards as Institution CLI, no public admin registration.
+- Security: narrow per-environment grants, User fence for eligibility and bounded commit-outcome handling; unknown acknowledgment is not reported as definite success.
+- Commit scope: `feat(operator): grant administrator permissions by guarded user ID`.
+- DoD: shared baseline plus guarded eligibility/idempotence/authorization proof and no live operator writes during automated checks.
 
 ### 06G.2 - P5 acceptance and local load characterization
 
 - Objective: close P5 correctness/security acceptance and record measured local limits.
 - Scope: complete race/rollback/HTTP/OpenAPI regressions and standalone k6 scenarios/runbook using Fake Email and existing isolation guards.
-- Dependencies: 06G.1, reviewed retention/budget/policy decisions; local load target and bounded resource budgets agreed.
+- Dependencies: 06G.1/06G.1.1; approved hardened-C issuance/grace/key/epoch/concurrency tests, approved budgets/operational retention; local load target and bounded resource budgets agreed.
 - Files/modules: backend/test/integration/*, test/*, load/ scripts/runbook as justified, docs/OpenAPI/READMEs/plan evidence; no workflow changes needed unless separately authorized in a later task.
 - Architectural decisions: distinguish admitted traffic from rejected traffic; initial 10/50/100/200 VU baseline/normal/high/stress plus spike; controlled cardinality to avoid global mail limits hiding work; correctness/race regressions stay in CI, heavy loads stay manual.
 - Implementation tasks: Add remaining correctness/race acceptance cases and guarded manual load scenarios, record observed measurements and P6/P7/P13/P14 handoff limits.
@@ -557,9 +621,9 @@ Each iteration specifies its objective, scope, dependencies, expected files, dec
 
 ### P5 acceptance and phase handoff
 
-P5 closure requires reviewed contracts/indices and all listed correctness regressions, safe Docker replica-set integration, no real automated email, startup/build evidence, API/docs parity and reviewed cutover removal. A local load experiment records observations, not a capacity guarantee; unresolved performance results remain explicit. Subsequent implementation commits require their own successful CI acceptance; this planning session does not claim P5 tests exist or pass.
+P5 closure requires implementation of approved D12/D18 and reviewed dependent contracts/indices and all listed correctness regressions, safe Docker replica-set integration, no real automated email, startup/build evidence, API/docs parity and reviewed cutover removal. A local load experiment records observations, not a capacity guarantee; unresolved performance results remain explicit. Subsequent implementation commits require their own successful CI acceptance; this planning session does not claim P5 tests exist or pass.
 
-P6 completes onboarding inside the existing Session, preserving sign-in/management timestamps and fixed onboarding deadline until upgrade; review the credential-version transition in Architecture before coding. P7 removes legacy localStorage state, implements access memory/session restoration, single-flight/Web Locks/BroadcastChannel and CSP; no raw refresh token crosses JS or tabs. P13 consumes stable Security integration IDs and adds Sessions UI/notifications. P14 performs production-like remote load/security/configuration/deliverability acceptance and policy tuning. No full public production launch before frontend cutover.
+P6 completes onboarding inside the existing Session, preserving sign-in/management timestamps and fixed onboarding deadline until upgrade; implement the approved epoch-isolated C commitment/signing transition in Architecture and retain P6 validation/profile contract review. P7 removes legacy localStorage state, implements access memory/session restoration, single-flight/Web Locks/BroadcastChannel and CSP; no raw refresh token crosses JS or tabs. P13 consumes stable Security integration IDs and adds Sessions UI/notifications. P14 performs production-like remote load/security/configuration/deliverability acceptance and policy tuning. No full public production launch before frontend cutover.
 
 ## P6 - Minimal onboarding and User foundation
 
@@ -791,4 +855,4 @@ P1 backend application migration is complete. Next major phase: P2 centralized e
 
 Approved and not blockers for reselection: stack/feature structure, thin controllers/services, Zod/policies/DTO boundaries, core frontend libraries, separate posts/events, Email OTP, preferred session pattern, initial CommonJS behavior and auth/User-before-Event ordering.
 
-Open before dependent work: exact compatible tooling/runtime patch, remaining team IDs/external-code interpretation/deadline, P5 mechanism decisions D01-D18 in Architecture (Resend, lifetimes and same-site topology are selected), Event lifecycle/history audience/check-in, public audience semantics/privacy/blocking, Feed eligibility/canonical dedup, Event/Post interaction ownership and inaccessible-link behavior, storage provider, message/presence/retention policies and academic monorepo links. Resolve each before its dependent session, never infer consent from an unanswered question.
+Open before dependent work: exact compatible tooling/runtime patch, remaining team IDs/external-code interpretation/deadline, approved D01-D18 implementation contracts in Architecture (no remaining P5 architecture blocker), Event lifecycle/history audience/check-in, public audience semantics/privacy/blocking, Feed eligibility/canonical dedup, Event/Post interaction ownership and inaccessible-link behavior, storage provider, message/presence/retention policies and academic monorepo links. Resolve each before its dependent session, never infer consent from an unanswered question.
