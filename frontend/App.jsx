@@ -177,10 +177,11 @@ function EventMap({ events, totalEvents, loading, query, onQueryChange, apiError
   </section>
 }
 
-function LocationPicker({ lat, lng, onPick }) {
+function LocationPicker({ lat, lng, onPick, focusLocationKey }) {
   const container = useRef(null)
   const mapRef = useRef(null)
   const markerRef = useRef(null)
+  const previousFocusKeyRef = useRef(focusLocationKey)
   const hasLocation = Number.isFinite(lat) && Number.isFinite(lng)
   const [mapReady, setMapReady] = useState(false)
   const center = useMemo(() => hasLocation ? [lng, lat] : CAMPUS_CENTER, [hasLocation, lat, lng])
@@ -210,13 +211,27 @@ function LocationPicker({ lat, lng, onPick }) {
     }
     if (markerRef.current) markerRef.current.setLngLat(center)
     else markerRef.current = new Marker({ color: '#5b3df5' }).setLngLat(center).addTo(mapRef.current)
-  }, [center, hasLocation, mapReady])
+    const shouldZoom = previousFocusKeyRef.current !== focusLocationKey
+    previousFocusKeyRef.current = focusLocationKey
+    mapRef.current.easeTo({ center, ...(shouldZoom && { zoom: 15 }), duration: 450 })
+  }, [center, focusLocationKey, hasLocation, mapReady])
 
   return <>
     <p className="muted">Click or tap the map to place the event pin.</p>
     <div className="location-picker" ref={container} />
     {hasLocation && <small className="coordinates">Pin: {lat.toFixed(5)}, {lng.toFixed(5)}</small>}
   </>
+}
+
+function formatLocationResult(properties) {
+  const street = [properties.housenumber, properties.street].filter(Boolean).join(' ')
+  const primary = properties.name && properties.name !== street ? properties.name : street || properties.name
+  return [...new Set([
+    primary,
+    properties.locality || properties.city || properties.district,
+    properties.state,
+    properties.country
+  ].filter(Boolean))].join(', ').slice(0, 250)
 }
 
 function EventForm({ event, onSave, onCancel }) {
@@ -231,7 +246,92 @@ function EventForm({ event, onSave, onCancel }) {
   })
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [suggestions, setSuggestions] = useState([])
+  const [searching, setSearching] = useState(false)
+  const [searchError, setSearchError] = useState('')
+  const [focusLocationKey, setFocusLocationKey] = useState(0)
+  const selectedLocationRef = useRef('')
+  const locationEditedRef = useRef(false)
+  const locationValueRef = useRef(form.location)
   const set = key => change => setForm(current => ({ ...current, [key]: change.target.value }))
+
+  useEffect(() => {
+    const query = form.location.trim()
+    setSuggestions([])
+    setSearchError('')
+    if (!locationEditedRef.current) return undefined
+    if (query.length < 3 || selectedLocationRef.current === query) {
+      setSearching(false)
+      return undefined
+    }
+
+    const controller = new AbortController()
+    const timer = setTimeout(async () => {
+      if (!locationEditedRef.current || locationValueRef.current.trim() !== query) return
+      setSearching(true)
+      try {
+        const url = new URL('https://photon.komoot.io/api/')
+        url.searchParams.set('q', query)
+        url.searchParams.set('limit', '5')
+        const response = await fetch(url, { signal: controller.signal })
+        if (!response.ok) throw new Error('Location search is unavailable.')
+
+        const data = await response.json()
+        const results = (Array.isArray(data.features) ? data.features : [])
+          .map(feature => {
+            const [lng, lat] = feature.geometry?.coordinates || []
+            const label = formatLocationResult(feature.properties || {})
+            return Number.isFinite(lat) && lat >= -90 && lat <= 90 &&
+              Number.isFinite(lng) && lng >= -180 && lng <= 180 && label
+              ? { label, lat, lng }
+              : null
+          })
+          .filter(Boolean)
+
+        if (controller.signal.aborted || !locationEditedRef.current || locationValueRef.current.trim() !== query) return
+        setSuggestions(results)
+        if (results[0] && locationValueRef.current.trim() === query) {
+          setForm(current => current.location.trim() === query
+            ? { ...current, lat: results[0].lat, lng: results[0].lng }
+            : current)
+          setFocusLocationKey(current => current + 1)
+        }
+      } catch (err) {
+        if (controller.signal.aborted || err?.name === 'AbortError') return
+        setSearchError('Location suggestions are unavailable. You can still choose a point on the map.')
+      } finally {
+        if (!controller.signal.aborted) setSearching(false)
+      }
+    }, 500)
+
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [form.location])
+
+  function changeLocation(change) {
+    selectedLocationRef.current = ''
+    locationEditedRef.current = true
+    locationValueRef.current = change.target.value
+    setSearching(change.target.value.trim().length >= 3)
+    setForm(current => ({ ...current, location: change.target.value, lat: null, lng: null }))
+  }
+
+  function selectLocation(location) {
+    selectedLocationRef.current = location.label
+    locationEditedRef.current = false
+    locationValueRef.current = location.label
+    setSearching(false)
+    setSuggestions([])
+    setForm(current => ({
+      ...current,
+      location: location.label,
+      lat: location.lat,
+      lng: location.lng
+    }))
+    setFocusLocationKey(current => current + 1)
+  }
 
   async function submit(change) {
     change.preventDefault()
@@ -254,14 +354,41 @@ function EventForm({ event, onSave, onCancel }) {
     <h2>{event ? 'Edit event' : 'Create an event'}</h2>
     <label>Title<input value={form.title} onChange={set('title')} maxLength={150} required /></label>
     <label>Description<textarea value={form.description} onChange={set('description')} maxLength={2000} required /></label>
-    <label>Location<input value={form.location} onChange={set('location')} maxLength={250} /></label>
+    <label htmlFor="event-location">Location</label>
+    <div className="location-search">
+      <input
+        id="event-location"
+        value={form.location}
+        onChange={changeLocation}
+        maxLength={250}
+        autoComplete="off"
+        aria-describedby="location-search-status"
+      />
+      {suggestions.length > 0 && <ul className="location-suggestions">
+        {suggestions.map(location => <li key={`${location.label}-${location.lat}-${location.lng}`}>
+          <button
+            type="button"
+            onClick={() => selectLocation(location)}
+          >{location.label}</button>
+        </li>)}
+      </ul>}
+      <small id="location-search-status" className="location-search-status" aria-live="polite">
+        {searching ? 'Searching locations…' : searchError || (form.location.trim().length >= 3 && !suggestions.length && !Number.isFinite(form.lat) ? 'No matching locations found.' : 'Search by Photon · © OpenStreetMap contributors')}
+      </small>
+    </div>
     <label>Date and time<input type="datetime-local" value={form.date} onChange={set('date')} required /></label>
     <div className="map-field">
       <b>Map location</b>
       <LocationPicker
         lat={form.lat}
         lng={form.lng}
-        onPick={location => setForm(current => ({ ...current, ...location }))}
+        focusLocationKey={focusLocationKey}
+        onPick={location => {
+          locationEditedRef.current = false
+          setSearching(false)
+          setSuggestions([])
+          setForm(current => ({ ...current, ...location }))
+        }}
       />
     </div>
     {event && <label>Status<select value={form.status} onChange={set('status')}>

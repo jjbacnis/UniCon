@@ -76,6 +76,12 @@ button.link{border:0;background:none;color:var(--acc);padding:.4rem}
 .event-form textarea{min-height:100px}
 .map-field{margin:1rem 0}
 .coordinates{display:block;margin-top:.4rem}
+.location-search{position:relative;margin:-.5rem 0 .8rem}
+.location-search>input{margin-top:0}
+.location-suggestions{position:absolute;top:calc(100% - .8rem);left:0;right:0;z-index:10;max-height:220px;overflow-y:auto;margin:0;padding:.3rem;list-style:none;border:1px solid var(--line);border-radius:10px;background:var(--card);box-shadow:0 6px 20px #1b174022}
+.location-suggestions button{width:100%;padding:.55rem .65rem;border:0;text-align:left;background:transparent}
+.location-suggestions button:hover,.location-suggestions button:focus-visible{background:var(--bg)}
+.location-search-status{display:block;margin-top:.3rem}
 .form-actions{display:flex;gap:.6rem;margin-top:.8rem}
 .form-actions button{width:auto}
 @media(max-width:560px){.top{flex-basis:54px;gap:.4rem;padding:.35rem .6rem}.top .brand{font-size:1rem}.main-nav{gap:.1rem}.main-nav button{padding:.4rem .5rem;font-size:.84rem}.top-user span{display:none}.event-map{min-height:0}.map-search-panel{top:.8rem}.map-empty{left:.8rem;bottom:.8rem;max-width:calc(100% - 1.6rem)}.events-page{padding:1.25rem .9rem}.events-heading{align-items:flex-start;flex-direction:column}.events-heading button{width:100%}.event-heading{align-items:flex-start}}
