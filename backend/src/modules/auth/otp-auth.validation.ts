@@ -5,18 +5,12 @@
  */
 
 import { z } from 'zod';
+import { normalizedEmailSchema } from '../users/users.identity';
 
 const empty = z.strictObject({});
 
-// Reject controls/Unicode before trim so normalization cannot hide an ambiguous raw mailbox.
-export const institutionalEmailSchema = z
-  .string()
-  .max(320)
-  .regex(/^[\x20-\x7e]+$/)
-  .trim()
-  .toLowerCase()
-  .max(254)
-  .pipe(z.email());
+// Keep the contract alias while sharing one policy with identity lookup and future rate limiting.
+export const institutionalEmailSchema = normalizedEmailSchema;
 export const challengeIdSchema = z
   .string()
   .regex(/^[A-Za-z0-9_-]{43}$/)
