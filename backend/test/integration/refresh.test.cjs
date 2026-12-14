@@ -798,3 +798,322 @@ test('many rotations keep one constant-size Session and no token history while a
   );
   assert.ok((await load(fixture)).revokedAt);
 });
+
+test('inactive User refusals spend inner admission; integrity failures still roll back the reservation and fence', async () => {
+  for (const status of ['suspended', 'deleted', 'corrupt']) {
+    await reset();
+    const fixture = await pair();
+    const before = (await users().findOne({ _id: fixture.user._id })).sessionMutationVersion;
+    await users().updateOne(
+      { _id: fixture.user._id },
+      { $set: status === 'corrupt' ? { emailVerifiedAt: 'invalid' } : { status } },
+    );
+    const defaults = parseAuthenticationSettings(authenticationEnvironment(), 'test', jwtSecret);
+    const refresh = service({ settings: defaults });
+    const { createRateLimitKeys } = require('../../dist/shared/rate-limit/rate-limit.keys');
+    const {
+      createAuthenticationRateLimitPolicies,
+    } = require('../../dist/shared/rate-limit/rate-limit.policies');
+    const keys = createRateLimitKeys(defaults.rateLimitKey, 'test');
+    const policy = createAuthenticationRateLimitPolicies(defaults.policies).refreshSession;
+    const stateId = keys.key(policy.id, { kind: 'session', value: fixture.created.id });
+    for (let attempt = 0; attempt < 2; attempt++)
+      await assert.rejects(
+        refresh.refresh(fixture.token, ip),
+        (error) =>
+          error.errorCode ===
+          (status === 'corrupt' ? 'AUTHENTICATION_UNAVAILABLE' : 'ACCOUNT_INACTIVE'),
+      );
+    const state = await db().collection(stateCollectionName).findOne({ _id: stateId });
+    const after = (await users().findOne({ _id: fixture.user._id })).sessionMutationVersion;
+    if (status === 'corrupt') {
+      assert.equal(state, null);
+      assert.equal(after, before);
+    } else {
+      assert.ok(state);
+      assert.equal(after, before + 2);
+      await assert.rejects(
+        refresh.refresh(fixture.token, ip),
+        (error) => error.errorCode === 'RATE_LIMIT_EXCEEDED',
+      );
+    }
+    assert.equal((await load(fixture)).currentGeneration, 0);
+    assert.equal((await load(fixture)).revokedAt, null);
+    assert.equal(await events().countDocuments(), 0);
+    const ipId = keys.key(createAuthenticationRateLimitPolicies(defaults.policies).refreshIp.id, {
+      kind: 'ip',
+      value: ip,
+    });
+    assert.ok(await db().collection(stateCollectionName).findOne({ _id: ipId }));
+  }
+});
+
+test('verification key expiring after admission commits inner spending without rotation or compromise revocation', async () => {
+  await reset();
+  const fixture = await pair();
+  const newer = parseAuthenticationSettings(
+    {
+      ...baseVariables,
+      REFRESH_KEYS_JSON: JSON.stringify({
+        activeKeyId: 'new',
+        keys: [
+          { id: key.id, secret: key.secret, lastSignedAt: new Date(epoch).toISOString() },
+          { id: 'new', secret: 'synthetic-new-key-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' },
+        ],
+      }),
+    },
+    'test',
+    jwtSecret,
+  );
+  clock = epoch + 29 * 86400000;
+  await service({ settings: newer }).refresh(fixture.token, ip);
+  clock = epoch + 35 * 86400000 - 1;
+  const before = (await users().findOne({ _id: fixture.user._id })).sessionMutationVersion;
+  let calls = 0;
+  await assert.rejects(
+    service({
+      settings: newer,
+      testClock: () => {
+        if (++calls === 2) clock += 2;
+        return new Date(clock);
+      },
+    }).refresh(fixture.token, ip),
+    (error) => error.errorCode === 'REFRESH_TOKEN_INVALID',
+  );
+  assert.equal(
+    (await users().findOne({ _id: fixture.user._id })).sessionMutationVersion,
+    before + 1,
+  );
+  assert.equal((await load(fixture)).currentGeneration, 1);
+  assert.equal((await load(fixture)).revokedAt, null);
+  assert.equal(await events().countDocuments(), 0);
+  const { createRateLimitKeys } = require('../../dist/shared/rate-limit/rate-limit.keys');
+  const {
+    createAuthenticationRateLimitPolicies,
+  } = require('../../dist/shared/rate-limit/rate-limit.policies');
+  const stateId = createRateLimitKeys(newer.rateLimitKey, 'test').key(
+    createAuthenticationRateLimitPolicies(newer.policies).refreshSession.id,
+    { kind: 'session', value: fixture.created.id },
+  );
+  const state = await db().collection(stateCollectionName).findOne({ _id: stateId });
+  assert.ok(state.lastObservedAt.getTime() >= epoch + 35 * 86400000 - 1);
+});
+
+test('majority proof and subsequent authorization/JWT work share the full issuance bound', async (context) => {
+  const jwt = require('jsonwebtoken');
+  for (const phase of ['majority', 'account', 'jwt']) {
+    await reset();
+    const fixture = await pair();
+    let monotonic = 0,
+      injected = false,
+      jwtCalls = 0;
+    const nativeRead = mongoose.mongo.Collection.prototype.findOne;
+    const readHook = context.mock.method(
+      mongoose.mongo.Collection.prototype,
+      'findOne',
+      async function (...args) {
+        const result = await nativeRead.apply(this, args);
+        if (
+          !injected &&
+          ((phase === 'majority' && args[1]?.readConcern?.level === 'majority') ||
+            (phase === 'account' &&
+              this.collectionName === 'users' &&
+              args[1]?.projection?.onboardingCompletedAt &&
+              !args[1]?.projection?.emailVerifiedAt))
+        ) {
+          injected = true;
+          monotonic = 30001;
+        }
+        return result;
+      },
+    );
+    const nativeSign = jwt.sign;
+    const signHook = context.mock.method(jwt, 'sign', (...args) => {
+      jwtCalls++;
+      const result = nativeSign(...args);
+      if (phase === 'jwt') {
+        injected = true;
+        monotonic = 30001;
+      }
+      return result;
+    });
+    try {
+      await assert.rejects(
+        service({ testMonotonicClock: () => monotonic }).refresh(fixture.token, ip),
+        (error) => error.errorCode === 'AUTHENTICATION_UNAVAILABLE',
+      );
+      assert.equal(injected, true);
+      assert.equal(jwtCalls, phase === 'jwt' ? 1 : 0);
+      assert.equal((await load(fixture)).currentGeneration, 1);
+      assert.equal((await load(fixture)).revokedAt, null);
+      assert.equal(await sessions().countDocuments(), 1);
+      assert.equal(await events().countDocuments(), 0);
+    } finally {
+      readHook.mock.restore();
+      signHook.mock.restore();
+    }
+  }
+});
+
+test('slow post-commit account read cannot return expired onboarding credentials and shortens full expiresIn without a future iat', async (context) => {
+  for (const complete of [false, true]) {
+    await reset();
+    const fixture = await pair(complete);
+    clock = epoch + 86400000 - 1000;
+    let monotonic = 0,
+      injected = false;
+    const nativeRead = mongoose.mongo.Collection.prototype.findOne;
+    const hook = context.mock.method(
+      mongoose.mongo.Collection.prototype,
+      'findOne',
+      async function (...args) {
+        const result = await nativeRead.apply(this, args);
+        if (
+          !injected &&
+          this.collectionName === 'users' &&
+          args[1]?.projection?.onboardingCompletedAt &&
+          !args[1]?.projection?.emailVerifiedAt
+        ) {
+          injected = true;
+          clock += 1500;
+          monotonic += 1500;
+        }
+        return result;
+      },
+    );
+    try {
+      const operation = service({ testMonotonicClock: () => monotonic }).refresh(fixture.token, ip);
+      if (!complete)
+        await assert.rejects(operation, (error) => error.errorCode === 'SESSION_EXPIRED');
+      else {
+        const result = await operation;
+        const claims = createAccessTokens({
+          secret: jwtSecret,
+          issuer: settings.access.issuer,
+          audience: settings.access.audience,
+          lifetimeSeconds: 900,
+        }).verify(result.accessToken);
+        assert.ok(result.expiresIn > 0);
+        assert.ok(result.expiresIn <= Math.floor((claims.exp * 1000 - clock) / 1000));
+        assert.ok(claims.iat <= Math.floor((clock - 1500) / 1000));
+      }
+      assert.equal(injected, true);
+      assert.equal((await load(fixture)).currentGeneration, 1);
+      assert.equal((await load(fixture)).revokedAt, null);
+    } finally {
+      hook.mock.restore();
+    }
+  }
+});
+
+test('post-commit revocation/suspension/scope/epoch changes observed after majority proof deny final credentials', async (context) => {
+  const jwt = require('jsonwebtoken');
+  for (const change of ['revoked', 'suspended', 'scope', 'epoch']) {
+    await reset();
+    const fixture = await pair();
+    let injected = false,
+      jwtCalls = 0;
+    const nativeRead = mongoose.mongo.Collection.prototype.findOne;
+    const readHook = context.mock.method(
+      mongoose.mongo.Collection.prototype,
+      'findOne',
+      async function (...args) {
+        const result = await nativeRead.apply(this, args);
+        if (
+          !injected &&
+          this.collectionName === 'sessions' &&
+          args[1]?.readConcern?.level === 'majority'
+        ) {
+          injected = true;
+          await rate.withTransaction(async (session) => {
+            await lockUserForSessionMutation({
+              connection: mongoose.connection,
+              session,
+              userId: fixture.user._id,
+              environment: 'test',
+              testTime: new Date(clock),
+            });
+            if (change === 'suspended')
+              await users().updateOne(
+                { _id: fixture.user._id },
+                { $set: { status: 'suspended' } },
+                { session },
+              );
+            else
+              await sessions().updateOne(
+                { _id: fixture.id },
+                {
+                  $set:
+                    change === 'revoked'
+                      ? { revokedAt: new Date(clock), revocationReason: 'syntheticRace' }
+                      : change === 'epoch'
+                        ? { credentialVersion: 2 }
+                        : {
+                            scope: 'onboarding',
+                            onboardingExpiresAt: new Date(epoch + 86400000),
+                            idleExpiresAt: new Date(epoch + 86400000),
+                          },
+                  $inc: { mutationVersion: 1 },
+                },
+                { session },
+              );
+          });
+        }
+        return result;
+      },
+    );
+    const nativeSign = jwt.sign;
+    const signHook = context.mock.method(jwt, 'sign', (...args) => {
+      jwtCalls++;
+      return nativeSign(...args);
+    });
+    try {
+      const expected =
+        change === 'revoked'
+          ? 'SESSION_REVOKED'
+          : change === 'suspended'
+            ? 'ACCOUNT_INACTIVE'
+            : 'ACCESS_TOKEN_INVALID';
+      await assert.rejects(
+        service().refresh(fixture.token, ip),
+        (error) => error.errorCode === expected,
+      );
+      assert.equal(injected, true);
+      assert.equal(jwtCalls, 0);
+      assert.equal((await load(fixture)).currentGeneration, 1);
+      assert.equal(await sessions().countDocuments(), 1);
+    } finally {
+      readHook.mock.restore();
+      signHook.mock.restore();
+    }
+  }
+});
+
+test('onboarding expiry during JWT signing is caught by the final return guard without undoing rotation', async (context) => {
+  await reset();
+  const fixture = await pair(false);
+  clock = epoch + 86400000 - 1000;
+  let monotonic = 0,
+    signed = false;
+  const jwt = require('jsonwebtoken');
+  const nativeSign = jwt.sign;
+  const hook = context.mock.method(jwt, 'sign', (...args) => {
+    const result = nativeSign(...args);
+    signed = true;
+    clock += 1000;
+    monotonic += 1000;
+    return result;
+  });
+  try {
+    await assert.rejects(
+      service({ testMonotonicClock: () => monotonic }).refresh(fixture.token, ip),
+      (error) => error.errorCode === 'SESSION_EXPIRED',
+    );
+    assert.equal(signed, true);
+    assert.equal((await load(fixture)).currentGeneration, 1);
+    assert.equal((await load(fixture)).revokedAt, null);
+    assert.equal(await sessions().countDocuments(), 1);
+  } finally {
+    hook.mock.restore();
+  }
+});

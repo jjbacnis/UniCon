@@ -178,8 +178,17 @@ export function createRefreshService(options: {
           now < ip.reservedAt
         )
           throw unavailable();
-        verificationKey(options.settings.refreshKeys, credential.keyId, now);
-        resolveSessionRules(locked.user, now, false, policies.sessions); // Validate current facts, never derive a new scope here.
+        try {
+          verificationKey(options.settings.refreshKeys, credential.keyId, now);
+          resolveSessionRules(locked.user, now, false, policies.sessions); // Validate facts without elevating scope.
+        } catch (error: unknown) {
+          if (
+            error instanceof ApplicationError &&
+            (error.errorCode === 'REFRESH_TOKEN_INVALID' || error.errorCode === 'ACCOUNT_INACTIVE')
+          )
+            return { value: { kind: 'rejected', code: error.errorCode } };
+          throw error; // Integrity/time/storage failures must still roll back the inner bundle.
+        }
         if (row.revokedAt) return { value: { kind: 'rejected', code: 'SESSION_REVOKED' } };
         if (
           row.idleExpiresAt <= now ||
@@ -337,22 +346,34 @@ export function createRefreshService(options: {
         });
       }
       if (!result.refreshToken) throw unavailable();
+      const authorizationStartedAt = result.assertIssuanceBound();
       const state = await auth.load({
         sub: result.value.userId,
         sid: result.value.id,
         purpose: result.value.scope,
         credentialVersion: result.value.epoch,
       });
+      const deadline = applicableSessionDeadline(state.session);
+      const beforeSigningAgeMs = Math.ceil(result.assertIssuanceBound() - authorizationStartedAt);
+      if (state.now.getTime() + beforeSigningAgeMs >= deadline.getTime())
+        throw new ApplicationError('SESSION_EXPIRED');
       const access = tokens.issue({
         userId: state.actor.id,
         sessionId: state.session.id,
         purpose: state.session.scope,
         credentialVersion: state.session.credentialVersion,
         now: state.now,
-        deadline: applicableSessionDeadline(state.session),
+        deadline,
       });
+      // Charge the entire read/sign interval, including time before MongoDB sampled $$NOW.
+      // Keep the actual DB sample for JWT iat: advancing it could manufacture a future iat.
+      const authorizationAgeMs = Math.ceil(result.assertIssuanceBound() - authorizationStartedAt);
+      const expiresIn = access.expiresIn - Math.ceil(authorizationAgeMs / 1000);
+      if (state.now.getTime() + authorizationAgeMs >= deadline.getTime() || expiresIn < 1)
+        throw new ApplicationError('SESSION_EXPIRED');
       return {
         ...access,
+        expiresIn,
         sessionId: state.session.id,
         refreshToken: result.refreshToken,
         idleExpiresAt: state.session.idleExpiresAt,

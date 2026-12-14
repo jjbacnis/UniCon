@@ -279,3 +279,36 @@ test('commit gate rejects foreign/previous-attempt candidates instead of becomin
     (error) => error.errorCode === 'INTERNAL_ERROR',
   );
 });
+
+test('post-commit time guard remains request-bound through return and rejects regression without exposing signing recovery', async () => {
+  const { createCredentialCommit } = require('../dist/modules/sessions/credential-commit');
+  let monotonic = 0;
+  const gate = createCredentialCommit({
+    connection: { db: { collection: () => ({ findOne: async () => ({ _id: id }) }) } },
+    environment: 'test',
+    keys,
+    audience,
+    transactions: { withTransaction: async (work) => work({}) },
+    testMonotonicClock: () => monotonic,
+  });
+  const result = await gate.run(async (_session, prepare) => ({
+    value: 'confirmed fixture',
+    pending: prepare(id, 1, 0),
+  }));
+  assert.ok(result.refreshToken);
+  monotonic = 30000;
+  assert.equal(result.assertIssuanceBound(), 30000);
+  monotonic = 30001;
+  assert.throws(
+    () => result.assertIssuanceBound(),
+    (error) => error.errorCode === 'AUTHENTICATION_UNAVAILABLE',
+  );
+  monotonic = 29999;
+  assert.throws(
+    () => result.assertIssuanceBound(),
+    (error) => error.errorCode === 'AUTHENTICATION_UNAVAILABLE',
+  );
+  assert.equal(result.sign, undefined);
+  assert.equal(result.finalize, undefined);
+  assert.equal(result.pending, undefined);
+});

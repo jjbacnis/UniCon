@@ -45,6 +45,19 @@ export function createCredentialCommit(options: {
     ) {
       const startedAt = clock();
       if (!Number.isFinite(startedAt) || startedAt < 0) throw unavailable();
+      let lastObservedAt = startedAt;
+      // This checks time only; it cannot sign, recover or finalize a candidate.
+      const assertIssuanceBound = () => {
+        const observedAt = clock();
+        if (
+          !Number.isFinite(observedAt) ||
+          observedAt < lastObservedAt ||
+          observedAt - startedAt > limit
+        )
+          throw unavailable();
+        lastObservedAt = observedAt;
+        return observedAt - startedAt;
+      };
       const committed = await options.transactions.withTransaction(async (session) => {
         const candidates = new WeakSet<PendingRefresh>();
         const prepare = (id: string, epoch: number, generation: number): PendingRefresh => {
@@ -63,7 +76,8 @@ export function createCredentialCommit(options: {
           throw new ApplicationError('INTERNAL_ERROR');
         return result;
       });
-      if (!committed.pending) return { value: committed.value, refreshToken: undefined };
+      if (!committed.pending)
+        return { value: committed.value, refreshToken: undefined, assertIssuanceBound };
       const pending = committed.pending;
       const parsed = parseRefreshBody(pending.body);
       if (
@@ -85,13 +99,10 @@ export function createCredentialCommit(options: {
           },
           { projection: { _id: 1 }, readConcern: { level: 'majority' }, maxTimeMS: 5000 },
         );
-      const endedAt = clock();
+      assertIssuanceBound();
       const key = options.keys.keys.find((entry) => entry.id === pending.keyId);
       if (
         !row ||
-        !Number.isFinite(endedAt) ||
-        endedAt < startedAt ||
-        endedAt - startedAt > limit ||
         !key ||
         options.keys.activeKeyId !== key.id ||
         key.staged ||
@@ -102,7 +113,12 @@ export function createCredentialCommit(options: {
       const mac = createHmac('sha256', key.secret)
         .update(refreshMacInput(pending.body, options.audience))
         .digest('base64url');
-      return { value: committed.value, refreshToken: `${pending.body}.${mac}` };
+      assertIssuanceBound();
+      return {
+        value: committed.value,
+        refreshToken: `${pending.body}.${mac}`,
+        assertIssuanceBound,
+      };
     },
   };
 }
