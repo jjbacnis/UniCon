@@ -105,6 +105,31 @@ const settingsSchema = z.object({
     .max(32)
     .refine((ranges) => new Set(ranges).size === ranges.length),
   EMAIL_ADAPTER: z.enum(['fake', 'resend']),
+  EMAIL_LOGO_URL: z
+    .string()
+    .max(512)
+    .refine((value) => {
+      try {
+        const url = new URL(value);
+        return (
+          url.protocol === 'https:' &&
+          !url.username &&
+          !url.password &&
+          !url.search &&
+          !url.hash &&
+          url.pathname.endsWith('.png')
+        );
+      } catch {
+        return false;
+      }
+    })
+    .optional(),
+  EMAIL_HTTP_REQUESTS_PER_SECOND: z
+    .string()
+    .regex(/^\d+$/)
+    .transform(Number)
+    .pipe(z.number().int().min(1).max(100))
+    .default(2),
   EMAIL_FROM: z
     .string()
     .max(254)
@@ -208,6 +233,7 @@ export function parseAuthenticationSettings(
     environment === 'production' &&
     (!settings.AUTH_SITE_DOMAIN ||
       settings.EMAIL_ADAPTER !== 'resend' ||
+      !settings.EMAIL_LOGO_URL ||
       origins.some((origin) => {
         const url = new URL(origin);
         const site = settings.AUTH_SITE_DOMAIN;
@@ -252,6 +278,8 @@ export function parseAuthenticationSettings(
       apiKey: settings.RESEND_API_KEY,
       timeoutMs: settings.EMAIL_TIMEOUT_MS,
       maxRetries: settings.EMAIL_MAX_RETRIES,
+      logoUrl: settings.EMAIL_LOGO_URL,
+      httpRequestsPerSecond: settings.EMAIL_HTTP_REQUESTS_PER_SECOND,
     }),
   });
 }

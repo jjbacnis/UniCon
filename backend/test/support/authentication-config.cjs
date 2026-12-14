@@ -28,6 +28,7 @@ function authenticationEnvironment(overrides = {}) {
     ]),
     EMAIL_ADAPTER: production ? 'resend' : 'fake',
     EMAIL_FROM: 'security@mail.unicon.example',
+    EMAIL_LOGO_URL: 'https://mail.unicon.example/assets/unicon-logo-v1.png',
     RESEND_API_KEY: 're_synthetic_test_only',
     ...overrides,
   };

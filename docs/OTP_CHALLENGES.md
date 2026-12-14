@@ -1,6 +1,6 @@
 # Internal OTP challenge lifecycle — 06C.1
 
-Status: implemented, unmounted foundation. No email delivery, HTTP handlers, User/Session creation or credential issuance. Legacy password authentication and existing User model remain active. 06C.2 adds delivery reservations/adapters; later orchestration creates identity/Session atomically with consumption. Product policy remains in PRODUCT_SPEC.md; this document specifies implementation contracts.
+Status: implemented, unmounted foundation. No email delivery, HTTP handlers, User/Session creation or credential issuance. Legacy password authentication and existing User model remain active. 06C.2 now implements unmounted delivery reservations/adapters; later orchestration creates identity/Session atomically with consumption. Product policy remains in PRODUCT_SPEC.md; this document specifies implementation contracts.
 
 ## Crypto and identity
 
@@ -50,3 +50,5 @@ Future handlers validate browser/syntax boundaries, perform separately committed
 ## Evidence
 
 302 database-free tests and 40 guarded Docker replica-set scenarios pass. New tests cover deterministic vectors, rejection boundaries/bounded sampling, key rotation/removal, malformed comparison, normalized slot separation and import-safe construction. Real-index integration covers concurrent first requests/resend, exactly five committed incorrect attempts, one successful concurrent consumption, correct versus fifth failure in both invocation orders, resend versus consumption, paused stale verification versus consume/replacement, service-owned and caller-owned business rollback, failure windows across replacement, missing keys without charge, expiry/TTL lag and fail-closed time rollback. Synthetic fixtures use no delivery and isolated owned databases; safety guards remain active. Correctness results do not establish production throughput or provider deliverability.
+
+06C.2 adds the separate unmounted otp-email.service.ts coordinator; see [EMAIL_DELIVERY.md](EMAIL_DELIVERY.md). Low-level lifecycle helpers still do not independently enforce complete sending budgets or send mail. No HTTP cutover is performed.
