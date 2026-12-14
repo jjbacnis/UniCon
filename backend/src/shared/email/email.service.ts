@@ -3,9 +3,7 @@
  * Developer: 301468504 - Vadim Iskakov
  * Reserves durable logical sends before post-commit delivery; never stores rendered OTPs or runs a worker.
  */
-import mongoose = require('mongoose');
 import { Types, type Connection, type ClientSession } from 'mongoose';
-import { RateLimitStorageError } from '../rate-limit/mongo-rate-limit.store';
 import type { AuthenticationSettings } from '../../config/authentication';
 import { normalizeEmail } from '../../modules/users/users.identity';
 import { ApplicationError } from '../errors';
@@ -17,7 +15,8 @@ import {
 import type { EmailAdapter, DeliveryOutcome } from './email-adapter';
 import { createFakeEmailAdapter } from './fake-email-adapter';
 import { createResendEmailAdapter } from './resend-email-adapter';
-import { renderEmail, templateVersion, securityDetailsSchema } from './email.templates';
+import { renderEmail, templateVersion } from './email.templates';
+import { createSecurityEventWriter } from './security-events';
 import { checkedLogoUrl } from './email.layout';
 import {
   deliveriesCollection,
@@ -226,63 +225,10 @@ export function createEmailService(options: {
       ]);
     return outcome;
   }
-  async function recordSecurityEventInTransaction(
-    session: ClientSession,
-    input: {
-      userId: string;
-      sessionId: string;
-      to: string;
-      kind: SecurityEvent['kind'];
-      occurredAt: Date;
-      browser: string;
-      os: string;
-    },
-  ): Promise<string> {
-    requireTransaction(session);
-    await ready();
-    if (
-      !/^[a-f0-9]{24}$/.test(input.userId) ||
-      !/^[a-f0-9]{24}$/.test(input.sessionId) ||
-      !['newSignIn', 'sessionCompromise'].includes(input.kind)
-    )
-      throw unavailable();
-    const safe = securityDetailsSchema.safeParse({
-      occurredAt: input.occurredAt.toISOString(),
-      browser: input.browser,
-      os: input.os,
-    });
-    if (!safe.success) throw unavailable();
-    const existing = await db()
-      .collection<SecurityEvent>(securityEventsCollection)
-      .findOne({ sessionId: input.sessionId, kind: input.kind }, { session });
-    if (existing) {
-      if (existing.userId !== input.userId) throw unavailable();
-      return existing._id;
-    }
-    const event: SecurityEvent = {
-      userId: input.userId,
-      sessionId: input.sessionId,
-      kind: input.kind,
-      occurredAt: input.occurredAt,
-      to: normalizeEmail(input.to),
-      browser: safe.data.browser,
-      os: safe.data.os,
-      _id: new Types.ObjectId().toHexString(),
-      category: 'Security',
-      emailState: 'pending',
-      cleanupAt: new Date(
-        input.occurredAt.getTime() + options.policies.operationalRetentionDays * 86400000,
-      ),
-    };
-    try {
-      await db().collection<SecurityEvent>(securityEventsCollection).insertOne(event, { session });
-    } catch (error: unknown) {
-      if (error instanceof mongoose.mongo.MongoServerError && error.code === 11000)
-        throw new RateLimitStorageError(true);
-      throw error;
-    }
-    return event._id;
-  }
+  const recordSecurityEventInTransaction = createSecurityEventWriter({
+    connection: options.connection,
+    retentionDays: options.policies.operationalRetentionDays,
+  }).record;
   async function sendSecurityEvent(id: string): Promise<{ status: string }> {
     // Always best effort after authentication/revocation commit; failure never undoes that operation.
     try {

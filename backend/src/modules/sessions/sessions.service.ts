@@ -3,8 +3,6 @@
  * Developer: 301468504 - Vadim Iskakov
  * Owns commit-gated Session creation; unsigned losing/ambiguous candidates never leave the coordinator.
  */
-import { createHmac } from 'node:crypto';
-import { performance } from 'node:perf_hooks';
 import { Types, type ClientSession, type Connection } from 'mongoose';
 import type { AuthenticationSettings } from '../../config/authentication';
 import type { createRateLimitService } from '../../shared/rate-limit/rate-limit.service';
@@ -17,11 +15,8 @@ import {
   verifySessionIndexes,
   type SessionRecord,
 } from './sessions.model';
-import {
-  deploymentAudience,
-  prepareInitialRefresh,
-  refreshMacInput,
-} from './sessions.refresh-state';
+import { deploymentAudience, prepareInitialRefresh } from './sessions.refresh-state';
+import { createCredentialCommit } from './credential-commit';
 export interface CreatedSessionFacts {
   id: string;
   userId: string;
@@ -57,7 +52,15 @@ export function createSessionService(options: {
   )
     throw new ApplicationError('INTERNAL_ERROR');
   const audience = deploymentAudience(options.environment, options.settings.access.audience);
-  const monotonicTime = options.testMonotonicClock ?? (() => performance.now());
+  const gate = createCredentialCommit({
+    connection: options.connection,
+    environment: options.environment,
+    keys: options.settings.refreshKeys,
+    audience,
+    transactions: options.transactions,
+    maxIssuanceDelayMs,
+    testMonotonicClock: options.testMonotonicClock,
+  });
   const unavailable = () => new ApplicationError('AUTHENTICATION_UNAVAILABLE');
   const db = () => {
     if (!options.connection.db || options.connection.readyState !== 1) throw unavailable();
@@ -75,9 +78,7 @@ export function createSessionService(options: {
   };
   async function withCreation<T>(work: (context: CreationContext) => Promise<T>) {
     await ready();
-    const startedAt = monotonicTime();
-    if (!Number.isFinite(startedAt) || startedAt < 0) throw unavailable();
-    const committed = await options.transactions.withTransaction(async (session) => {
+    const committed = await gate.run(async (session, prepare) => {
       let candidate:
         | { facts: CreatedSessionFacts; refresh: ReturnType<typeof prepareInitialRefresh> }
         | undefined;
@@ -142,11 +143,7 @@ export function createSessionService(options: {
               if (activeCount >= options.settings.policies.sessions.maxActive)
                 throw new ApplicationError('SESSION_LIMIT_REACHED');
               const id = new Types.ObjectId();
-              const refresh = prepareInitialRefresh(
-                id.toHexString(),
-                options.settings.refreshKeys,
-                audience,
-              );
+              const refresh = prepare(id.toHexString(), 1, 0);
               const row = sessionRecordSchema.safeParse({
                 _id: id,
                 userId,
@@ -207,34 +204,17 @@ export function createSessionService(options: {
         accepting = false;
       }
       if (creating) throw new ApplicationError('INTERNAL_ERROR');
-      return { value, candidate };
+      return { value: { result: value, facts: candidate?.facts }, pending: candidate?.refresh };
     });
-    if (!committed.candidate) return { value: committed.value, created: undefined };
-    // No caller-accessible signer/finalize API: only the coordinator's confirmed winning result reaches HMAC.
-    const endedAt = monotonicTime();
-    if (
-      !Number.isFinite(endedAt) ||
-      endedAt < startedAt ||
-      endedAt - startedAt > maxIssuanceDelayMs
-    )
-      throw unavailable();
-    const { facts, refresh } = committed.candidate;
-    const key = options.settings.refreshKeys.keys.find((entry) => entry.id === refresh.keyId);
-    if (
-      !key ||
-      options.settings.refreshKeys.activeKeyId !== key.id ||
-      key.lastSignedAt !== undefined ||
-      Buffer.byteLength(key.secret, 'utf8') < 32
-    )
-      throw unavailable();
-    const mac = createHmac('sha256', key.secret)
-      .update(refreshMacInput(refresh.body, audience))
-      .digest('base64url');
     return {
-      value: committed.value,
-      created: { ...facts, refreshToken: `${refresh.body}.${mac}` },
+      value: committed.value.result,
+      created:
+        committed.value.facts && committed.refreshToken
+          ? { ...committed.value.facts, refreshToken: committed.refreshToken }
+          : undefined,
     };
   }
+
   return {
     ready,
     withCreation,

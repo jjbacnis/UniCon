@@ -47,6 +47,37 @@ const keyRingSchema = z
     }),
   );
 
+// Refresh staging is independent of the OTP active/retired derivation lifecycle.
+const refreshKeyRingSchema = z
+  .strictObject({
+    activeKeyId: keyIdSchema,
+    keys: z
+      .array(keySchema.extend({ staged: z.literal(true).optional() }))
+      .min(1)
+      .max(3),
+  })
+  .superRefine((ring, context) => {
+    if (
+      new Set(ring.keys.map((key) => key.id)).size !== ring.keys.length ||
+      !ring.keys.some((key) => key.id === ring.activeKeyId) ||
+      ring.keys.some((key) =>
+        key.id === ring.activeKeyId
+          ? key.lastSignedAt !== undefined || key.staged !== undefined
+          : key.staged
+            ? key.lastSignedAt !== undefined
+            : !key.lastSignedAt,
+      )
+    ) {
+      context.addIssue({ code: 'custom', message: 'Invalid refresh signer/verifier membership' });
+    }
+  })
+  .transform((ring) =>
+    Object.freeze({
+      activeKeyId: ring.activeKeyId,
+      keys: Object.freeze(ring.keys.map((key) => Object.freeze(key))),
+    }),
+  );
+
 function isExactOrigin(value: string): boolean {
   try {
     const url = new URL(value);
@@ -86,7 +117,7 @@ const settingsSchema = z.object({
     .max(128)
     .regex(/^[\x21-\x7e]+$/),
   OTP_KEYS_JSON: keyRingSchema,
-  REFRESH_KEYS_JSON: keyRingSchema.refine((ring) => ring.keys.length <= 3),
+  REFRESH_KEYS_JSON: refreshKeyRingSchema,
   RATE_LIMIT_KEY: secretSchema,
   AUTH_POLICIES_JSON: authenticationPoliciesSchema,
   API_ORIGIN: originSchema,

@@ -96,9 +96,14 @@ const indexes = [
     ttl: false,
   },
 ] as const;
-export async function verifyEmailIndexes(connection: Connection): Promise<void> {
+export async function verifyEmailIndexes(
+  connection: Connection,
+  scope: 'all' | 'events' = 'all',
+): Promise<void> {
   if (!connection.db || connection.readyState !== 1) throw new Error('Email database unavailable');
-  for (const expected of indexes) {
+  for (const expected of indexes.filter(
+    (index) => scope === 'all' || index.collection === securityEventsCollection,
+  )) {
     const actual = (
       await connection.db.collection(expected.collection).listIndexes().toArray()
     ).find((entry) => entry.name === expected.name);

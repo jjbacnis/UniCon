@@ -1,0 +1,108 @@
+/**
+ * Application: UniCon
+ * Developer: 301468504 - Vadim Iskakov
+ * Shares confirmed-commit issuance across creation/rotation, checking the committed current body before MAC.
+ */
+import { createHmac } from 'node:crypto';
+import { performance } from 'node:perf_hooks';
+import { Types, type ClientSession, type Connection } from 'mongoose';
+import type { createRateLimitService } from '../../shared/rate-limit/rate-limit.service';
+import { ApplicationError } from '../../shared/errors';
+import {
+  parseRefreshBody,
+  prepareRefresh,
+  refreshCommitment,
+  refreshMacInput,
+  sameRefreshDigest,
+  type PendingRefresh,
+  type RefreshKeys,
+} from './refresh-credential';
+export function createCredentialCommit(options: {
+  connection: Connection;
+  environment: 'development' | 'test' | 'production';
+  keys: RefreshKeys;
+  audience: string;
+  transactions: Pick<ReturnType<typeof createRateLimitService>, 'withTransaction'>;
+  maxIssuanceDelayMs?: number;
+  testMonotonicClock?: () => number;
+}) {
+  const limit = options.maxIssuanceDelayMs ?? 30000;
+  if (
+    (options.testMonotonicClock && options.environment !== 'test') ||
+    !Number.isInteger(limit) ||
+    limit < 100 ||
+    limit > 60000
+  )
+    throw new ApplicationError('INTERNAL_ERROR');
+  const clock = options.testMonotonicClock ?? (() => performance.now());
+  const unavailable = () => new ApplicationError('AUTHENTICATION_UNAVAILABLE');
+  return {
+    async run<T>(
+      work: (
+        session: ClientSession,
+        prepare: (id: string, epoch: number, generation: number) => PendingRefresh,
+      ) => Promise<{ value: T; pending?: PendingRefresh }>,
+    ) {
+      const startedAt = clock();
+      if (!Number.isFinite(startedAt) || startedAt < 0) throw unavailable();
+      const committed = await options.transactions.withTransaction(async (session) => {
+        const candidates = new WeakSet<PendingRefresh>();
+        const prepare = (id: string, epoch: number, generation: number): PendingRefresh => {
+          const raw = prepareRefresh(id, epoch, generation, options.keys, options.audience);
+          const pending = Object.freeze({
+            ...raw,
+            get digest() {
+              return Buffer.from(raw.digest);
+            },
+          });
+          candidates.add(pending);
+          return pending;
+        };
+        const result = await work(session, prepare);
+        if (result.pending && !candidates.has(result.pending))
+          throw new ApplicationError('INTERNAL_ERROR');
+        return result;
+      });
+      if (!committed.pending) return { value: committed.value, refreshToken: undefined };
+      const pending = committed.pending;
+      const parsed = parseRefreshBody(pending.body);
+      if (
+        !options.connection.db ||
+        !sameRefreshDigest(pending.digest, refreshCommitment(pending.body, options.audience))
+      )
+        throw unavailable();
+      // No caller may turn a prepared-but-uncommitted body into an authenticated historical candidate.
+      const row = await options.connection.db
+        .collection('sessions', { promoteBuffers: true })
+        .findOne(
+          {
+            _id: new Types.ObjectId(parsed.sessionId),
+            credentialVersion: parsed.epoch,
+            currentGeneration: parsed.generation,
+            currentRefreshKeyId: parsed.keyId,
+            currentTokenDigest: pending.digest,
+            revokedAt: null,
+          },
+          { projection: { _id: 1 }, readConcern: { level: 'majority' }, maxTimeMS: 5000 },
+        );
+      const endedAt = clock();
+      const key = options.keys.keys.find((entry) => entry.id === pending.keyId);
+      if (
+        !row ||
+        !Number.isFinite(endedAt) ||
+        endedAt < startedAt ||
+        endedAt - startedAt > limit ||
+        !key ||
+        options.keys.activeKeyId !== key.id ||
+        key.staged ||
+        key.lastSignedAt !== undefined ||
+        Buffer.byteLength(key.secret, 'utf8') < 32
+      )
+        throw unavailable();
+      const mac = createHmac('sha256', key.secret)
+        .update(refreshMacInput(pending.body, options.audience))
+        .digest('base64url');
+      return { value: committed.value, refreshToken: `${pending.body}.${mac}` };
+    },
+  };
+}
