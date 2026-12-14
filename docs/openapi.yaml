@@ -17,6 +17,9 @@
   "implemented": "06B.2 unmounted primitives: exact GCRA, strict rolling/cooldown/UTC quotas, HMAC keys and atomic Mongo bundles. No current endpoint rate enforcement is claimed."
   "integration": "Future handlers use independent outer IP admission and transactional inner/business reservations; mandatory store failure is AUTHENTICATION_UNAVAILABLE 503, denied reservations RATE_LIMIT_EXCEEDED 429 with rounded Retry-After. Unknown commit issues no credentials and never replays business work."
   "prerequisites": "Explicit index readiness, trusted req.ip, stable pseudonym key/policy identity, correct traffic bundles and post-commit effects. See RATE_LIMITING.md."
+"x-otp-lifecycle-foundation":
+  "implemented": "06C.1 internal deterministic OTP slots and transaction-safe lifecycle only. Same-code resend, immutable expiry/attempt continuity, single-use consumption, check-only failed-verification window and 24-hour terminal-slot cleanup. See OTP_CHALLENGES.md."
+  "boundary": "No OTP handlers, delivery, User/Session creation or issuance. All operation statuses below remain planned; legacy password routes remain active."
 "x-deferred-paths":
   "POST /api/users/me/complete-onboarding": "P6; same-Session credential-epoch elevation."
   "PATCH /api/users/me": "P6; legacy PUT/DELETE self removed at P5 cutover."

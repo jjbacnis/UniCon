@@ -27,7 +27,13 @@ export const resendCodeRequestSchema = z.strictObject({
   query: empty,
 });
 export const verifyCodeRequestSchema = z.strictObject({
-  body: z.strictObject({ challengeId: challengeIdSchema, code: z.string().regex(/^[0-9]{6}$/) }),
+  body: z.strictObject({
+    challengeId: challengeIdSchema,
+    code: z
+      .string()
+      .length(6)
+      .regex(/^[0-9]{6}$/),
+  }),
   params: empty,
   query: empty,
 });

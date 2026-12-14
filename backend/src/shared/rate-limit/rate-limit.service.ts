@@ -26,6 +26,7 @@ import {
 export interface ReservationRequest {
   policy: RateLimitPolicy;
   subject: RateLimitSubject;
+  mode?: 'consume' | 'check';
 }
 export interface ReservationContext {
   session: ClientSession;
@@ -69,7 +70,12 @@ export function createRateLimitService(options: {
       throw new ApplicationError('INTERNAL_ERROR');
     const prepared = requests.map((request) => {
       const policy = parsePolicy(request.policy);
-      return { key: keys.key(policy.id, request.subject), policy };
+      if (
+        (request.mode !== undefined && request.mode !== 'consume' && request.mode !== 'check') ||
+        (request.mode === 'check' && policy.algorithm !== 'rolling')
+      )
+        throw new ApplicationError('INTERNAL_ERROR');
+      return { key: keys.key(policy.id, request.subject), policy, mode: request.mode };
     });
     if (new Set(prepared.map((request) => request.key)).size !== prepared.length)
       throw new ApplicationError('INTERNAL_ERROR');
@@ -93,11 +99,7 @@ export function createRateLimitService(options: {
       throw error;
     }
   }
-  async function withReservations<T>(
-    requests: readonly ReservationRequest[],
-    work: (context: ReservationContext) => Promise<T>,
-  ): Promise<T> {
-    const prepared = prepare(requests);
+  async function withTransaction<T>(work: (session: ClientSession) => Promise<T>): Promise<T> {
     await store.ready();
     let session: ClientSession;
     try {
@@ -114,8 +116,7 @@ export function createRateLimitService(options: {
             writeConcern: { w: 'majority' },
             maxCommitTimeMS: settings.maxTimeMs,
           });
-          const reservedAt = await store.reserveInTransaction(session, prepared);
-          const value = await work({ session, reservedAt });
+          const value = await work(session);
           if (!session.inTransaction()) throw new ApplicationError('AUTHENTICATION_UNAVAILABLE');
           commitStarted = true;
           for (let commitAttempt = 0; ; commitAttempt += 1) {
@@ -156,8 +157,19 @@ export function createRateLimitService(options: {
       }
     }
   }
+  async function withReservations<T>(
+    requests: readonly ReservationRequest[],
+    work: (context: ReservationContext) => Promise<T>,
+  ): Promise<T> {
+    const prepared = prepare(requests);
+    return withTransaction(async (session) => {
+      const reservedAt = await store.reserveInTransaction(session, prepared);
+      return work({ session, reservedAt });
+    });
+  }
   return {
     ready: () => store.ready(),
+    withTransaction,
     reserveInTransaction,
     withReservations,
     async reserve(requests: readonly ReservationRequest[]): Promise<ReservationDecision> {

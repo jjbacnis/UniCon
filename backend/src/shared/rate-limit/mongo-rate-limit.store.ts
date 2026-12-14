@@ -26,6 +26,7 @@ import {
 export interface PreparedReservation {
   key: string;
   policy: RateLimitPolicy;
+  mode?: 'consume' | 'check';
 }
 export class RateLimitStorageError extends ApplicationError {
   constructor(readonly retryable: boolean) {
@@ -238,11 +239,20 @@ export class MongoRateLimitStore {
           state = reset;
           fresh = true;
         }
-        const decision = this.evaluate(request.policy, state, nowMs, fresh);
+        const decision = this.evaluate(
+          request.policy,
+          state,
+          nowMs,
+          fresh,
+          request.mode === 'check',
+        );
         const sets: mongoose.mongo.Document = {};
         for (const [field, value] of Object.entries(decision.fields))
           sets[field] = { $cond: ['$admitted', { $literal: value }, '$' + field] };
-        sets.lastObservedAt = { $cond: ['$admitted', { $literal: now }, '$lastObservedAt'] };
+        sets.lastObservedAt =
+          request.mode === 'check'
+            ? '$lastObservedAt'
+            : { $cond: ['$admitted', { $literal: now }, '$lastObservedAt'] };
         sets.cleanupAt = { $cond: ['$admitted', { $literal: decision.cleanupAt }, '$cleanupAt'] };
         const updated = await collection.findOneAndUpdate(
           { _id: state._id, version: state.version, signature },
@@ -277,7 +287,13 @@ export class MongoRateLimitStore {
     }
   }
 
-  private evaluate(policy: RateLimitPolicy, state: RateLimitState, nowMs: number, fresh: boolean) {
+  private evaluate(
+    policy: RateLimitPolicy,
+    state: RateLimitState,
+    nowMs: number,
+    fresh: boolean,
+    checkOnly = false,
+  ) {
     const now = new Date(nowMs);
     let allowed: boolean,
       retryAfterMs = 0,
@@ -344,7 +360,9 @@ export class MongoRateLimitStore {
         };
         allowed = decision.allowed;
         if (decision.allowed) {
-          fields.arrivals = decision.arrivals.map((value) => new Date(value));
+          fields.arrivals = checkOnly
+            ? (state.arrivals ?? [])
+            : decision.arrivals.map((value) => new Date(value));
           horizon = decision.endsAt;
         } else retryAfterMs = decision.retryAfterMs;
         break;
@@ -411,7 +429,9 @@ export class MongoRateLimitStore {
       predicate,
       fields,
       retryAfterMs,
-      cleanupAt: new Date(checkedTime(horizon + this.settings.cleanupGraceMs)),
+      cleanupAt: checkOnly
+        ? state.cleanupAt
+        : new Date(checkedTime(horizon + this.settings.cleanupGraceMs)),
     };
   }
 }

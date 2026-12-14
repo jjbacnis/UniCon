@@ -375,3 +375,23 @@ test('an unlabelled first-key duplicate is explicitly retryable and exposes no r
   );
   assert.equal(aborted, 1);
 });
+
+test('check-only mode is restricted to rolling guards and uses the same canonical key', async (context) => {
+  const { service, calls, handlers } = harness(context);
+  await assert.rejects(
+    service.reserve([{ ...requests[0], mode: 'check' }]),
+    (error) => error.errorCode === 'INTERNAL_ERROR',
+  );
+  assert.equal(calls.reserve, 0);
+  let captured;
+  handlers.reserve = async (_session, prepared) => {
+    captured = prepared;
+    return new Date(base);
+  };
+  const policy = { id: 'check.only', algorithm: 'rolling', limit: 15, windowMs: 3600000 };
+  await service.reserve([{ policy, subject: requests[0].subject, mode: 'check' }]);
+  const checkedKey = captured[0].key;
+  assert.equal(captured[0].mode, 'check');
+  await service.reserve([{ policy, subject: requests[0].subject }]);
+  assert.equal(captured[0].key, checkedKey);
+});

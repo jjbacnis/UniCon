@@ -1,6 +1,6 @@
 # UniCon persistent rate limiting
 
-Status: 06B.2 implements unmounted reservation primitives. Existing password endpoints, User/Institution models and frontend behavior are unchanged. No OTP/email/Session handler uses these primitives until its reviewed integration/cutover iteration. No Redis, worker, queue, runtime dependency or in-memory admission fallback is added.
+Status: 06B.2 implements unmounted reservation primitives. Existing password endpoints, User/Institution models and frontend behavior are unchanged. 06C.1 internal OTP lifecycle composes these primitives; no mounted OTP/email/Session handler uses them before reviewed integration/cutover. No Redis, worker, queue, runtime dependency or in-memory admission fallback is added.
 
 ## Boundaries and policies
 
@@ -12,6 +12,7 @@ Status: 06B.2 implements unmounted reservation primitives. Existing password end
 | service.ready() | Verify the required collection/index metadata; never provision implicitly. Warm before caller-owned transactions |
 | service.reserve(requests) | Own transaction; return allowed + reservedAt only after confirmed commit, or denied + retryAfterSeconds; storage failure throws safe 503 |
 | service.withReservations(requests, callback) | Same transaction for all inner limits and callback writes; callback receives session/reservedAt and may be retried; return callback value only after confirmed commit |
+| service.withTransaction(callback) | Same bounded transaction/commit coordinator without an implicit reservation; callback explicitly composes feature writes/reservations |
 | service.reserveInTransaction(session, requests) | Join a caller-owned transaction, never commit it; denial/failure aborts it and throws. Outer coordinator owns bounded retries/commit uncertainty |
 | ensureRateLimitIndexes(connection) | Explicit guarded collection/TTL setup for later deployment integration and owned tests; not called by app/import/reservation |
 
@@ -58,3 +59,7 @@ Online key rotation/dual-enforcement and a maintenance command to change binding
 Unit tests cover exact/fractional arithmetic, cutoff/refill/UTC boundaries, clock rollback, safe rounding, canonical IP/HMAC separation, bounded retries, same-commit retry and caller abort. Guarded replica-set tests cover first-key races, exactly five accepts among 100 frozen-time requests, strict rolling/counter races, atomic bundle/business rollback, independently spent outer budget, policy/key continuity, delayed cleanup, server time, corrupt/unavailable state and quota headroom. Fresh-process persistence uses a worker that revalidates the parent-owned Docker target and ownership marker before accessing the same database; it never owns cleanup or accepts an arbitrary URI.
 
 No endpoint, password cutover, provider call, actual provisioning, Redis, performance-capacity claim or frontend refresh behavior is introduced. Production integration still needs explicit index readiness, trusted IP wiring, correct policy bundles, business lock ordering and post-commit side effects in their assigned iterations. See [Plan](IMPLEMENTATION_PLAN.md#06b2---persistent-rate-limiting-algorithms-and-storage) for acceptance evidence and remaining scope.
+
+## 06C.1 check-only rolling guard
+
+Reservation requests default to mode consume. Mode check is supported only for strict rolling windows: the same key, policy signature and transactional write fence enforce count < limit, without appending an arrival or resetting existing cleanup/capacity. A fresh check may create empty bounded state; successful checks still advance serialization metadata. Exhausted checks deny exactly as consumption would. GCRA/quota/cooldown check mode is rejected. This permits correct OTP verification to check the failed-verification window atomically against concurrent failures without charging a failed attempt. Wrong OTP consumes the same key. Unit/DB regression tests cover key continuity, unchanged arrivals/cleanup, fence movement, concurrent check/consume and exact window cutoff. The shared withTransaction coordinator preserves bounded retries and ambiguous-commit handling; it adds no external-side-effect permission.

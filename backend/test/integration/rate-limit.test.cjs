@@ -400,3 +400,33 @@ test(
     assert.deepEqual(JSON.parse(result.stdout), { allowed: false, retryAfterSeconds: 1 });
   },
 );
+
+test(
+  'check-only rolling guards keep capacity/cleanup and serialize against concurrent consumption',
+  { timeout: 15000 },
+  async () => {
+    const { service, clock } = fixture();
+    const policy = { id: 'check.rolling', algorithm: 'rolling', limit: 3, windowMs: 1000 };
+    const consume = request(policy),
+      check = { ...consume, mode: 'check' };
+    await service.reserve([consume]);
+    await service.reserve([consume]);
+    const before = await state(policy);
+    for (let index = 0; index < 3; index++)
+      assert.equal((await service.reserve([check])).allowed, true);
+    const after = await state(policy);
+    assert.equal(after._id, before._id);
+    assert.equal(after.signature, before.signature);
+    assert.deepEqual(after.arrivals, before.arrivals);
+    assert.deepEqual(after.cleanupAt, before.cleanupAt);
+    assert.ok(after.version > before.version);
+    const [consumed] = await Promise.all([service.reserve([consume]), service.reserve([check])]);
+    assert.equal(consumed.allowed, true);
+    assert.equal((await state(policy)).arrivals.length, 3);
+    assert.equal((await service.reserve([check])).allowed, false);
+    clock.now += 1000;
+    assert.equal((await service.reserve([check])).allowed, true);
+    assert.equal((await service.reserve([consume])).allowed, true);
+    assert.equal((await state(policy)).arrivals.length, 1);
+  },
+);

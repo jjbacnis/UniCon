@@ -447,21 +447,25 @@ Verification: backend lint/format/typecheck/clean build and 278 database-free te
 
 Verification: backend lint/format/typecheck/clean build and 293 database-free tests pass; 27/27 guarded Docker replica-set scenarios pass. Fifteen new unit tests and twelve new DB scenarios cover fractional/rational boundaries, unlabelled duplicate retries, commit uncertainty without callback replay, strict rolling/cooldown/UTC rollover, exactly five admissions and 95 throttle decisions among 100 concurrent first-key requests at frozen time, bundle/business rollback and retained outer spending, key/policy continuity, TTL-delayed state, actual server time, safe storage/corruption failure and Security quota headroom. A fresh Node worker revalidates Docker target/ownership and observes the persisted exhausted key; it never owns cleanup. Test context now exposes a readiness barrier after existing guarded setup/ownership assignment so limiter index setup cannot race it; safety guards/cleanup are unchanged. Frontend lint/format/build pass with the existing Vite large-chunk advisory; git diff checks pass. No actual development/production collections, provider calls, commit/push or automatic 06C.1 continuation. Package changes only add explicit formatting paths; dependencies/lockfiles/CI and active routes/User/auth configuration remain unchanged. No capacity, deployment readiness or perfect clock-monotonicity claim; integration prerequisites and key-rotation limitations are documented in RATE_LIMITING.md.
 
-### 06C.1 - Deterministic OTP challenge lifecycle
+### 06C.1 - Deterministic OTP challenge lifecycle (implemented; awaiting owner review)
 
 - Objective: enforce same-code resend and single-use state transitions independently of HTTP/email.
 - Scope: challenge slot/model, HMAC derivation/key IDs, guarded lifecycle/resend reservations and challenge attempt/cooldown handling.
 - Dependencies: 06B.1-06B.2; approved D07/D10 transaction interface; no dependency on refresh-state implementation.
-- Files/modules: modules/auth/otp-challenge.{model,service}.ts, otp-code.ts, auth.validation.ts, configuration and tests.
+- Files/modules: modules/auth/otp-challenge.{model,service}.ts, otp-code.ts, otp-auth.validation.ts, shared/rate-limit transaction/check-only extensions and tests; existing injected configuration is reused.
 - Architectural decisions: serialize one current challenge per email; preserve original expiry and attempts on repeat request/resend; commit incorrect-attempt increments separately from success outcomes; reject consumed/locked/expired handles.
 - Implementation tasks: Implement deterministic code derivation, slot replacement/reuse, guarded resend/attempt transitions and explicit expiry/cleanup.
 - Out of scope: mounting endpoints, creating User/Session or sending email.
 - Unit tests: six digits/unbiased rejection sampling, known deterministic vectors, constant-time comparator length guards, old-key handling, all lifecycle/time/resend boundaries.
-- Integration tests: concurrent request-code creates one current handle; concurrent resends reserve at most one at cooldown boundary; five bad attempts lock exactly once; expiry/TTL lag and key-change tests.
+- Integration tests: real unique indexes ready before concurrency; one current handle, bounded resend, exactly five wrong attempts, concurrent correct verification, correct versus fifth failure, resend versus consumption, replacement versus stale snapshot, missing/retired keys, rolling failure budget continuity, expiry/TTL lag and subsequent business-mutation rollback.
 - Acceptance: no plaintext code/digest brute-force exposure; new challenge gets new random handle/code derivation input; same active challenge always regenerates the same code, max three resends.
 - Security: independent key/domain separation, explicit expiry independent of TTL, failed attempt not rolled back by a thrown API error.
 - Commit scope: `feat(auth): implement atomic OTP challenge lifecycle`.
 - DoD: shared baseline plus transaction-outcome contract for later verification integration.
+
+Implementation checkpoint: internal lifecycle only, with no mounted endpoints, delivery, User/Session mutation or credential issuance. One stable pseudonymous email slot is replaced without challenge history; the previous handle becomes invalid. Owner-approved cleanup is max(expiresAt, lockedUntil) + 24 hours; replacement may occur earlier when eligible. Resend derives the same code without extending expiry or resetting attempts. Missing derivation keys fail before failure charging. Correct proof takes the same rolling-key write fence in check-only mode without spending/resetting capacity. Incorrect proof returns a committed rejection outcome; API mapping must happen after commit. Success consumption and an injected business callback share the same transaction and roll back together. Every retry reloads current challenge state. See [OTP lifecycle contracts](OTP_CHALLENGES.md).
+
+Verification: 302/302 backend database-free tests and 40/40 guarded Docker replica-set scenarios pass, including the requested races and both owned/caller-owned business rollback. Backend lint/format/typecheck/build and frontend lint/format/build pass (existing Vite chunk-size advisory). git diff --check passes. No real email or development/production provisioning; legacy User/authentication and limiter policies remain intact. Package script changes only add formatter paths; no dependencies, lockfiles or CI changes. 06C.2 is not started.
 
 ### 06C.2 - Email adapters and delivery reservations
 
