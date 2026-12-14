@@ -26,6 +26,9 @@
 "x-session-creation-foundation":
   "implemented": "06D.1 unmounted Session creation, User serialization fence/hard 20 limit, scope/deadline/cooldown policies and initial body commitment with private post-confirmed-commit signing. See SESSION_CREATION.md."
   "boundary": "No mounted Session/auth handlers, Access JWT middleware, refresh rotation or OTP/User integration. Legacy password/User APIs remain active; P5 HTTP contracts below remain planned."
+"x-access-authorization-foundation":
+  "implemented": "06D.2 unmounted HS256 P5 issuer/strict claims/current Session+User middleware, separate P5 runtime contexts, scope gates and conditional lastActiveAt. Narrow authorization projections exclude refresh/password/profile state. See ACCESS_AUTHORIZATION.md."
+  "boundary": "No active route cutover, Cookie/refresh/OTP handler or P6 completion. Legacy routes still use legacy auth. Historical onboarding expiry limits onboarding scope only; P5 operations below remain planned."
 "x-deferred-paths":
   "POST /api/users/me/complete-onboarding": "P6; same-Session credential-epoch elevation."
   "PATCH /api/users/me": "P6; legacy PUT/DELETE self removed at P5 cutover."

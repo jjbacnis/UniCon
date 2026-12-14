@@ -86,7 +86,6 @@ export function canManageOtherSessions(
     Number.isFinite(now.getTime()) &&
     session.scope === 'full' &&
     session.revokedAt === null &&
-    session.onboardingExpiresAt === null &&
     session.idleExpiresAt > now &&
     session.managementAllowedAt <= now
   );

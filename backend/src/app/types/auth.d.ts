@@ -5,6 +5,8 @@
  */
 
 import type { VerifiedAuthClaims } from '../../modules/auth/auth-claims.validation';
+import type { AccessClaims } from '../../modules/auth/access-token';
+import type { AuthSession } from '../../modules/sessions/sessions.auth-facts';
 import type { CurrentActor } from '../../shared/authorization';
 
 export interface AuthClaims {
@@ -17,6 +19,8 @@ declare global {
     namespace Express {
         interface Request {
             auth?: VerifiedAuthClaims;
+            accessAuth?: AccessClaims;
+            authSession?: AuthSession;
             actor?: CurrentActor;
         }
     }

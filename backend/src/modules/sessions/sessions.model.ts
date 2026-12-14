@@ -59,9 +59,9 @@ export const sessionRecordSchema = z
       value.idleExpiresAt <= value.createdAt ||
       value.lastActiveAt < value.createdAt ||
       value.managementAllowedAt < value.createdAt ||
-      (value.scope === 'full'
-        ? value.onboardingExpiresAt !== null
-        : !value.onboardingExpiresAt || value.idleExpiresAt > value.onboardingExpiresAt) ||
+      (value.onboardingExpiresAt !== null && value.onboardingExpiresAt <= value.createdAt) ||
+      (value.scope === 'onboarding' &&
+        (!value.onboardingExpiresAt || value.idleExpiresAt > value.onboardingExpiresAt)) ||
       (value.revokedAt === null) !== (value.revocationReason === null) ||
       (value.revokedAt && value.revokedAt < value.createdAt)
     )

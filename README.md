@@ -180,3 +180,7 @@ Unmounted transactional email adapters/reservations and shared OTP/New Sign-in/S
 ## 06D.1 implementation checkpoint
 
 Unmounted Session creation now uses a guarded User fence and actual active count to enforce the hard limit of 20, with no eviction or Session TTL. Scope/deadline/cooldown policies and initial hardened-C commitment/post-confirmed-commit signing are implemented; no rotation, JWT middleware or OTP integration is mounted. [Session creation contract](docs/SESSION_CREATION.md) covers first-registration proof, missing identity facts, transaction ownership, counted slots after lost/failed issuance and later phase boundaries. Legacy User/password/qrToken behavior stays active; only a hidden User serialization field is added. No new environment keys or dependencies.
+
+## 06D.2 implementation checkpoint
+
+Unmounted P5 Access JWT/current Session/User authorization is implemented with exact claims, DB permissions, narrow projections and atomic activity updates that do not renew Session expiration. Historical onboarding deadlines constrain only onboarding scope, preserving full Sessions for future P6 transitions. [Access authorization](docs/ACCESS_AUTHORIZATION.md) documents validation/time/error ordering, route scope and race guarantees. Active routes still use legacy auth; cookie/rotation/OTP integration and frontend remain subsequent work. Local checks: 335 database-free and 78 integration passes, both builds; no new dependencies or environment settings.

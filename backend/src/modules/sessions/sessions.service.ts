@@ -133,7 +133,7 @@ export function createSessionService(options: {
                     revokedAt: null,
                     idleExpiresAt: { $gt: locked.observedAt },
                     $or: [
-                      { scope: 'full', onboardingExpiresAt: null },
+                      { scope: 'full' },
                       { scope: 'onboarding', onboardingExpiresAt: { $gt: locked.observedAt } },
                     ],
                   },
