@@ -176,3 +176,7 @@ All 27 screen PNGs and the chat-background PNG were opened during review. SVG so
 ## 06C.2 implementation checkpoint
 
 Unmounted transactional email adapters/reservations and shared OTP/New Sign-in/Security Alert HTML/plain-text templates are implemented against the approved email mockup. Ledger and Security events have 30-day operational retention; native-fetch Resend runs only after confirmed commit, and automated checks use Fake. [Email contracts and sender activation](docs/EMAIL_DELIVERY.md) document new EMAIL_LOGO_URL/EMAIL_HTTP_REQUESTS_PER_SECOND settings, safe failures, independent budgets, crash limitations and local synthetic preview command. No live OTP endpoints, User/Session creation, real messages, provider/DNS provisioning or frontend authentication changes. Interactive visual and real-client smoke acceptance remain pending.
+
+## 06D.1 implementation checkpoint
+
+Unmounted Session creation now uses a guarded User fence and actual active count to enforce the hard limit of 20, with no eviction or Session TTL. Scope/deadline/cooldown policies and initial hardened-C commitment/post-confirmed-commit signing are implemented; no rotation, JWT middleware or OTP integration is mounted. [Session creation contract](docs/SESSION_CREATION.md) covers first-registration proof, missing identity facts, transaction ownership, counted slots after lost/failed issuance and later phase boundaries. Legacy User/password/qrToken behavior stays active; only a hidden User serialization field is added. No new environment keys or dependencies.

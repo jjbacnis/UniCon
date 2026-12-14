@@ -24,6 +24,7 @@ interface UserFields {
     created: Date;
     updated: Date;
     admin: boolean;
+    sessionMutationVersion?: number;
 }
 
 interface UserMethods {
@@ -70,7 +71,8 @@ const UserSchema = new Schema<UserFields, UserModel, UserMethods, {}, UserVirtua
     },
     created: { type: Date, default: Date.now, immutable: true },
     updated: { type: Date, default: Date.now },
-    admin: { type: Boolean, default: false }
+    admin: { type: Boolean, default: false },
+    sessionMutationVersion: { type: Number, default: 0, select: false, min: 0, max: Number.MAX_SAFE_INTEGER - 1, validate: Number.isSafeInteger }
 }, {
     collection: 'users',
     timestamps: false

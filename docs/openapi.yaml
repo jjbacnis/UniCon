@@ -23,6 +23,9 @@
 "x-email-delivery-foundation":
   "implemented": "06C.2 unmounted Fake/native-fetch Resend adapters, transactional budgets/ledger and OTP request/resend orchestration; shared versioned HTML/plain-text templates and durable future Security events. See EMAIL_DELIVERY.md."
   "boundary": "All P5 operations below remain planned/unmounted. No real delivery or User/Session creation; existing legacy authentication stays active. Visual/client smoke and sender activation remain pending."
+"x-session-creation-foundation":
+  "implemented": "06D.1 unmounted Session creation, User serialization fence/hard 20 limit, scope/deadline/cooldown policies and initial body commitment with private post-confirmed-commit signing. See SESSION_CREATION.md."
+  "boundary": "No mounted Session/auth handlers, Access JWT middleware, refresh rotation or OTP/User integration. Legacy password/User APIs remain active; P5 HTTP contracts below remain planned."
 "x-deferred-paths":
   "POST /api/users/me/complete-onboarding": "P6; same-Session credential-epoch elevation."
   "PATCH /api/users/me": "P6; legacy PUT/DELETE self removed at P5 cutover."
