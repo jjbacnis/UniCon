@@ -478,3 +478,73 @@ test('unknown commit retries only commit: confirmed outcome sends once, unresolv
     assert.ok(commits >= 2);
   }
 });
+
+test('OTP request/reuse/resend reserve one complete limiter bundle before slot writes', async (context) => {
+  await reset();
+  const original = rate.reserveInTransaction.bind(rate);
+  const bundles = [];
+  const mock = context.mock.method(rate, 'reserveInTransaction', (session, requests) => {
+    bundles.push(requests.map((request) => request.policy.id));
+    return original(session, requests);
+  });
+  try {
+    const service = make(accepted);
+    const first = await service.request('ordering@college.invalid');
+    assert.equal(bundles.length, 1);
+    assert.equal(bundles[0].length, 8);
+    assert.ok(bundles[0].includes(limits.requestCodeEmail.id));
+    assert.ok(bundles[0].includes(limits.emailHourly.id));
+    assert.ok(bundles[0].includes(limits.otpSendingEmail.id));
+    bundles.length = 0;
+    await service.request('ordering@college.invalid');
+    assert.deepEqual(bundles, [[limits.requestCodeEmail.id]]);
+    bundles.length = 0;
+    clock += 60000;
+    await service.resend(first.challengeId);
+    assert.equal(bundles.length, 1);
+    assert.equal(bundles[0].length, 7);
+  } finally {
+    mock.mock.restore();
+  }
+});
+
+test('expiry between read-only classification and reservation retries without creating an unsent replacement', async (context) => {
+  await reset();
+  const service = make(accepted);
+  const first = await service.request('classification@college.invalid');
+  clock += 599999;
+  const original = rate.reserveInTransaction.bind(rate);
+  let crossed = false;
+  const mock = context.mock.method(rate, 'reserveInTransaction', (session, requests) => {
+    if (!crossed) {
+      crossed = true;
+      clock += 2;
+    }
+    return original(session, requests);
+  });
+  try {
+    const replacement = await service.request('classification@college.invalid');
+    assert.notEqual(replacement.challengeId, first.challengeId);
+    assert.equal(await ledger().countDocuments(), 2);
+    assert.equal((await globalCounter(limits.emailHourly)).count, 2);
+    assert.equal((await globalCounter(limits.otpHourly)).count, 2);
+    assert.equal((await slots().findOne()).challengeId, replacement.challengeId);
+  } finally {
+    mock.mock.restore();
+  }
+});
+
+test('current burst-one provider admission accepts one simultaneous send and fails the other without refunds', async () => {
+  await reset();
+  const fake = createFakeEmailAdapter('test'),
+    service = make(fake.adapter);
+  const outcomes = await Promise.allSettled([
+    service.request('burst-a@college.invalid'),
+    service.request('burst-b@college.invalid'),
+  ]);
+  assert.equal(outcomes.filter((result) => result.status === 'fulfilled').length, 1);
+  assert.equal(fake.messages.size, 1);
+  assert.equal(await ledger().countDocuments({ status: 'accepted' }), 1);
+  assert.equal(await ledger().countDocuments({ status: 'failed', reason: 'admission' }), 1);
+  assert.equal((await globalCounter(limits.emailHourly)).count, 2);
+});

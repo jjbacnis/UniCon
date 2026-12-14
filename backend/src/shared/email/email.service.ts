@@ -86,6 +86,7 @@ export function createEmailService(options: {
     session: ClientSession,
     kind: DeliveryContent['kind'],
     subject: string,
+    additionalRequests: readonly ReservationRequest[] = [],
   ): Promise<Date> {
     requireTransaction(session);
     await ready();
@@ -99,7 +100,11 @@ export function createEmailService(options: {
             { policy: limits.otpSendingEmail, subject: { kind: 'email', value: subject } },
           ]
         : [{ policy: limits.securitySendingUser, subject: { kind: 'user', value: subject } }];
-    return options.rateLimits.reserveInTransaction(session, [...total, ...extra]);
+    return options.rateLimits.reserveInTransaction(session, [
+      ...additionalRequests,
+      ...total,
+      ...extra,
+    ]);
   }
   async function recordInTransaction(
     session: ClientSession,
@@ -146,7 +151,7 @@ export function createEmailService(options: {
     const row = await db()
       .collection<EmailDelivery>(deliveriesCollection)
       .findOneAndUpdate(
-        { _id: id, status: 'reserved' },
+        { _id: id, status: 'reserved', templateVersion },
         [{ $set: { status: 'sending', claimedAt: now ? { $literal: now } : '$$NOW' } }],
         { returnDocument: 'after', maxTimeMS: 5000 },
       );
@@ -179,7 +184,12 @@ export function createEmailService(options: {
         const content = delivery.content;
         const input =
           content.kind === 'otp'
-            ? { kind: 'otp' as const, code: await options.resolveOtpCode(delivery) }
+            ? {
+                kind: 'otp' as const,
+                code: await options.resolveOtpCode(delivery),
+                lifetimeSeconds:
+                  (content.expiresAt.getTime() - content.challengeCreatedAt.getTime()) / 1000,
+              }
             : content;
         const rendered = renderEmail(input, delivery.logoUrl, delivery.templateVersion);
         outcome = await options.adapter

@@ -27,7 +27,7 @@ export function createResendEmailAdapter(options: {
     async send(message: Readonly<EmailMessage>, deliveryId, beforeAttempt) {
       if (!/^[a-f0-9]{24}$/.test(deliveryId)) throw new ApplicationError('INTERNAL_ERROR');
       const body = JSON.stringify({
-        from: `UniCon <${message.from}>`,
+        from: `Unicon <${message.from}>`,
         to: [message.to],
         subject: message.subject,
         html: message.html,

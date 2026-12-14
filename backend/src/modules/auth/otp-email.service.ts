@@ -5,6 +5,7 @@
  */
 import type { Connection, ClientSession } from 'mongoose';
 import type { AuthenticationSettings } from '../../config/authentication';
+import { RateLimitStorageError } from '../../shared/rate-limit/mongo-rate-limit.store';
 import type { createRateLimitService } from '../../shared/rate-limit/rate-limit.service';
 import { createAuthenticationRateLimitPolicies } from '../../shared/rate-limit/rate-limit.policies';
 import { createEmailService } from '../../shared/email/email.service';
@@ -104,15 +105,33 @@ export function createOtpEmailService(options: {
       await email.ready();
       const address = normalizeEmail(input);
       const result = await options.rateLimits.withTransaction(async (session) => {
-        let at = await options.rateLimits.reserveInTransaction(session, [
-          { policy: limits.requestCodeEmail, subject: { kind: 'email', value: address } },
-        ]);
-        const previous = await slots().findOne(
-          { _id: otpSlotId(address, options.settings.rateLimitKey, options.environment) },
-          { session },
-        );
-        const reuse = previous?.state === 'ACTIVE' && previous.expiresAt > at;
-        if (!reuse) at = await email.reserveBudgetsInTransaction(session, 'otp', address);
+        // Read-only classification precedes one globally sorted reservation bundle.
+        const sampled = options.testClock?.();
+        const rows = await slots()
+          .aggregate<OtpChallenge & { observedAt: Date }>(
+            [
+              {
+                $match: {
+                  _id: otpSlotId(address, options.settings.rateLimitKey, options.environment),
+                },
+              },
+              { $set: { observedAt: sampled ? { $literal: sampled } : '$$NOW' } },
+            ],
+            { session, maxTimeMS: 5000 },
+          )
+          .toArray();
+        const previous = rows[0];
+        const reuse =
+          !!previous && previous.state === 'ACTIVE' && previous.expiresAt > previous.observedAt;
+        const requestLimits = [
+          { policy: limits.requestCodeEmail, subject: { kind: 'email' as const, value: address } },
+        ];
+        const at = reuse
+          ? await options.rateLimits.reserveInTransaction(session, requestLimits)
+          : await email.reserveBudgetsInTransaction(session, 'otp', address, requestLimits);
+        const reuseAtReservation =
+          !!previous && previous.state === 'ACTIVE' && previous.expiresAt > at;
+        if (reuse !== reuseAtReservation) throw new RateLimitStorageError(true);
         const challenge = await options.challenges.requestInTransaction(session, address, at);
         if (reuse) return { challenge };
         const slot = await slots().findOne({ challengeId: challenge.challengeId }, { session });
