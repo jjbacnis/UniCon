@@ -511,3 +511,7 @@ Unmounted hardened-C refresh rotation/reuse containment is implemented. [../docs
 ## 06E.2 Step 1 checkpoint (unmounted)
 
 The [common revocation primitive](../docs/SESSION_REVOCATION.md) joins an already User-fenced caller transaction, reads only narrow owned Session facts and guards the three-field logical revoke at current Mongo time. Existing refresh containment now shares it; no logout/cookie resolver, Bearer revocation command, bulk implementation or public handler is added. Terminal records retain original history and expiry. Steps 2–3 require separate approval; legacy auth, dependencies and private environment stay unchanged.
+
+## 06E.2 Step 2 checkpoint (unmounted)
+
+[LOGOUT.md](../docs/LOGOUT.md) documents credential-proven cleanup logout, isolated HTTP adapter and independent active/suspended/deleted cleanup policy. Body absence cannot be bypassed with unsupported Content-Type, duplicate refresh cookies never choose one value, and required storage/clock/facts/commit failures do not clear cookies. Shared bounded coordinator now lives in shared/database; rate-limit behavior remains intact and logout has no rate/email readiness dependency. No new .env keys/dependencies or active route change. Local checks: 357 unit/126 integration passes and both apps' quality/build checks. Owner reports Step 1 remote CI success for c467010; Step 2 remote acceptance is not claimed. Step 3 still needs approval.

@@ -32,6 +32,9 @@
 "x-refresh-rotation-foundation":
   "implemented": "06E.1 unmounted hardened-C rotation, independent IP/inner Session admission, User-to-Session CAS, complete grace ring and targeted revoke with durable Security event. Shared confirmed-commit signing; no history collection. See REFRESH_ROTATION.md."
   "boundary": "All HTTP operations remain planned. No refresh cookie handler/logout/management/OTP integration or legacy cutover. Service errors issue no credentials/cookie instructions; 409 never mutates cookie. Security email is post-commit best effort."
+"x-logout-foundation":
+  "implemented": "06E.2 Step 2 unmounted current-credential cleanup logout and browser adapter. Known active/suspended/deleted facts use a separate cleanup policy; ordinary eligibility stays strict. No refresh budgets, issuance gate or Security/email readiness. See LOGOUT.md."
+  "boundary": "All HTTP paths below remain planned, not mounted. Duplicate refresh cookies are invalid as a whole; physical body absence is enforced independently of Content-Type. Safe outcomes clear only after confirmed resolution; required storage/clock/facts failure or unresolved commit returns 503 without clearing."
 "x-deferred-paths":
   "POST /api/users/me/complete-onboarding": "P6; same-Session credential-epoch elevation."
   "PATCH /api/users/me": "P6; legacy PUT/DELETE self removed at P5 cutover."
@@ -362,7 +365,7 @@
         - "Authentication"
       "x-implementation-status": "planned"
       "summary": "logout (planned, not mounted)"
-      "description": "Strict empty params/query. Required exact trusted Origin and X-UniCon-Client: web. Body MUST be absent, including JSON {}. Idempotent 204; current refresh credential can authorize logout with expired Access JWT. Invalid/consumed credential cannot revoke an arbitrary Session."
+      "description": "Strict empty params/query. Required exact trusted Origin and X-UniCon-Client: web. Body MUST be physically absent, including JSON {} and unsupported-media bodies; no artificial JSON Content-Type is required for an absent body. Idempotent 204 after safe resolution; current refresh proof permits cleanup for active/suspended/deleted required User facts without valid Access JWT. Missing/invalid/duplicate/consumed credential clears without revocation; duplicate cookies never select a value. Required storage/clock/identity failure or unresolved commit returns 503 without clearing. No refresh request budget or compromise alert."
       "parameters":
         - "$ref": "#/components/parameters/Origin"
         - "$ref": "#/components/parameters/Client"
@@ -370,7 +373,7 @@
         - "refreshCookie": []
       "responses":
         "204":
-          "description": "No response body; clear matching refresh cookie with the configured profile."
+          "description": "No response body; clear configured refresh cookie after confirmed revoke or safely established invalid/absent/terminal outcome. Never clear on required storage failure or unresolved commit."
           "headers":
             "X-Request-ID":
               "schema":
