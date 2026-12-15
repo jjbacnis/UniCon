@@ -35,6 +35,10 @@
 "x-logout-foundation":
   "implemented": "06E.2 Step 2 unmounted current-credential cleanup logout and browser adapter. Known active/suspended/deleted facts use a separate cleanup policy; ordinary eligibility stays strict. No refresh budgets, issuance gate or Security/email readiness. See LOGOUT.md."
   "boundary": "All HTTP paths below remain planned, not mounted. Duplicate refresh cookies are invalid as a whole; physical body absence is enforced independently of Content-Type. Safe outcomes clear only after confirmed resolution; required storage/clock/facts failure or unresolved commit returns 503 without clearing."
+"x-session-revocation-commands":
+  "implemented": "06E.2 Step 3 unmounted self/other/revoke-others commands; raw Access crypto plus shared current account/Session/management validators in User-fenced transactions. See SESSION_COMMANDS.md."
+  "atomicity": "Self JWT deadline bound to guarded mutation; other/bulk final caller/JWT revalidation. Bulk sequential in one transaction at a checked complete membership cutoff; expiry no-op allowed, storage/integrity failure rolls back all. No compromise alerts."
+  "cookies": "Browser context permits self clearing only; never gates Bearer authorization. Current MAC/retention/epoch/generation/key/commitment proof inside transaction before self revoke. Other/revoke-others do not read refresh cookie. No clear/success on unresolved commit. All actual HTTP paths remain planned/unmounted."
 "x-deferred-paths":
   "POST /api/users/me/complete-onboarding": "P6; same-Session credential-epoch elevation."
   "PATCH /api/users/me": "P6; legacy PUT/DELETE self removed at P5 cutover."
@@ -538,7 +542,7 @@
         - "Sessions"
       "x-implementation-status": "planned"
       "summary": "revokeSession (P5 contract, not mounted with P5 auth yet)"
-      "description": "Bearer current User/Session required; no nonempty query. Onboarding may read self/list and rename/revoke self only; full scope and managementAllowedAt eligibility are required for other-session management. Unknown/foreign IDs both SESSION_NOT_FOUND. Current-session cookie clearing also observes browser Origin/header policy."
+      "description": "Physically absent body and strict params/query. Cryptographically verified Bearer plus current account/Session/epoch/JWT-time checks in a User-fenced transaction. Self onboarding/full ignores management cooldown and requires no cookie; other targets require full management permissions before lookup. Unknown/foreign both SESSION_NOT_FOUND; owned terminal target is no-op after caller checks. Repeating revoked-current Bearer self request is denied. Browser context only permits self clearing with current authenticated refresh proof; missing/invalid context/cookie cannot block Bearer revoke. Other targets never read/clear refresh cookie."
       "security":
         - "accessBearer": []
       "responses":
@@ -581,7 +585,7 @@
         - "Sessions"
       "x-implementation-status": "planned"
       "summary": "revokeOtherSessions (P5 contract, not mounted with P5 auth yet)"
-      "description": "Bearer current User/Session required; no nonempty query. Onboarding may read self/list and rename/revoke self only; full scope and managementAllowedAt eligibility are required for other-session management. Unknown/foreign IDs both SESSION_NOT_FOUND. Current-session cookie clearing also observes browser Origin/header policy."
+      "description": "Physically absent body, empty params/query and current cryptographically verified Bearer. Full management permission revalidated under User fence. Complete checked active membership at one cutoff, all other revocations sequential in one transaction; current Session preserved. Final caller Session/JWT deadline check before callback success, failure rolls back all. Creation serialized before snapshot is included if active; later creation can survive. No refresh credential read/clearing or compromise alert."
       "security":
         - "accessBearer": []
       "responses":

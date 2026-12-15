@@ -31,6 +31,20 @@ export async function loadSessionAccount(
   const row = await connection.db
     .collection('users')
     .findOne({ _id: userId }, { projection: sessionAccountProjection, maxTimeMS: 5000 });
+  return validateSessionAccount(row, userId, now);
+}
+
+export function validateSessionAccount(
+  row: {
+    _id?: unknown;
+    email?: unknown;
+    status?: unknown;
+    admin?: unknown;
+    onboardingCompletedAt?: unknown;
+  } | null,
+  userId: Types.ObjectId,
+  now: Date,
+) {
   if (!row) throw new ApplicationError('ACCOUNT_UNAVAILABLE');
   const actor = requireActiveAccount({
     id: userId.toHexString(),

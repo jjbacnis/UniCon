@@ -62,6 +62,67 @@ export function applicableSessionDeadline(session: AuthSession): Date {
   if (!session.onboardingExpiresAt) throw new ApplicationError('AUTHENTICATION_UNAVAILABLE');
   return new Date(Math.min(session.idleExpiresAt.getTime(), session.onboardingExpiresAt.getTime()));
 }
+export function parseSessionAuthorization(
+  row: unknown,
+  claims: SessionAccessIdentity,
+): { session: AuthSession; now: Date } {
+  const unavailable = () => new ApplicationError('AUTHENTICATION_UNAVAILABLE');
+  const parsed = authSchema.safeParse(row);
+  if (!parsed.success) throw unavailable();
+  const data = parsed.data,
+    now = data.observedAt;
+  if (
+    data._id.toHexString() !== claims.sid ||
+    data.userId.toHexString() !== claims.sub ||
+    data.scope !== claims.purpose ||
+    data.credentialVersion !== claims.credentialVersion
+  )
+    throw new ApplicationError('ACCESS_TOKEN_INVALID');
+  if (data.revokedAt !== null) throw new ApplicationError('SESSION_REVOKED');
+  if (
+    data.createdAt.getTime() < 0 ||
+    data.createdAt > now ||
+    data.lastActiveAt < data.createdAt ||
+    data.lastActiveAt > now ||
+    data.managementAllowedAt < data.createdAt ||
+    data.idleExpiresAt <= data.createdAt ||
+    (data.onboardingExpiresAt && data.onboardingExpiresAt <= data.createdAt)
+  )
+    throw unavailable();
+  if (
+    data.scope === 'onboarding' &&
+    (!data.onboardingExpiresAt || data.idleExpiresAt > data.onboardingExpiresAt)
+  )
+    throw unavailable();
+  if (
+    data.idleExpiresAt <= now ||
+    (data.scope === 'onboarding' && data.onboardingExpiresAt && data.onboardingExpiresAt <= now)
+  )
+    throw new ApplicationError('SESSION_EXPIRED');
+  return {
+    session: {
+      observedAt: now,
+      id: data._id.toHexString(),
+      userId: data.userId.toHexString(),
+      scope: data.scope,
+      credentialVersion: data.credentialVersion,
+      createdAt: data.createdAt,
+      lastActiveAt: data.lastActiveAt,
+      idleExpiresAt: data.idleExpiresAt,
+      onboardingExpiresAt: data.onboardingExpiresAt,
+      managementAllowedAt: data.managementAllowedAt,
+      revokedAt: data.revokedAt,
+    },
+    now,
+  };
+}
+export function requireSessionAccountScope(
+  session: Pick<AuthSession, 'scope'>,
+  account: { onboardingCompletedAt: Date | null },
+): void {
+  if (session.scope === 'full' && account.onboardingCompletedAt === null)
+    throw new ApplicationError('ONBOARDING_REQUIRED');
+}
 export function createSessionAuthorization(options: {
   connection: Connection;
   environment: 'development' | 'test' | 'production';
@@ -90,59 +151,6 @@ export function createSessionAuthorization(options: {
       });
     await readiness;
   };
-  function parseSession(
-    row: unknown,
-    claims: SessionAccessIdentity,
-  ): { session: AuthSession; now: Date } {
-    const parsed = authSchema.safeParse(row);
-    if (!parsed.success) throw unavailable();
-    const data = parsed.data,
-      now = data.observedAt;
-    if (
-      data._id.toHexString() !== claims.sid ||
-      data.userId.toHexString() !== claims.sub ||
-      data.scope !== claims.purpose ||
-      data.credentialVersion !== claims.credentialVersion
-    )
-      throw new ApplicationError('ACCESS_TOKEN_INVALID');
-    if (data.revokedAt !== null) throw new ApplicationError('SESSION_REVOKED');
-    if (
-      data.createdAt.getTime() < 0 ||
-      data.createdAt > now ||
-      data.lastActiveAt < data.createdAt ||
-      data.lastActiveAt > now ||
-      data.managementAllowedAt < data.createdAt ||
-      data.idleExpiresAt <= data.createdAt ||
-      (data.onboardingExpiresAt && data.onboardingExpiresAt <= data.createdAt)
-    )
-      throw unavailable();
-    if (
-      data.scope === 'onboarding' &&
-      (!data.onboardingExpiresAt || data.idleExpiresAt > data.onboardingExpiresAt)
-    )
-      throw unavailable();
-    if (
-      data.idleExpiresAt <= now ||
-      (data.scope === 'onboarding' && data.onboardingExpiresAt && data.onboardingExpiresAt <= now)
-    )
-      throw new ApplicationError('SESSION_EXPIRED');
-    return {
-      session: {
-        observedAt: now,
-        id: data._id.toHexString(),
-        userId: data.userId.toHexString(),
-        scope: data.scope,
-        credentialVersion: data.credentialVersion,
-        createdAt: data.createdAt,
-        lastActiveAt: data.lastActiveAt,
-        idleExpiresAt: data.idleExpiresAt,
-        onboardingExpiresAt: data.onboardingExpiresAt,
-        managementAllowedAt: data.managementAllowedAt,
-        revokedAt: data.revokedAt,
-      },
-      now,
-    };
-  }
   async function readSession(claims: SessionAccessIdentity) {
     const sampledAt = options.testClock?.();
     const rows = await collection()
@@ -156,7 +164,7 @@ export function createSessionAuthorization(options: {
       )
       .toArray();
     if (!rows[0]) throw new ApplicationError('SESSION_EXPIRED');
-    return parseSession(rows[0], claims);
+    return parseSessionAuthorization(rows[0], claims);
   }
   const safely = async <T>(work: () => Promise<T>) => {
     try {
@@ -177,8 +185,7 @@ export function createSessionAuthorization(options: {
           new Types.ObjectId(claims.sub),
           loaded.now,
         );
-        if (loaded.session.scope === 'full' && account.onboardingCompletedAt === null)
-          throw new ApplicationError('ONBOARDING_REQUIRED');
+        requireSessionAccountScope(loaded.session, account);
         return { ...loaded, actor: account.actor };
       });
     },

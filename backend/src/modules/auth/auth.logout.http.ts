@@ -37,7 +37,7 @@ export function readLogoutCredential(
 }
 
 // Check the actual stream too: parsers skip unsupported Content-Type and leave req.body undefined.
-const requireAbsentBody: RequestHandler = (req, _res, next) => {
+export const requireAbsentBody: RequestHandler = (req, _res, next) => {
   const lengths = req.rawHeaders.filter(
     (_value, index) => index % 2 === 0 && req.rawHeaders[index].toLowerCase() === 'content-length',
   ).length;

@@ -1,6 +1,6 @@
 # Credential-proven cleanup logout — 06E.2 Step 2
 
-Status: implemented, unmounted, awaiting review. Owner accepted Step 1 and reports successful remote CI for c467010; no run ID was supplied, so this records owner-reported acceptance without independent remote verification. The root application still uses legacy authentication and does not mount POST /api/auth/logout. Only isolated test composition mounts the new adapter. Bearer self/other/revoke-others commands are Step 3 and remain unimplemented.
+Status: implemented, unmounted, awaiting review. Owner accepted Step 1 and reports successful remote CI for c467010; no run ID was supplied, so this records owner-reported acceptance without independent remote verification. The root application still uses legacy authentication and does not mount POST /api/auth/logout. Only isolated test composition mounts the new adapter. Bearer self/other/revoke-others commands are now separately implemented unmounted in SESSION_COMMANDS.md (Step 3).
 
 ## Modules and composition
 
@@ -67,3 +67,5 @@ Owner reports code review and all three remote CI jobs successful for 4caf49c; f
 Before each logout, current full authorization and persisted deadline checks prove that Session is active. At cutoff−1ms and exact inclusive cutoff, assert persisted revokedAt at the tested instant, reason logout and one mutationVersion increment. At cutoff+1ms, assert the entire persisted Session is unchanged. When time crosses from −1ms to +1ms after initial authentication but before transactional proof, assert unchanged Session AND committed User-fence increment; there is no reliance on verificationKey call counts or HTTP 204 alone. Production lifetime/key lifecycle/protocol and application source are unchanged. No implementation defect was found.
 
 Amendment checks: full guarded integration suite 129/129, backend build/lint/typecheck/scoped format and git diff --check pass. Unchanged unit/frontend suites were not rerun for this test-only amendment; earlier evidence remains historical. Step 3 has not started; no commit/push or public route changes.
+
+06E.2 Step 3 update: owner finally accepted Step 2 and reports remote CI fully green for 82f846d. Separate Bearer revocation commands are now implemented unmounted in SESSION_COMMANDS.md. They reuse shared ordinary authorization (not cleanup policy), allow self without cookie/browser context and permit clearing only for trusted context plus current matching proof; other/bulk never read refresh credentials. Logout remains idempotent with its separate 204+invalid-cookie clearing contract. Main routing/legacy auth are unchanged; 06E.3 remains deferred.

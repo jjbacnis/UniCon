@@ -50,6 +50,7 @@ interface RevocationOptions {
   observedAt: Date;
   environment: 'development' | 'test' | 'production';
   testClock?: () => Date;
+  authorizationDeadline?: Date;
   expected?: { credentialVersion: number; mutationVersion: number };
 }
 export type SessionRevocationOutcome =
@@ -72,6 +73,7 @@ export async function revokeSessionInTransaction(
     !reasonSchema.safeParse(options.reason).success ||
     !['development', 'test', 'production'].includes(options.environment) ||
     !validTime(options.observedAt) ||
+    (options.authorizationDeadline !== undefined && !validTime(options.authorizationDeadline)) ||
     (options.testClock !== undefined &&
       (options.environment !== 'test' || typeof options.testClock !== 'function')) ||
     (options.expected &&
@@ -130,6 +132,8 @@ export async function revokeSessionInTransaction(
     (row.scope === 'onboarding' && row.onboardingExpiresAt && row.onboardingExpiresAt <= now)
   )
     return { kind: 'expired' };
+  if (options.authorizationDeadline && options.authorizationDeadline <= now)
+    throw new RateLimitStorageError(true);
   if (row.mutationVersion >= Number.MAX_SAFE_INTEGER - 1) throw unavailable();
   const at = timeExpression();
   const updated = await collection.findOneAndUpdate(
@@ -144,6 +148,7 @@ export async function revokeSessionInTransaction(
         $and: [
           { $gte: [at, now] },
           { $gt: ['$idleExpiresAt', at] },
+          ...(options.authorizationDeadline ? [{ $gt: [options.authorizationDeadline, at] }] : []),
           ...(row.scope === 'onboarding' ? [{ $gt: ['$onboardingExpiresAt', at] }] : []),
         ],
       },
@@ -176,7 +181,10 @@ export async function revokeSessionInTransaction(
 
 // Preserve 06E.1: an unexpected terminal/missing target retries the whole containment transaction.
 export async function revokeCompromisedSession(
-  options: Omit<RevocationOptions, 'reason' | 'userId' | 'sessionId' | 'expected'> & {
+  options: Omit<
+    RevocationOptions,
+    'reason' | 'userId' | 'sessionId' | 'expected' | 'authorizationDeadline'
+  > & {
     row: Pick<SessionRecord, '_id' | 'userId' | 'credentialVersion' | 'mutationVersion'>;
   },
 ): Promise<Date> {

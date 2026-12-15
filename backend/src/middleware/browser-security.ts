@@ -30,6 +30,14 @@ function originIsTrusted(req: Request, origins: ReadonlySet<string>): boolean {
   return origin !== undefined && origins.has(origin);
 }
 
+/** Cookie-clearing permission only; never an authorization gate for Bearer commands. */
+export function isBrowserAuthenticationContext(req: Request, settings: BrowserSettings): boolean {
+  return (
+    originIsTrusted(req, new Set(settings.origins)) &&
+    singleHeader(req, 'x-unicon-client') === 'web'
+  );
+}
+
 export function createBrowserCors(settings: BrowserSettings): RequestHandler {
   const origins = new Set(settings.origins);
   const headers = new Set(allowedHeaders.map((header) => header.toLowerCase()));
