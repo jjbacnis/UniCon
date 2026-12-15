@@ -523,3 +523,7 @@ The [common revocation primitive](../docs/SESSION_REVOCATION.md) joins an alread
 ## 06E.3 — Session list/name foundation (unmounted)
 
 [SESSION_MANAGEMENT.md](../docs/SESSION_MANAGEMENT.md) documents the implemented read-only snapshot list, exact DTOs and User-fenced name-only mutation. GET/PATCH compose with the existing unmounted revocation router in private test harnesses; they use shared current account/Session/JWT authorization and never read refresh cookies or require browser context. The main API remains legacy. Explicit formatting scripts include the new files; dependencies and lockfiles are unchanged. Full local evidence is recorded in the implementation plan, with no new remote CI claim or 06F.1 work.
+
+## 06F.1 — OTP request/resend admission (unmounted)
+
+[OTP_REQUESTS.md](../docs/OTP_REQUESTS.md) documents implemented otp-request.service.ts/otp-request.http.ts: independent trusted-IP admission followed by unchanged OtpEmailService orchestration, strict browser-auth/JSON contracts and exact ChallengeDTO responses. Only private test harnesses mount request/resend; main routes, User model, legacy authentication and frontend remain unchanged. Current provider burst one and all budgets are preserved. No real email, implicit resend/refund, queue/worker or 06F.2 verification/User/Session composition is included.

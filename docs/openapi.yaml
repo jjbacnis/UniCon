@@ -168,6 +168,11 @@
   "implemented": "06E.3 unmounted GET/PATCH Session handlers, exact DTOs, read-only consistent snapshot list and User-fenced name-only mutation. See SESSION_MANAGEMENT.md."
   "consistency": "List uses one DB-time cutoff without fence/activity writes; activeCount equals sessions.length, current ID must be present, hard-limit violation fails closed without truncation. Sort createdAt DESC, _id DESC. Rename observes actual DB mutation time and final caller authorization; no success before confirmed commit."
   "boundary": "No public mount, refresh cookie read/write, browser-context requirement, raw UA/IP/fingerprint or frontend change. Existing DELETE/revoke-others remain unmounted with their separate cookie-clearing rules."
+"x-otp-request-admission-foundation":
+  "implemented": "06F.1 unmounted request/resend application wrapper and browser-auth HTTP adapters. Existing OtpEmailService owns all inner challenge/email transactions; the wrapper adds independently committed IP admission only. See OTP_REQUESTS.md."
+  "precedence": "Browser/syntax checks, canonical trusted Express req.ip, confirmed outer IP admission, then existing inner orchestration and post-commit delivery. Accepted IP admission survives downstream errors; inner reservations roll back together. No User lookup or registrationEnabled gate before proof."
+  "delivery": "Active request returns original metadata without sending. Failed/unknown delivery retains challenge/budgets; recovery is an allowed metadata request then deliberate resend, never automatic. Provider HTTP average/burst policies remain unchanged (burst one); provider admission failure is safe delivery 503. Unresolved commit never initiates a send."
+  "boundary": "Parent CORS/preflight and explicit proxy trust required; no root mount, verify-code/User/Session creation, credentials/cookies, queue/worker, refund, User schema, legacy or frontend change."
 "paths":
   "/api/auth/request-code":
     "post":
@@ -176,7 +181,7 @@
         - "Authentication"
       "x-implementation-status": "planned"
       "summary": "requestCode (planned, not mounted)"
-      "description": "Strict empty params/query. Required exact trusted Origin and X-UniCon-Client: web. Account-neutral. Repeat active challenge returns original metadata without implicit resend/reset."
+      "description": "Unmounted 06F.1 adapter. Strict empty params/query, bounded application/json, exact trusted Origin and X-UniCon-Client: web before any IP reservation. Independent trusted req.ip GCRA precedes existing transactional email/challenge/sending reservations; accepted IP remains charged on downstream error. No User lookup or registrationEnabled pre-proof gate. Active request returns original metadata without send/reset. Confirmed commit precedes delivery; failed/unknown delivery is safe 503 with retained budgets and no automatic resend. Recovery uses an allowed active metadata request then deliberate resend. No cookies/credentials."
       "parameters":
         - "$ref": "#/components/parameters/Origin"
         - "$ref": "#/components/parameters/Client"
@@ -201,6 +206,12 @@
           "$ref": "#/components/responses/Error400"
         "403":
           "$ref": "#/components/responses/Error403"
+        "413":
+          "description": "Bounded JSON payload exceeded; safe PAYLOAD_TOO_LARGE with no IP reservation."
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/Error"
         "415":
           "$ref": "#/components/responses/Error415"
         "429":
@@ -222,7 +233,7 @@
         - "Authentication"
       "x-implementation-status": "planned"
       "summary": "resendCode (planned, not mounted)"
-      "description": "Strict empty params/query. Required exact trusted Origin and X-UniCon-Client: web. Same OTP, original expiry and attempts; reserve a new logical delivery attempt."
+      "description": "Unmounted 06F.1 adapter. Strict empty params/query, bounded application/json, exact trusted Origin and X-UniCon-Client: web, then independent trusted req.ip admission. Existing OtpEmailService resolves handle and reserves sending budgets before lifecycle checks; earlier quota errors may precede lock/cooldown/expiry. One transaction reserves a distinct logical delivery and resend mutation; same OTP, original expiry and attempts. Send only after confirmed commit. No User lookup, cookies, credentials, automatic retry/resend or budget compensation."
       "parameters":
         - "$ref": "#/components/parameters/Origin"
         - "$ref": "#/components/parameters/Client"
@@ -249,6 +260,12 @@
           "$ref": "#/components/responses/Error403"
         "410":
           "$ref": "#/components/responses/Error410"
+        "413":
+          "description": "Bounded JSON payload exceeded; safe PAYLOAD_TOO_LARGE with no IP reservation."
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/Error"
         "415":
           "$ref": "#/components/responses/Error415"
         "429":
