@@ -1,7 +1,7 @@
 /**
  * Application: UniCon
  * Developer: 301468504 - Vadim Iskakov
- * Proves serialized Session creation and the post-confirmed-commit signing gate in an owned replica set.
+ * Proves fenced Session creation/revocation and confirmed-commit outcomes in an owned replica set.
  */
 const assert = require('node:assert/strict');
 const { before, test } = require('node:test');
@@ -616,4 +616,255 @@ test('concurrent registration candidates cannot obtain two first-registration Se
   assert.equal(successes[0].value.created.isNewAccount, true);
   assert.equal(await users().countDocuments(), 1);
   assert.equal(await sessions().countDocuments(), 1);
+});
+
+const { revokeSessionInTransaction } = require('../../dist/modules/sessions/session-revocation');
+const { securityEventsCollection } = require('../../dist/shared/email/email-delivery.model');
+const revokeOptions = (user, id, session, overrides = {}) => ({
+  connection: mongoose.connection,
+  session,
+  userId: user._id,
+  sessionId: new mongoose.Types.ObjectId(id),
+  reason: 'userRevoked',
+  environment: 'test',
+  observedAt: new Date(clock),
+  testClock: () => new Date(clock),
+  ...overrides,
+});
+test('common revocation changes only three fields for full/onboarding and retained historical onboarding deadlines', async () => {
+  for (const kind of ['full', 'onboarding', 'historical']) {
+    await reset();
+    const user = await existing(kind !== 'onboarding');
+    const created = await fixture().create(input(user));
+    const id = new mongoose.Types.ObjectId(created.id);
+    if (kind === 'historical') {
+      await sessions().updateOne(
+        { _id: id },
+        { $set: { onboardingExpiresAt: new Date(epoch + 86400000) } },
+      );
+      clock += 2 * 86400000;
+    } else clock += 1000;
+    const before = await sessions().findOne({ _id: id });
+    const result = await fencedMutation(user, (session) =>
+      revokeSessionInTransaction(revokeOptions(user, created.id, session)),
+    );
+    const after = await sessions().findOne({ _id: id });
+    assert.equal(result.kind, 'revoked');
+    assert.equal(after.revokedAt.getTime(), clock);
+    assert.equal(after.revocationReason, 'userRevoked');
+    assert.equal(after.mutationVersion, before.mutationVersion + 1);
+    for (const key of ['revokedAt', 'revocationReason', 'mutationVersion']) {
+      delete before[key];
+      delete after[key];
+    }
+    assert.deepEqual(after, before);
+    assert.equal(await db().collection(securityEventsCollection).countDocuments(), 0);
+    assert.equal(await sessions().countDocuments(), 1);
+  }
+});
+test('repeat revocation preserves first history; expired targets are unchanged and unknown/foreign are identical', async () => {
+  await reset();
+  const user = await existing(),
+    other = await existing();
+  const created = await fixture().create(input(user)),
+    foreign = await fixture().create(input(other));
+  const id = new mongoose.Types.ObjectId(created.id);
+  await fencedMutation(user, (session) =>
+    revokeSessionInTransaction(revokeOptions(user, id, session, { reason: 'logout' })),
+  );
+  const first = await sessions().findOne({ _id: id });
+  clock += 1000;
+  const result = await fencedMutation(user, (session) =>
+    revokeSessionInTransaction(revokeOptions(user, id, session)),
+  );
+  assert.equal(result.kind, 'alreadyRevoked');
+  assert.equal(result.revokedAt.getTime(), first.revokedAt.getTime());
+  assert.deepEqual(await sessions().findOne({ _id: id }), first);
+  const absent = await fencedMutation(user, (session) =>
+    revokeSessionInTransaction(revokeOptions(user, new mongoose.Types.ObjectId(), session)),
+  );
+  const foreignResult = await fencedMutation(user, (session) =>
+    revokeSessionInTransaction(revokeOptions(user, foreign.id, session)),
+  );
+  assert.deepEqual(absent, { kind: 'notFound' });
+  assert.deepEqual(foreignResult, absent);
+  assert.equal(
+    (await sessions().findOne({ _id: new mongoose.Types.ObjectId(foreign.id) })).revokedAt,
+    null,
+  );
+  const expires = await fixture().create(input(user));
+  const before = await sessions().findOne({ _id: new mongoose.Types.ObjectId(expires.id) });
+  clock = before.idleExpiresAt.getTime();
+  assert.deepEqual(
+    await fencedMutation(user, (session) =>
+      revokeSessionInTransaction(revokeOptions(user, expires.id, session)),
+    ),
+    { kind: 'expired' },
+  );
+  assert.deepEqual(await sessions().findOne({ _id: before._id }), before);
+});
+test('concurrent fenced primitive revocations choose one first reason/date/version increment', async () => {
+  await reset();
+  const user = await existing();
+  const created = await fixture().create(input(user));
+  const outcomes = await Promise.all(
+    ['logout', 'userRevoked'].map((reason) =>
+      fencedMutation(user, async (session) => ({
+        reason,
+        outcome: await revokeSessionInTransaction(
+          revokeOptions(user, created.id, session, { reason }),
+        ),
+      })),
+    ),
+  );
+  const winner = outcomes.find((result) => result.outcome.kind === 'revoked');
+  assert.equal(outcomes.filter((result) => result.outcome.kind === 'revoked').length, 1);
+  assert.equal(outcomes.filter((result) => result.outcome.kind === 'alreadyRevoked').length, 1);
+  const row = await sessions().findOne({ _id: new mongoose.Types.ObjectId(created.id) });
+  assert.equal(row.revocationReason, winner.reason);
+  assert.equal(row.mutationVersion, 2);
+});
+test('subsequent business failure rolls back common revocation, User fence and caller writes together', async () => {
+  await reset();
+  const user = await existing();
+  const created = await fixture().create(input(user));
+  const before = await sessions().findOne({ _id: new mongoose.Types.ObjectId(created.id) });
+  const fence = (await users().findOne({ _id: user._id })).sessionMutationVersion;
+  await assert.rejects(
+    fencedMutation(user, async (session) => {
+      assert.equal(
+        (await revokeSessionInTransaction(revokeOptions(user, created.id, session))).kind,
+        'revoked',
+      );
+      await db().collection('_session_business_probe').insertOne({ synthetic: true }, { session });
+      throw new Error('synthetic subsequent business rollback');
+    }),
+  );
+  assert.deepEqual(await sessions().findOne({ _id: before._id }), before);
+  assert.equal((await users().findOne({ _id: user._id })).sessionMutationVersion, fence);
+  assert.equal(await db().collection('_session_business_probe').countDocuments(), 0);
+});
+test('unknown revocation commit retries commit only; unresolved successful commit returns failure rather than terminal success', async (context) => {
+  const nativeStart = mongoose.connection.startSession.bind(mongoose.connection);
+  for (const unresolved of [false, true]) {
+    await reset();
+    const user = await existing();
+    const created = await fixture().create(input(user));
+    let workCalls = 0,
+      commits = 0;
+    const hook = context.mock.method(mongoose.connection, 'startSession', async (...args) => {
+      const session = await nativeStart(...args),
+        commit = session.commitTransaction.bind(session);
+      session.commitTransaction = async () => {
+        await commit();
+        if (unresolved || ++commits === 1) throw transient('UnknownTransactionCommitResult');
+      };
+      return session;
+    });
+    try {
+      const operation = fencedMutation(user, async (session) => {
+        workCalls++;
+        return revokeSessionInTransaction(revokeOptions(user, created.id, session));
+      });
+      if (unresolved)
+        await assert.rejects(
+          operation,
+          (error) => error.errorCode === 'AUTHENTICATION_UNAVAILABLE',
+        );
+      else assert.equal((await operation).kind, 'revoked');
+      assert.equal(workCalls, 1);
+      const row = await sessions().findOne({ _id: new mongoose.Types.ObjectId(created.id) });
+      assert.ok(row.revokedAt);
+      assert.equal(row.mutationVersion, 2);
+    } finally {
+      hook.mock.restore();
+    }
+  }
+});
+test('expiry at the actual guarded revocation write retries to a terminal no-op without shortening onboarding lifetime', async () => {
+  await reset();
+  const user = await existing(false);
+  const created = await fixture().create(input(user));
+  const before = await sessions().findOne({ _id: new mongoose.Types.ObjectId(created.id) });
+  let samples = 0;
+  const result = await fencedMutation(user, (session) =>
+    revokeSessionInTransaction(
+      revokeOptions(user, created.id, session, {
+        testClock: () => {
+          if (++samples === 2) clock = before.onboardingExpiresAt.getTime();
+          return new Date(clock);
+        },
+      }),
+    ),
+  );
+  assert.equal(result.kind, 'expired');
+  assert.ok(samples >= 3);
+  assert.deepEqual(await sessions().findOne({ _id: before._id }), before);
+});
+test('concurrent activity/name changes survive revocation retry with no full-record overwrite', async (context) => {
+  await reset();
+  const user = await existing();
+  const created = await fixture().create(input(user));
+  const id = new mongoose.Types.ObjectId(created.id);
+  clock += 1000;
+  const native = mongoose.mongo.Collection.prototype.findOneAndUpdate;
+  let injected = false;
+  const hook = context.mock.method(
+    mongoose.mongo.Collection.prototype,
+    'findOneAndUpdate',
+    async function (...args) {
+      if (!injected && this.collectionName === 'sessions' && Array.isArray(args[1])) {
+        injected = true;
+        await sessions().updateOne(
+          { _id: id },
+          { $set: { lastActiveAt: new Date(clock), name: 'Concurrent synthetic name' } },
+        );
+      }
+      return native.apply(this, args);
+    },
+  );
+  try {
+    assert.equal(
+      (
+        await fencedMutation(user, (session) =>
+          revokeSessionInTransaction(revokeOptions(user, id, session)),
+        )
+      ).kind,
+      'revoked',
+    );
+  } finally {
+    hook.mock.restore();
+  }
+  const row = await sessions().findOne({ _id: id });
+  assert.equal(injected, true);
+  assert.equal(row.name, 'Concurrent synthetic name');
+  assert.equal(row.lastActiveAt.getTime(), clock);
+  assert.equal(row.mutationVersion, 2);
+});
+test('common revocation uses real MongoDB time without any injected test clock', async () => {
+  await reset();
+  const probe = await existing();
+  const [sample] = await users()
+    .aggregate([{ $match: { _id: probe._id } }, { $project: { _id: 0, time: '$$NOW' } }])
+    .toArray();
+  clock = sample.time.getTime();
+  const user = await existing();
+  const created = await fixture().create(input(user));
+  const result = await rate.withTransaction(async (session) => {
+    const locked = await lockUserForSessionMutation({
+      connection: mongoose.connection,
+      session,
+      userId: user._id,
+      environment: 'test',
+    });
+    return revokeSessionInTransaction(
+      revokeOptions(user, created.id, session, {
+        observedAt: locked.observedAt,
+        testClock: undefined,
+      }),
+    );
+  });
+  assert.equal(result.kind, 'revoked');
+  assert.ok(result.revokedAt >= sample.time);
+  assert.ok(result.revokedAt < new Date(sample.time.getTime() + 60000));
 });

@@ -204,13 +204,14 @@ export function createRefreshService(options: {
         if (classification === 'conflict')
           return { value: { kind: 'rejected', code: 'REFRESH_CONFLICT' } };
         if (classification === 'reuse') {
-          const revokedAt = await revokeCompromisedSession(
-            options.connection,
+          const revokedAt = await revokeCompromisedSession({
+            connection: options.connection,
             session,
             row,
-            now,
-            options.testClock?.(),
-          );
+            observedAt: now,
+            environment: options.environment,
+            testClock: options.testClock,
+          });
           const eventId = await events.record(session, {
             userId: row.userId.toHexString(),
             sessionId: row._id.toHexString(),

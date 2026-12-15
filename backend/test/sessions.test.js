@@ -272,3 +272,143 @@ test('Session construction is import-safe and rejects test clocks outside test m
   );
   assert.throws(() => createSessionService({ ...options, maxIssuanceDelayMs: Infinity }));
 });
+
+function revocationHarness(patch = {}) {
+  const {
+    revokeSessionInTransaction,
+    sessionRevocationProjection,
+  } = require('../dist/modules/sessions/session-revocation');
+  const full = { ...record(), ...patch, observedAt: now };
+  const facts = Object.fromEntries(
+    [...Object.keys(sessionRevocationProjection), 'observedAt'].map((key) => [key, full[key]]),
+  );
+  const calls = [];
+  const collection = {
+    aggregate(pipeline, options) {
+      calls.push({ pipeline, options });
+      return { toArray: async () => [facts] };
+    },
+    async findOneAndUpdate(filter, update, options) {
+      calls.push({ filter, update, options });
+      return { _id: full._id, revokedAt: now };
+    },
+  };
+  const options = {
+    connection: { readyState: 1, db: { collection: () => collection } },
+    session: { inTransaction: () => true },
+    userId: full.userId,
+    sessionId: full._id,
+    reason: 'userRevoked',
+    environment: 'test',
+    observedAt: now,
+    testClock: () => now,
+  };
+  return {
+    revoke: (overrides = {}) => revokeSessionInTransaction({ ...options, ...overrides }),
+    options,
+    collection,
+    full,
+    facts,
+    calls,
+  };
+}
+test('revocation primitive requires caller transaction, known reason and test-only clock before any I/O', async () => {
+  const harness = revocationHarness();
+  for (const overrides of [
+    { session: { inTransaction: () => false } },
+    { reason: 'untrusted' },
+    { environment: 'production' },
+    { observedAt: new Date(NaN) },
+    { sessionId: '000000000000000000000001' },
+    { expected: { credentialVersion: 0, mutationVersion: 1 } },
+  ])
+    await assert.rejects(
+      harness.revoke(overrides),
+      (error) => error.errorCode === 'INTERNAL_ERROR',
+    );
+  assert.equal(harness.calls.length, 0);
+});
+test('revocation reads only narrow owned facts and CAS changes exactly three fields at actual DB mutation time', async () => {
+  const { sessionRevocationProjection } = require('../dist/modules/sessions/session-revocation');
+  const harness = revocationHarness();
+  const result = await harness.revoke({ environment: 'production', testClock: undefined });
+  assert.equal(result.kind, 'revoked');
+  const [read, write] = harness.calls;
+  assert.deepEqual(
+    Object.keys(sessionRevocationProjection).sort(),
+    [
+      '_id',
+      'userId',
+      'scope',
+      'credentialVersion',
+      'mutationVersion',
+      'createdAt',
+      'idleExpiresAt',
+      'onboardingExpiresAt',
+      'revokedAt',
+      'revocationReason',
+    ].sort(),
+  );
+  assert.deepEqual(read.pipeline[0].$match, { _id: harness.full._id, userId: harness.full.userId });
+  assert.equal(read.pipeline[2].$set.observedAt, '$$NOW');
+  assert.deepEqual(
+    Object.keys(write.update[0].$set).sort(),
+    ['revokedAt', 'revocationReason', 'mutationVersion'].sort(),
+  );
+  assert.equal(write.update[0].$set.revokedAt, '$$NOW');
+  assert.equal(write.filter.credentialVersion, 1);
+  assert.equal(write.filter.mutationVersion, 1);
+  assert.equal(write.filter.scope, 'full');
+  assert.deepEqual(write.filter.$expr.$and[0], { $gte: ['$$NOW', now] });
+  assert.deepEqual(write.filter.$expr.$and[1], { $gt: ['$idleExpiresAt', '$$NOW'] });
+  assert.equal(write.options.session, harness.options.session);
+  assert.deepEqual(write.options.projection, { _id: 1, revokedAt: 1 });
+});
+test('owned terminal revocation is a no-op while corrupt facts/time fail closed without writes', async () => {
+  const revoked = revocationHarness({ revokedAt: now, revocationReason: 'logout' });
+  assert.equal((await revoked.revoke()).kind, 'alreadyRevoked');
+  assert.equal(revoked.calls.length, 1);
+  const expired = revocationHarness();
+  expired.facts.idleExpiresAt = new Date(now.getTime() + 1);
+  expired.facts.createdAt = new Date(now.getTime() - 1000);
+  expired.facts.observedAt = new Date(now.getTime() + 1);
+  assert.equal((await expired.revoke()).kind, 'expired');
+  assert.equal(expired.calls.length, 1);
+  for (const patch of [
+    { observedAt: new Date(now.getTime() - 1) },
+    { revokedAt: now, revocationReason: null },
+    { mutationVersion: Number.MAX_SAFE_INTEGER },
+    { observedAt: new Date(NaN) },
+  ]) {
+    const harness = revocationHarness();
+    Object.assign(harness.facts, patch);
+    await assert.rejects(
+      harness.revoke(),
+      (error) => error.errorCode === 'AUTHENTICATION_UNAVAILABLE',
+    );
+    assert.equal(harness.calls.length, 1);
+  }
+});
+test('predicate/epoch loss remains retryable; storage errors propagate rather than become terminal success', async () => {
+  const harness = revocationHarness();
+  await assert.rejects(
+    harness.revoke({ expected: { credentialVersion: 2, mutationVersion: 1 } }),
+    (error) => error.retryable === true,
+  );
+  harness.collection.findOneAndUpdate = async () => null;
+  await assert.rejects(harness.revoke(), (error) => error.retryable === true);
+  const storageError = new Error('synthetic storage failure');
+  harness.collection.findOneAndUpdate = async () => {
+    throw storageError;
+  };
+  await assert.rejects(harness.revoke(), (error) => error === storageError);
+});
+test('compromise adapter refuses terminal no-op so revoke and Security event cannot commit a false containment', async () => {
+  const { revokeCompromisedSession } = require('../dist/modules/sessions/session-revocation');
+  const harness = revocationHarness({ revokedAt: now, revocationReason: 'logout' });
+  await assert.rejects(
+    revokeCompromisedSession({ ...harness.options, row: harness.full }),
+    (error) => error.retryable === true,
+  );
+  assert.equal(harness.calls.length, 1);
+});

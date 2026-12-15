@@ -507,3 +507,7 @@ Verification: backend 335/335 database-free tests and 78/78 guarded DB scenarios
 ## 06E.1 implementation checkpoint
 
 Unmounted hardened-C refresh rotation/reuse containment is implemented. [../docs/REFRESH_ROTATION.md](../docs/REFRESH_ROTATION.md) defines bounded Session state, one-successor transactions, individually timed grace, shared confirmed-commit signing, retained-key migration and accepted limitations. Event persistence is independent of transport readiness; compromise revocation/event commit atomically and mail is best effort afterward. All live routes remain legacy; no refresh/logout/cookie handler, OTP integration or frontend change. No new dependency/collection/environment variable; refresh-specific staged key entries are supported. Local checks: 343 unit and 96 guarded integration passes, backend lint/format/typecheck/build and frontend lint/format/build; existing Vite advisory remains. No real email/provisioning/commit/push.
+
+## 06E.2 Step 1 checkpoint (unmounted)
+
+The [common revocation primitive](../docs/SESSION_REVOCATION.md) joins an already User-fenced caller transaction, reads only narrow owned Session facts and guards the three-field logical revoke at current Mongo time. Existing refresh containment now shares it; no logout/cookie resolver, Bearer revocation command, bulk implementation or public handler is added. Terminal records retain original history and expiry. Steps 2–3 require separate approval; legacy auth, dependencies and private environment stay unchanged.

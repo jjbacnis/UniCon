@@ -609,15 +609,21 @@ test('revocation/suspension committed between snapshot admission and User fence 
                 { $set: { status: 'suspended' } },
                 { session },
               );
-            else
-              await sessions().updateOne(
-                { _id: fixture.id },
-                {
-                  $set: { revokedAt: new Date(clock), revocationReason: 'syntheticRace' },
-                  $inc: { mutationVersion: 1 },
-                },
-                { session },
-              );
+            else {
+              const {
+                revokeSessionInTransaction,
+              } = require('../../dist/modules/sessions/session-revocation');
+              await revokeSessionInTransaction({
+                connection: mongoose.connection,
+                session,
+                userId: fixture.user._id,
+                sessionId: fixture.id,
+                reason: 'userRevoked',
+                observedAt: new Date(clock),
+                environment: 'test',
+                testClock: () => new Date(clock),
+              });
+            }
           });
         }
         return native.apply(this, args);
@@ -1039,20 +1045,32 @@ test('post-commit revocation/suspension/scope/epoch changes observed after major
                 { $set: { status: 'suspended' } },
                 { session },
               );
-            else
+            else if (change === 'revoked') {
+              const {
+                revokeSessionInTransaction,
+              } = require('../../dist/modules/sessions/session-revocation');
+              await revokeSessionInTransaction({
+                connection: mongoose.connection,
+                session,
+                userId: fixture.user._id,
+                sessionId: fixture.id,
+                reason: 'userRevoked',
+                observedAt: new Date(clock),
+                environment: 'test',
+                testClock: () => new Date(clock),
+              });
+            } else
               await sessions().updateOne(
                 { _id: fixture.id },
                 {
                   $set:
-                    change === 'revoked'
-                      ? { revokedAt: new Date(clock), revocationReason: 'syntheticRace' }
-                      : change === 'epoch'
-                        ? { credentialVersion: 2 }
-                        : {
-                            scope: 'onboarding',
-                            onboardingExpiresAt: new Date(epoch + 86400000),
-                            idleExpiresAt: new Date(epoch + 86400000),
-                          },
+                    change === 'epoch'
+                      ? { credentialVersion: 2 }
+                      : {
+                          scope: 'onboarding',
+                          onboardingExpiresAt: new Date(epoch + 86400000),
+                          idleExpiresAt: new Date(epoch + 86400000),
+                        },
                   $inc: { mutationVersion: 1 },
                 },
                 { session },
