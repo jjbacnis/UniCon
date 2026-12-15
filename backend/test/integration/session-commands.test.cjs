@@ -825,16 +825,13 @@ test('Bearer self revoke remains generation-independent across both concurrent r
       },
     );
     try {
-      if (order === 'refreshFirst')
-        assert.equal(
-          (
-            await request(entry, entry.created.id, {
-              headers: { ...browser, cookie: `unicon-refresh-dev=${entry.created.refreshToken}` },
-            })
-          ).status,
-          204,
-        );
-      else
+      if (order === 'refreshFirst') {
+        const response = await request(entry, entry.created.id, {
+          headers: { ...browser, cookie: `unicon-refresh-dev=${entry.created.refreshToken}` },
+        });
+        assert.equal(response.status, 204);
+        assert.equal(response.headers.get('set-cookie'), null);
+      } else
         await assert.rejects(
           refresh.refresh(entry.created.refreshToken, '192.0.2.31'),
           (error) => error.errorCode === 'SESSION_REVOKED',
@@ -905,4 +902,90 @@ test('transactional command authorization and self guarded deadline use real Mon
   assert.equal(response.status, 204);
   assert.ok((await load(entry)).revokedAt >= now);
   assert.equal((await load(entry)).revocationReason, 'userRevoked');
+});
+
+test('DB observations include actual mutation time and terminal reads across targets and final caller revalidation without testClock', async (context) => {
+  for (const phase of ['betweenTargets', 'singleFinal', 'bulkFinal', 'terminalFinal']) {
+    await reset();
+    const { createDatabaseClock } = require('../../dist/shared/database/database-clock');
+    const now = await createDatabaseClock({
+      connection: mongoose.connection,
+      environment: 'test',
+    }).sample();
+    clock = now.getTime() - 2 * 86400000;
+    const user = await makeUser(),
+      created = await create(user),
+      first = await create(user);
+    if (phase === 'betweenTargets') await create(user);
+    if (phase === 'terminalFinal')
+      await sessions().updateOne(
+        { _id: new mongoose.Types.ObjectId(first.id) },
+        { $set: { revokedAt: new Date(clock + 1000), revocationReason: 'logout' } },
+      );
+    // Keep JWT iat before every synthetic observation. Production deadlines and key policy are unchanged.
+    clock = now.getTime() - 10000;
+    const entry = { user, created, accessToken: await access(user, created) };
+    service = commands({ testClock: undefined });
+    const before = await sessions().find({ userId: user._id }).sort({ _id: 1 }).toArray();
+    const beforeFence = (await users().findOne({ _id: user._id })).sessionMutationVersion;
+    const aggregate = mongoose.mongo.Collection.prototype.aggregate;
+    const mutate = mongoose.mongo.Collection.prototype.findOneAndUpdate;
+    let writes = 0,
+      targetReads = 0;
+    const readHook = context.mock.method(
+      mongoose.mongo.Collection.prototype,
+      'aggregate',
+      function (pipeline, ...args) {
+        if (['users', 'sessions'].includes(this.collectionName)) {
+          const observation = pipeline.find((stage) => stage.$set?.observedAt);
+          if (observation) {
+            // Exercise production DB-result observation, not injected testClock callbacks.
+            assert.equal(observation.$set.observedAt, '$$NOW');
+            const terminalRead =
+              phase === 'terminalFinal' && pipeline[0].$match?._id?.toHexString() === first.id;
+            if (this.collectionName === 'sessions' && pipeline[0].$match?.userId) targetReads++;
+            pipeline = pipeline.map((stage) =>
+              stage === observation
+                ? { $set: { observedAt: terminalRead ? '$$NOW' : { $subtract: ['$$NOW', 2000] } } }
+                : stage,
+            );
+          }
+        }
+        return aggregate.call(this, pipeline, ...args);
+      },
+    );
+    const writeHook = context.mock.method(
+      mongoose.mongo.Collection.prototype,
+      'findOneAndUpdate',
+      async function (...args) {
+        const result = await mutate.apply(this, args);
+        if (this.collectionName === 'sessions' && result) {
+          // Untouched mutation pipeline: actual timestamp is real MongoDB $$NOW.
+          assert.equal(args[1][0].$set.revokedAt, '$$NOW');
+          assert.ok(result.revokedAt >= now);
+          writes++;
+        }
+        return result;
+      },
+    );
+    try {
+      await rejected(
+        await request(
+          entry,
+          phase === 'singleFinal' || phase === 'terminalFinal' ? first.id : undefined,
+        ),
+        'AUTHENTICATION_UNAVAILABLE',
+      );
+    } finally {
+      readHook.mock.restore();
+      writeHook.mock.restore();
+    }
+    assert.equal(writes, phase === 'terminalFinal' ? 0 : 1);
+    assert.equal(targetReads, phase === 'betweenTargets' ? 2 : 1);
+    assert.deepEqual(
+      await sessions().find({ userId: user._id }).sort({ _id: 1 }).toArray(),
+      before,
+    );
+    assert.equal((await users().findOne({ _id: user._id })).sessionMutationVersion, beforeFence);
+  }
 });

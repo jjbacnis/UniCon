@@ -730,6 +730,12 @@ Verification: 363/363 database-free and 153/153 full guarded integration scenari
 
 Suggested commit: `feat(sessions): implement authorized bearer revocation commands`.
 
+#### 06E.2 Step 3 post-review DB-time amendment
+
+Owner reviewed 9cb4580 and accepted the architecture, transactional authorization, bulk atomicity, cookie handling and scope, subject to this closure amendment. The common revocation helper now propagates validated DB read observations (including terminal outcomes) and actual mutation timestamps into the command-wide monotonic guard. Subsequent bulk targets receive its latest trusted time, while membership retains its original cutoff. Final caller revalidation shares the same guard; detectable rollback aborts every provisional write and returns no cookie instruction. Authorization/lifecycle policies are unchanged.
+
+Regression coverage disables testClock and offsets actual DB read expressions while leaving mutation $$NOW untouched; it proves persisted Session/User-fence rollback between targets and before final single/bulk caller validation, including terminal-read observations. Rotation-first concurrent refresh/self-revoke explicitly asserts no Set-Cookie for the consumed submitted credential. All previous regressions remain: 363/363 unit and 154/154 full guarded integration tests, backend lint/format/typecheck/build and git diff --check pass locally. No new remote CI claim, public mount or 06E.3 work. Suggested commit: `fix(sessions): propagate revocation database time observations`.
+
 ### 06E.3 - Session management queries and naming
 
 - Objective: finish reviewable backend management behavior without frontend UI.

@@ -50,6 +50,8 @@ interface RevocationOptions {
   observedAt: Date;
   environment: 'development' | 'test' | 'production';
   testClock?: () => Date;
+  // Propagate validated read/write DB samples to a caller's transaction-wide rollback guard.
+  observeTime?: (now: Date) => void;
   authorizationDeadline?: Date;
   expected?: { credentialVersion: number; mutationVersion: number };
 }
@@ -120,6 +122,7 @@ export async function revokeSessionInTransaction(
     (row.revokedAt && (row.revokedAt < row.createdAt || row.revokedAt > now))
   )
     throw unavailable();
+  options.observeTime?.(now);
   if (
     options.expected &&
     (row.credentialVersion !== options.expected.credentialVersion ||
@@ -176,6 +179,7 @@ export async function revokeSessionInTransaction(
     updated.revokedAt < now
   )
     throw unavailable();
+  options.observeTime?.(updated.revokedAt);
   return { kind: 'revoked', revokedAt: updated.revokedAt };
 }
 

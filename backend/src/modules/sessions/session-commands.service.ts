@@ -189,6 +189,7 @@ export function createSessionCommands(options: {
             sessionId: new Types.ObjectId(targetId),
             reason: 'userRevoked',
             observedAt: current.now,
+            observeTime: observe,
             environment: options.environment,
             testClock: testClock ? () => observe(testClock()) : undefined,
             authorizationDeadline: self ? new Date(claims.exp * 1000) : undefined,
@@ -228,7 +229,8 @@ export function createSessionCommands(options: {
             userId: locked.user._id,
             sessionId: row._id,
             reason: 'revokeOthers',
-            observedAt: current.now,
+            observedAt: new Date(lastObserved),
+            observeTime: observe,
             environment: options.environment,
             testClock: testClock ? () => observe(testClock()) : undefined,
           });
