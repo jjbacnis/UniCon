@@ -310,8 +310,12 @@ test('malformed, bad-MAC, unknown-key and retention-expired credentials do not q
   }
   assert.equal((await load(fixture)).revokedAt, null);
 });
-test('inclusive verifier retention boundary and transaction recheck never permit expired-key revocation', async (context) => {
-  await reset();
+// Deliberately synthetic: create a current old-key credential AFTER its configured lastSignedAt.
+// A correctly operated key rollout would never issue it here. This isolates verifier retention
+// from Session expiry; the normal creation helper still enforces the unchanged 30-day idle policy.
+async function syntheticActiveRetiredKeyFixture() {
+  const cutoff = epoch + 35 * 86400000;
+  clock = cutoff - 86400000;
   const fixture = await pair();
   const keys = {
     activeKeyId: 'new',
@@ -320,37 +324,96 @@ test('inclusive verifier retention boundary and transaction recheck never permit
       { id: 'new', secret: 'synthetic-new-refresh-key-bbbbbbbbbbbbbbbbbbbbbbbbbbbb' },
     ],
   };
-  const original = protocol.verificationKey;
-  let rechecks = 0;
-  const hook = context.mock.method(protocol, 'verificationKey', (...args) => {
-    rechecks++;
-    return original(...args);
+  return { fixture, cutoff, keys };
+}
+async function assertRetentionFixtureActive(fixture, cutoff) {
+  const before = await load(fixture);
+  assert.equal(before.scope, 'full');
+  assert.equal(before.revokedAt, null);
+  assert.equal(before.revocationReason, null);
+  assert.equal(before.currentGeneration, 0);
+  assert.equal(before.currentRefreshKeyId, settings.refreshKeys.activeKeyId);
+  assert.equal(
+    before.idleExpiresAt.getTime() - before.createdAt.getTime(),
+    settings.policies.sessions.fullIdleSeconds * 1000,
+  );
+  assert.ok(before.idleExpiresAt.getTime() > cutoff + 1);
+  const auth = createSessionAuthorization({
+    connection: mongoose.connection,
+    environment: 'test',
+    activityUpdateSeconds: 300,
+    testClock: () => new Date(clock),
   });
-  try {
-    clock = epoch + 35 * 86400000;
+  await auth.load({
+    sub: fixture.user._id.toHexString(),
+    sid: fixture.created.id,
+    purpose: 'full',
+    credentialVersion: 1,
+  });
+  return before;
+}
+for (const offset of [-1, 0]) {
+  test(`synthetic active old-key Session is revoked at verifier cutoff ${offset === -1 ? '-1ms' : 'exactly'}`, async () => {
+    await reset();
+    const { fixture, cutoff, keys } = await syntheticActiveRetiredKeyFixture();
+    clock = cutoff + offset;
+    const before = await assertRetentionFixtureActive(fixture, cutoff);
     currentService = logout({ keys });
-    assert.equal((await request(fixture.token)).status, 204);
-    assert.equal(rechecks, 1); // Exact cutoff is still recognized inside the fenced transaction.
-    const before = (await users().findOne({ _id: fixture.user._id })).sessionMutationVersion;
-    clock--;
-    let calls = 0;
-    currentService = logout({
-      keys,
-      testClock: () => {
-        if (++calls === 3) clock += 2;
-        return new Date(clock);
-      },
-    });
-    assert.equal((await request(fixture.token)).status, 204);
-    assert.equal(rechecks, 2);
-    assert.equal(
-      (await users().findOne({ _id: fixture.user._id })).sessionMutationVersion,
-      before + 1,
-    );
-    assert.equal((await load(fixture)).revokedAt, null);
-  } finally {
-    hook.mock.restore();
-  }
+    const response = await request(fixture.token);
+    assert.equal(response.status, 204);
+    assert.ok(response.headers.get('set-cookie'));
+    const persisted = await load(fixture);
+    assert.equal(persisted.revokedAt.getTime(), cutoff + offset);
+    assert.equal(persisted.revocationReason, 'logout');
+    assert.equal(persisted.mutationVersion, before.mutationVersion + 1);
+    assert.deepEqual(persisted.currentTokenDigest, before.currentTokenDigest);
+    assert.deepEqual(persisted.idleExpiresAt, before.idleExpiresAt);
+  });
+}
+test('synthetic active old-key Session remains unrevoked at verifier cutoff +1ms', async () => {
+  await reset();
+  const { fixture, cutoff, keys } = await syntheticActiveRetiredKeyFixture();
+  clock = cutoff + 1;
+  const before = await assertRetentionFixtureActive(fixture, cutoff);
+  currentService = logout({ keys });
+  const response = await request(fixture.token);
+  assert.equal(response.status, 204);
+  assert.ok(response.headers.get('set-cookie'));
+  assert.deepEqual(await load(fixture), before);
+});
+test('synthetic active old-key Session remains unrevoked when cutoff is crossed after initial authentication but before transactional proof', async () => {
+  await reset();
+  const { fixture, cutoff, keys } = await syntheticActiveRetiredKeyFixture();
+  clock = cutoff - 1;
+  const before = await assertRetentionFixtureActive(fixture, cutoff);
+  const userVersion = (await users().findOne({ _id: fixture.user._id })).sessionMutationVersion;
+  let transactionEntered = false;
+  currentService = logout({
+    keys,
+    transactions: {
+      withTransaction: (work) =>
+        transactions.withTransaction(async (session) => {
+          // This callback is reached only after initial MAC/retention authentication.
+          if (!transactionEntered) {
+            assert.equal(clock, cutoff - 1);
+            clock = cutoff + 1;
+            transactionEntered = true;
+          }
+          return work(session);
+        }),
+    },
+  });
+  const response = await request(fixture.token);
+  assert.equal(response.status, 204);
+  assert.ok(response.headers.get('set-cookie'));
+  assert.equal(transactionEntered, true);
+  assert.equal(clock, cutoff + 1);
+  assert.deepEqual(await load(fixture), before);
+  // The fenced rejection committed; it was not hidden by an aborted or skipped transaction.
+  assert.equal(
+    (await users().findOne({ _id: fixture.user._id })).sessionMutationVersion,
+    userVersion + 1,
+  );
 });
 test('clock rollback at locator, fenced reread or guarded mutation fails closed without clearing', async () => {
   for (const rollbackAt of [2, 4, 6]) {

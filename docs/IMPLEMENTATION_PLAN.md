@@ -704,6 +704,14 @@ Test unit/parser/policy/import/error boundaries and real replica-set+HTTP cases:
 
 Local verification: 357/357 database-free tests and 126/126 guarded integration scenarios; backend lint/format/typecheck/build and frontend lint/format/build, git diff --check pass (existing Vite advisory). New tests exercise current/full/onboarding cleanup across active/suspended/deleted; ordinary eligibility remains strict; malformed/orphan facts; no target query before MAC/retention proof; inclusive/crossed cutoff; clock rollback; duplicate cookies and raw unsupported-media body bypasses; no infrastructure/budget/event dependency; actual MongoDB clock; repeat/concurrent logout; rollback/ambiguous commit without clearing and both barrier-injected refresh/logout orders. Legacy router still returns 404 for the planned logout endpoint. These are local results, not a new remote CI claim. Stop before Step 3; no commit/push automatically. Suggested commit: `feat(auth): implement credential-proven logout`.
 
+#### 06E.2 Step 2 verifier-retention acceptance amendment
+
+Owner reports completed code review and all three remote CI jobs successful for 4caf49c; no run ID supplied, so remote acceptance is owner-reported. Final Step 2 acceptance awaits this test-coverage amendment. The previous cutoff test used an already expired 30-day Session at the 35-day verifier boundary, which did not isolate retention's effect on revocation.
+
+Replace it with four explicitly synthetic active-Session cases: cutoff−1ms and exact cutoff persist logout revokedAt/reason and one mutationVersion increment; cutoff+1ms and crossing cutoff after initial authentication but before transactional proof leave the entire Session document unchanged. The crossing case additionally proves a confirmed fenced no-op through the persisted User serialization version. Every fixture passes current full authorization before logout and retains the normal 30-day idle lifetime beyond all tested instants. Its intentionally late old-key issuance is not a valid production rollout; this artificial state isolates verifier enforcement without changing lifetimes/key lifecycle/protocol. No verificationKey call-count assertion substitutes for persisted state.
+
+Local verification: 129/129 full guarded integration scenarios, including all four new cases, pass; backend build/lint/typecheck/scoped formatting and git diff --check pass. Application source, policies, dependencies and frontend are unchanged; unchanged database-free/frontend suites were not rerun for this integration-test-only amendment. No implementation defect was found. Step 3, commit/push and deployment remain outside this amendment. Suggested commit: `test(auth): isolate verifier retention revocation boundaries`.
+
 ### 06E.3 - Session management queries and naming
 
 - Objective: finish reviewable backend management behavior without frontend UI.
