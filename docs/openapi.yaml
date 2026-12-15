@@ -164,6 +164,10 @@
   - "name": "Authentication"
   - "name": "Sessions"
   - "name": "Users"
+"x-session-management-foundation":
+  "implemented": "06E.3 unmounted GET/PATCH Session handlers, exact DTOs, read-only consistent snapshot list and User-fenced name-only mutation. See SESSION_MANAGEMENT.md."
+  "consistency": "List uses one DB-time cutoff without fence/activity writes; activeCount equals sessions.length, current ID must be present, hard-limit violation fails closed without truncation. Sort createdAt DESC, _id DESC. Rename observes actual DB mutation time and final caller authorization; no success before confirmed commit."
+  "boundary": "No public mount, refresh cookie read/write, browser-context requirement, raw UA/IP/fingerprint or frontend change. Existing DELETE/revoke-others remain unmounted with their separate cookie-clearing rules."
 "paths":
   "/api/auth/request-code":
     "post":
@@ -450,7 +454,7 @@
         - "Sessions"
       "x-implementation-status": "planned"
       "summary": "listSessions (P5 contract, not mounted with P5 auth yet)"
-      "description": "Bearer current User/Session required; no nonempty query. Onboarding may read self/list and rename/revoke self only; full scope and managementAllowedAt eligibility are required for other-session management. Unknown/foreign IDs both SESSION_NOT_FOUND. Current-session cookie clearing also observes browser Origin/header policy."
+      "description": "Physically absent body, empty params/query and cryptographically verified Bearer. Read-only consistent snapshot with one DB-time cutoff for current account/Session/epoch/JWT authorization, active membership/count and management flags. No User fence/activity writes. activeCount equals sessions.length and currentSessionId is present; hard-limit/integrity failures fail closed without truncation. Sort createdAt DESC, _id DESC. No refresh cookie or browser context required."
       "security":
         - "accessBearer": []
       "responses":
@@ -490,7 +494,7 @@
         - "Sessions"
       "x-implementation-status": "planned"
       "summary": "renameSession (P5 contract, not mounted with P5 auth yet)"
-      "description": "Bearer current User/Session required; no nonempty query. Onboarding may read self/list and rename/revoke self only; full scope and managementAllowedAt eligibility are required for other-session management. Unknown/foreign IDs both SESSION_NOT_FOUND. Current-session cookie clearing also observes browser Origin/header policy."
+      "description": "Strict application/json body containing only name; trim, 1..50 characters with no controls, or null reset. Current active account/Session/epoch/JWT authorization in a User-fenced transaction; self onboarding/full ignores cooldown, other targets require full management permission before lookup. Unknown/foreign/terminal targets all SESSION_NOT_FOUND. Name-only literal update with guarded DB write-time expiry, monotonic observations and final caller authorization; identical name is successful 200. No refresh cookie or browser context required; confirmed commit precedes success."
       "security":
         - "accessBearer": []
       "responses":
@@ -779,7 +783,10 @@
           "type":
             - "string"
             - "null"
+          "minLength": 1
           "maxLength": 50
+          "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+          "description": "Trim surrounding whitespace; reject empty/control-character names. Null resets the name."
     "SessionData":
       "type": "object"
       "additionalProperties": false
@@ -798,11 +805,18 @@
           "type":
             - "string"
             - "null"
+          "minLength": 1
           "maxLength": 50
+          "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+          "description": "Trim surrounding whitespace; reject empty/control-character names. Null resets the name."
         "browser":
           "type": "string"
+          "minLength": 1
+          "maxLength": 80
         "os":
           "type": "string"
+          "minLength": 1
+          "maxLength": 80
         "createdAt":
           "type": "string"
           "format": "date-time"

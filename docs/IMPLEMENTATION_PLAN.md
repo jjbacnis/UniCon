@@ -752,6 +752,26 @@ Regression coverage disables testClock and offsets actual DB read expressions wh
 - Commit scope: `feat(sessions): define authorized session management API handlers`.
 - DoD: shared baseline plus list/command permission matrix; handlers tested on private test composition.
 
+#### 06E.3 approved three-step execution plan
+
+Owner finally accepted 06E.2 and reports all three remote CI jobs successful for 8d86b39 (run ID not supplied). Implement these three sequential parts, preserving previous regressions; stop before 06F.1. No public mount, legacy/frontend change, provisioning, new UA dependency, automatic commit or push.
+
+1. **Read-only list and exact DTO.** Cryptographically verify Access JWT, then use a read-only consistent snapshot with one DB-time cutoff for current account/Session/epoch/JWT authorization, active membership, count and management permissions. Do not increment the User fence or touch activity. Require activeCount = sessions.length, current ID membership, and configured hard limit without truncation. Sort createdAt DESC, _id DESC as deterministic tie-breaker. Return the existing OpenAPI SessionDTO and list envelope only, with narrow projections and shared validators/canManageOtherSessions.
+2. **Transactional rename.** Strict existing name constraints (trim, nonempty, max 50, no controls; null reset), caller authorization and other-management checks before owner-constrained target lookup. Unknown/foreign/terminal targets all SESSION_NOT_FOUND. Use User-fenced transaction, guarded write-time expiry, propagated trusted production DB observations and final caller/JWT authorization. Write name only, never interpret a name as a MongoDB expression. Same-name requests succeed even if modifiedCount is zero. Preserve every unrelated field and confirmed/ambiguous commit behavior.
+3. **Unmounted HTTP and acceptance.** Strict GET/PATCH params/query/body; physically absent GET body, JSON-only bounded PATCH, existing success/data envelopes and private/no-store. Neither operation reads refresh cookies or requires browser context. Reuse existing composition and Bearer validation; retain DELETE/revoke-others semantics. Add unit/isolated replica-set/HTTP/concurrency/rollback tests, update OpenAPI and canonical documentation, and run full backend suites/quality/build plus frontend quality/build. No raw UA, IP, fingerprint, metadata dependency or P13 UI.
+
+Suggested commit: `feat(sessions): define authorized session management API handlers`.
+
+#### 06E.3 implementation checkpoint — awaiting review
+
+All three approved parts are implemented unmounted; [SESSION_MANAGEMENT.md](SESSION_MANAGEMENT.md) is the canonical contract. sessions.management.service.ts provides the read-only snapshot list and User-fenced name-only rename using existing account/Session validators, canManageOtherSessions and bounded coordinator. sessions.dto.ts constructs exact OpenAPI DTOs; shared name/metadata shapes are reused. Listing uses one DB cutoff with no User/activity write, complete checked count/current membership/hard limit and createdAt DESC/_id DESC ordering. Rename uses owner-constrained uniform terminal/unknown/foreign 404 after permissions, literal names, matched-row success for unchanged values, actual write-time expiry/observation and final caller authorization; no credential or unrelated Session field changes.
+
+sessions.management.http.ts provides strict GET/PATCH test-only composition alongside unchanged DELETE/revoke-others behavior. The strict Bearer reader was extracted unchanged for reuse; no refresh cookie/browser-context dependency exists for GET/PATCH. OpenAPI, backend README, stable agent instructions and architecture are updated. package.json changes only existing formatting file lists; no dependency/lockfile/CI modification. Root routing, legacy auth and frontend are untouched.
+
+Local acceptance: 368/368 database-free tests, 171/171 full guarded isolated replica-set scenarios; backend lint/format/typecheck/build, frontend lint/format/build and git diff --check pass. Existing Vite chunk-size advisory remains. New coverage includes read-only consistency under concurrent writes, one cutoff/no fence write, exact DTOs/sorting and 20/21 bounds, malformed/count/current membership failures, first-registration synthetic P6 elevation, name validation/literal/identical/null inputs, authorization/terminal precedence, guarded target/final caller expiry, both fenced refresh/revoke orderings, account/epoch changes, concurrent activity, storage rollback, confirmed/ambiguous commits, production-equivalent time rollback without testClock and private HTTP composition. Existing 06E.1/06E.2 regressions remain green. Only synthetic run-owned DBs and Fake/mocked delivery are used; no provisioning, live email or production operations. These are local results, not remote CI acceptance of this change.
+
+Stop before 06F.1; no public mount, frontend work, commit or push. Suggested commit: `feat(sessions): define authorized session management API handlers`.
+
 ### 06F.1 - Request/resend admission orchestration
 
 - Objective: combine challenge, rate and delivery reservations into protected handlers.

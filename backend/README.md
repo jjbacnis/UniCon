@@ -519,3 +519,7 @@ The [common revocation primitive](../docs/SESSION_REVOCATION.md) joins an alread
 ## 06E.2 Step 3 checkpoint (unmounted)
 
 [SESSION_COMMANDS.md](../docs/SESSION_COMMANDS.md) defines self/other/revoke-others commands using the existing Access verifier and shared account/Session/management validators inside User-fenced transactions. Self JWT deadline is guarded at mutation; other/bulk recheck before callback success. Bulk is atomic/sequential with complete checked membership; browser context governs optional self clearing only. No other-command credential read, compromise alert, public route, legacy/frontend or dependency change. Local checks: 363 unit/153 integration and both apps' quality/build checks pass. Owner reports Step 2 remote CI green for 82f846d; no Step 3 remote acceptance is claimed. List/rename (06E.3) has not started.
+
+## 06E.3 — Session list/name foundation (unmounted)
+
+[SESSION_MANAGEMENT.md](../docs/SESSION_MANAGEMENT.md) documents the implemented read-only snapshot list, exact DTOs and User-fenced name-only mutation. GET/PATCH compose with the existing unmounted revocation router in private test harnesses; they use shared current account/Session/JWT authorization and never read refresh cookies or require browser context. The main API remains legacy. Explicit formatting scripts include the new files; dependencies and lockfiles are unchanged. Full local evidence is recorded in the implementation plan, with no new remote CI claim or 06F.1 work.

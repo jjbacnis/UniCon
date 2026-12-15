@@ -1,6 +1,6 @@
 # Bearer Session revocation commands — 06E.2 Step 3
 
-Status: implemented, unmounted, awaiting owner review. Owner finally accepted Step 2 and reports all remote CI jobs green for 82f846d (no run ID supplied; not independently queried here). Only isolated HTTP harnesses mount DELETE /api/sessions/:id and POST /api/sessions/revoke-others. Main routing, legacy auth and frontend stay unchanged. List/rename and their DTOs belong to 06E.3 and are not implemented by this step.
+Status: implemented, unmounted, accepted by owner through 8d86b39; owner reports all three remote CI jobs successful (run ID not supplied). Owner finally accepted Step 2 and reports all remote CI jobs green for 82f846d (no run ID supplied; not independently queried here). Only isolated HTTP harnesses mount DELETE /api/sessions/:id and POST /api/sessions/revoke-others. Main routing, legacy auth and frontend stay unchanged. List/rename and their DTOs are now separately implemented unmounted in SESSION_MANAGEMENT.md (06E.3); they were outside this step.
 
 ## Modules and shared authority
 
