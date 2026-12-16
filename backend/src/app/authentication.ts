@@ -39,6 +39,8 @@ import { createSessionManagementRouter } from '../modules/sessions/sessions.mana
 import { createOnboardingProfile } from '../modules/users/users.onboarding';
 import { createOnboardingCompletion } from '../modules/sessions/sessions.onboarding.service';
 import { createOnboardingRouter } from '../modules/users/users.onboarding.http';
+import { createProfileManagement } from '../modules/users/users.profile.service';
+import { createProfileRouter } from '../modules/users/users.profile.http';
 export type ApplicationSettings = Pick<Environment, 'NODE_ENV' | 'JWT_SECRET' | 'authentication'>;
 export function createAuthentication(config: ApplicationSettings) {
   const connection = mongoose.connection,
@@ -170,6 +172,9 @@ export function createAuthentication(config: ApplicationSettings) {
     profile: createOnboardingProfile({ connection, environment }),
   });
   return {
+    profileRouter: createProfileRouter({
+      service: createProfileManagement({ connection, environment, tokens, transactions }),
+    }),
     onboardingRouter: createOnboardingRouter({
       service: completion,
       environment,

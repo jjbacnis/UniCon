@@ -1,6 +1,6 @@
 # UniCon backend (current Part 1)
 
-Current 6B checkpoint (pending owner/remote CI review): POST /api/users/me/complete-onboarding is mounted with atomic first-profile completion and same-Session full credential elevation using P5 guards/admission/commit-gated issuance. 6A is owner-accepted at 069153d, all three CI 49804999859 jobs successful (owner-reported). GET self retains its exact P5 DTO; PATCH/extended profile/privacy management remain 6C. No frontend change or production activation. See [Profile and Onboarding](../docs/PROFILE_ONBOARDING.md). Earlier 6A/unmounted summaries below are historical.
+Current P6 checkpoint: 6A/069153d and 6B/47eca11 are owner-accepted; all three jobs in [6B CI 49813114523](https://github.com/jjbacnis/UniCon/actions/runs/49813114523) succeeded (owner-reported). 6C implements extended GET /api/users/me and full-Bearer transactional PATCH /api/users/me for profile, single verified-institution Education and privacy preferences. No credentials or Session state changes in PATCH; malformed stored values fail closed, disjoint edits are preserved, identical edits preserve updatedAt. P6 is an acceptance candidate pending 6C review/remote CI. See [Profile and Onboarding](../docs/PROFILE_ONBOARDING.md). Earlier unmounted/P5-only profile summaries below are historical; no P7 frontend or production activation is included.
 
 P5 is finally owner-accepted 17/17 at `71cafe7`, all three jobs successful in [CI 49801613573](https://github.com/jjbacnis/UniCon/actions/runs/49801613573) (owner-reported). P6 6A adds unmounted `users.profile.validation.ts` and `users.profile.dto.ts`, with schemas/DTO/unit tests and planned contracts under OpenAPI `x-p6-contracts`. Existing mounted routes/User model/SelfUserDTO remain unchanged. Completion/PATCH and persisted extensions are 6B/6C; no new runtime dependency/index/provisioning. See [exact fields, PATCH semantics, errors and concurrency](../docs/PROFILE_ONBOARDING.md). Historical pending P5 summaries below are superseded by final acceptance.
 
@@ -18,7 +18,7 @@ Manual local authentication characterization is documented in [load/README.md](l
 
 06G.2 B/31de59f is owner-accepted with green [CI run 49798444561](https://github.com/jjbacnis/UniCon/actions/runs/49798444561). C changes only the approved refresh/IP default to 300/60s burst 20; Session remains 6/60s burst two. See [policy transition restrictions](../docs/RATE_LIMITING.md#06g2-c-policy-transition-and-activation-boundary) and [final-policy evidence](../docs/P5_LOAD_CHARACTERIZATION.md). This code default does not activate production policies: live old-signature buckets fail closed until their persisted cleanup horizon, and mixed-version writers need coordinated activation. Final C/P5 owner and remote CI acceptance remain pending.
 
-P6 completion/profile APIs, P7 frontend authentication, P13 Sessions UI/in-app notifications and P14 production acceptance remain deferred. The existing frontend builds but its password login flow cannot authenticate against this backend. No temporary UI/bypass or public-production readiness is claimed. Earlier checkpoints below describe historical states; this checkpoint supersedes their unmounted/password descriptions.
+P7 frontend authentication, P13 Sessions UI/in-app notifications and P14 production acceptance remain deferred. The existing frontend builds but its password login flow cannot authenticate against this backend. No temporary UI/bypass or public-production readiness is claimed. Earlier checkpoints below describe historical states; this checkpoint supersedes their unmounted/password descriptions.
 
 See [cutover contract](../docs/AUTH_CUTOVER.md), [operator runbook](../docs/OPERATOR_RUNBOOK.md) and [OpenAPI](../docs/openapi.yaml). Historical checkpoints retain their original evidence; Step 2A/84ac416 is accepted with owner-reported all-green [CI run 49746836510](https://github.com/jjbacnis/UniCon/actions/runs/49746836510). No CI result is claimed for these uncommitted follow-up changes.
 
@@ -107,7 +107,7 @@ OpenAPI 3.1 describes future P5 paths with x-implementation-status:planned and e
 - src/config/express.ts and src/app/authentication.ts: import-safe factory and once-per-app composition with validated narrow settings, no environment reads or construction-time I/O.
 - src/app/routers/index.ts: P5 auth/Session/self routers precede broad resource parsers. Each adapter retains its own browser, physical-body and operation-specific authorization/readiness checks.
 - src/modules/auth/: OTP application/HTTP adapters, Access verification, logout and refresh transport; no password routes.
-- src/modules/users/: immutable identity model, real-model transactional provisioning, lean projected Self/Admin DTOs and read-only current HTTP routes. Native Session fences never update profile updatedAt.
+- src/modules/users/: immutable identity model, real-model transactional provisioning, lean projected SelfProfile/Admin DTOs, caller-transaction completion helper and raw-Bearer transactional profile PATCH. Native Session fences never update profile updatedAt.
 - src/modules/sessions/: shared creation/issuance, current-state authorization, hardened-C rotation, revocation/list/rename. No historical refresh-token collection.
 - src/shared/: existing transactions/DB time, persistent limits, Email Adapter/ledger and durable Security event primitives.
 - src/operator/: guarded explicit storage preparation, Institution creation and existing User-ID administrator promotion; see the operator runbook for offline plan/apply and eligibility contracts.
@@ -175,7 +175,7 @@ No .env, database connection or HTTP listener is required to construct that app.
 
 ## Actual API contract
 
-Base /api. Errors are success:false/code/message. P5 success envelopes are success:true/data; Event routes preserve events/event/history envelopes. IDs are strings named id and dates are ISO UTC. Sensitive routes set private, no-store before access/validation. See [OpenAPI](../docs/openapi.yaml) for exact P5 request/response schemas and errors.
+Base /api. Errors are success:false/code/message. P5 success envelopes are success:true/data; Event routes preserve events/event/history envelopes. IDs are strings named id and dates are ISO UTC. Sensitive routes set private, no-store before access/validation. See [OpenAPI](../docs/openapi.yaml) for exact mounted P5/P6 request/response schemas and errors.
 
 | Method/path | Access and behavior |
 | --- | --- |
@@ -183,7 +183,8 @@ Base /api. Errors are success:false/code/message. P5 success envelopes are succe
 | POST /api/auth/request-code, /resend-code, /verify-code | Trusted browser context, strict JSON; account-neutral pre-proof flow, independent IP admission and existing transactional inner limits |
 | POST /api/auth/refresh | Trusted browser context, physically absent body, refresh cookie; successor cookie/AccessResponse only after full successful issuance |
 | POST /api/auth/logout | Trusted browser context, physically absent body; idempotent credential-proven cleanup, safe confirmed outcome before clearing |
-| GET /api/users/me | Current onboarding or full Access; explicit P5 SelfUserDTO with identity/Institution/onboarding summary |
+| GET /api/users/me | Current onboarding or full Access; SelfProfileDTO includes identity/Institution/onboarding and complete profile/privacy extensions |
+| PATCH /api/users/me | Current full raw Bearer; atomic supplied-leaf profile/Education/privacy patch with post-write/noop authority checks; no cookie or Session changes |
 | POST /api/users/me/complete-onboarding | Restricted Bearer + matching current refresh cookie; strict browser/JSON guards; atomic same-Session full epoch elevation and existing AccessResponse/new cookie |
 | GET /api/users | Current full Access and DB administrator permission; separate AdminUserDTO, no pagination |
 | GET /api/sessions | Current Access, read-only consistent snapshot; no refresh-cookie read or activity write |
@@ -194,9 +195,9 @@ Base /api. Errors are success:false/code/message. P5 success envelopes are succe
 | POST /api/events, PATCH /api/events/:id | Current full Access; existing owner-only commands, cancellation and separate audit writes |
 | GET /api/events/:id/history | Current full Access + current DB admin; existing EventHistoryDTO |
 
-Password register/login/signin, legacy PUT/DELETE self, PATCH self and Event DELETE are unavailable (404). Completion is mounted in 6B; PATCH/extended GET self remain 6C. No Institution HTTP API exists. Ordinary protected resources use Bearer, not refresh-cookie authentication.
+Password register/login/signin, legacy PUT/DELETE self and Event DELETE are unavailable (404). Completion and GET/PATCH self-profile management are mounted in P6. No Institution HTTP API exists. Ordinary protected resources use Bearer, not refresh-cookie authentication.
 
-SelfUserDTO contains id, email, emailVerifiedAt, institution(id/name/shortName/slug), optional firstName/lastName/avatarUrl, onboardingCompletedAt and onboardingState. It excludes admin/status/internal state. AdminUserDTO separately contains id/email/optional names/computed fullName/status/admin. Both validate narrow lean persisted facts rather than applying Mongoose hydration defaults to malformed data. Event DTOs/visibility/ownership are unchanged; public reads never infer personalized access from an optional token.
+SelfUserDTO contains id, email, emailVerifiedAt, institution(id/name/shortName/slug), optional firstName/lastName/avatarUrl, onboardingCompletedAt and onboardingState. SelfProfileDTO adds nullable birthday/bio, complete Education/Lifestyle groups and complete privacy preferences, defaulting only absent extensions. It excludes admin/status/internal state. AdminUserDTO separately contains id/email/optional names/computed fullName/status/admin. Both validate narrow lean persisted facts rather than applying Mongoose hydration defaults to malformed data. Event DTOs/visibility/ownership are unchanged; public reads never infer personalized access from an optional token.
 
 ## Authentication and security limitations
 

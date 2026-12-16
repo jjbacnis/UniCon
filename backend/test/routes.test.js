@@ -28,7 +28,7 @@ function app(context, admin = false) {
   return createApplication(applicationSettings({ JWT_SECRET: secret }));
 }
 const bearer = () => ({ authorization: `Bearer ${issueForAccount({ id: uid }, secret)}` });
-test('health/public reads stay anonymous, removed password/self routes and deferred PATCH/Institution API are absent', async (context) => {
+test('health/public reads stay anonymous, removed password/self routes and deferred Institution API are absent', async (context) => {
   const application = app(context);
   context.mock.method(Event, 'find', async () => []);
   assert.equal((await dispatch(application, { url: '/api/health' })).status, 200);
@@ -39,7 +39,6 @@ test('health/public reads stay anonymous, removed password/self routes and defer
   for (const [method, url] of [
     ['POST', '/api/auth/login'],
     ['POST', '/api/auth/register'],
-    ['PATCH', '/api/users/me'],
     ['PUT', '/api/users/me'],
     ['DELETE', '/api/users/me'],
     ['GET', '/api/auth/me'],

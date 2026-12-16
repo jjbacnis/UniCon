@@ -1,6 +1,6 @@
 # P5 correctness and security acceptance
 
-P6 handoff update: 6A/069153d is owner-accepted (CI 49804999859, all three jobs successful, owner-reported). 6B now implements D14 completion/elevation and adds native replica-set/mounted HTTP evidence in onboarding.test.cjs and cutover.test.cjs; 6B owner/remote CI review remains pending. This extends the handoff, without changing historical P5 acceptance evidence or claiming 6C/P7 functionality.
+P6 handoff update: 6A/069153d and 6B/47eca11 are owner-accepted; all three jobs in 6B CI 49813114523 succeeded (owner-reported). 6C extends GET self and mounts PATCH self without changing P5/6B credential, Session, refresh-reuse, rate, admin or commit invariants. New profile-management integration/HTTP evidence complements the original P5 suites; final P6/6C review remains pending. Historical P5 acceptance evidence is unchanged; no P7/production acceptance is claimed.
 
 Status: P5 is finally owner-accepted 17/17 at 71cafe7, with all three jobs successful in [remote CI 49801613573](https://github.com/jjbacnis/UniCon/actions/runs/49801613573) (owner-reported). The Part A/B/C candidate statuses below are historical evidence, not outstanding P5 acceptance gates. P6 handoff is specified in [Profile and Onboarding contracts](PROFILE_ONBOARDING.md).
 

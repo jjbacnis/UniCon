@@ -1,8 +1,8 @@
 "openapi": "3.1.0"
 "info":
-  "title": "UniCon authentication and onboarding contracts"
-  "version": "0.3.0"
-  "description": "Mounted P5 backend contracts plus P6 6B onboarding completion. Institutional OTP, current User/Session authorization, refresh/logout and Session management are active. P6C profile management and P7 frontend integration remain deferred. No Institution Admin HTTP API or production-readiness claim. Examples contain no credentials or real personal data."
+  "title": "UniCon authentication and self-profile contracts"
+  "version": "0.4.0"
+  "description": "Mounted P5 authentication and P6 onboarding/self-profile contracts. P7 frontend and P10 foreign-profile visibility remain deferred. No Institution Admin HTTP API or production-readiness claim."
 "x-cutover":
   "status": "06G.1 Step 2B mounted with real password-free Users provisioning; password register/login/signin and legacy PUT/DELETE self are removed. No compatibility layer or database migration."
   "readiness": "Server validates configuration/connects, verifies fixed aggregate storage read-only, then listens. Every runtime model/connection disables implicit DDL. Guarded auth:indexes and institutions:create remain separately authorized operator actions, never startup provisioning."
@@ -12,101 +12,6 @@
   "limits": "Independent outer IP admission, transactional inner bundles and existing provider-HTTP burst one; no compensation/refund/queue/automatic resend. TTL is cleanup only. Stable persistent pseudonymous keys and explicit readiness remain mandatory."
   "delivery": "Fake only outside production with real OTP proof. Verification Security email requires confirmed intent plus completed/closed HTTP response and process-shared cap four; existing refresh compromise delivery remains awaited best effort. No eventual-delivery guarantee."
   "reference": "AUTH_CUTOVER.md, OTP_REQUESTS.md, OTP_VERIFICATION.md, REFRESH_ROTATION.md, LOGOUT.md and SESSION_MANAGEMENT.md retain detailed transaction/time/commit/error invariants."
-"x-deferred-paths":
-  "PATCH /api/users/me": "P6C; legacy PUT/DELETE self are removed."
-x-p6-contracts:
-  PATCH /api/users/me:
-    operationId: "patchSelfProfile"
-    x-implementation-status: "contract-only-unmounted"
-    description: "Full current Bearer only; refresh cookie ignored. Atomic supplied-leaf profile patch; no credential issuance, scope/deadline change or cross-user operation. See PROFILE_ONBOARDING.md."
-    security:
-      - accessBearer: []
-    requestBody:
-      required: true
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/PatchSelfProfileBody"
-    responses:
-      "200":
-        description: "Planned P6 success. No runtime mount in 6A."
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/SelfProfileResponse"
-      "400":
-        description: "Safe catalog error; cookies unchanged."
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/Error"
-        x-error-codes:
-          - "VALIDATION_ERROR"
-          - "INVALID_JSON"
-          - "REQUEST_ABORTED"
-      "401":
-        description: "Safe catalog error; cookies unchanged."
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/Error"
-        x-error-codes:
-          - "AUTHENTICATION_REQUIRED"
-          - "ACCESS_TOKEN_MALFORMED"
-          - "ACCESS_TOKEN_INVALID"
-          - "ACCESS_TOKEN_EXPIRED"
-          - "ACCOUNT_UNAVAILABLE"
-          - "SESSION_EXPIRED"
-          - "SESSION_REVOKED"
-      "403":
-        description: "Safe catalog error; cookies unchanged."
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/Error"
-        x-error-codes:
-          - "ACCOUNT_INACTIVE"
-          - "ONBOARDING_REQUIRED"
-      "413":
-        description: "Safe catalog error; cookies unchanged."
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/Error"
-        x-error-codes:
-          - "PAYLOAD_TOO_LARGE"
-      "415":
-        description: "Safe catalog error; cookies unchanged."
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/Error"
-        x-error-codes:
-          - "UNSUPPORTED_MEDIA_TYPE"
-          - "UNSUPPORTED_BODY_ENCODING"
-      "500":
-        description: "Safe catalog error; cookies unchanged."
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/Error"
-        x-error-codes:
-          - "INTERNAL_ERROR"
-      "503":
-        description: "Safe catalog error; cookies unchanged."
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/Error"
-        x-error-codes:
-          - "AUTHENTICATION_UNAVAILABLE"
-    x-transport:
-      bodyLimitBytes: 8192
-      contentType: "application/json"
-      cacheControl: "private, no-store"
-      emptyParamsAndQuery: true
-      scope: "full"
-      browserGuard: false
 "x-error-catalog":
   "AUTHENTICATION_REQUIRED":
     "status": 401
@@ -500,46 +405,109 @@ x-p6-contracts:
         "401": { "$ref": "#/components/responses/Error401" }
         "403": { "$ref": "#/components/responses/Error403" }
         "503": { "$ref": "#/components/responses/Error503" }
-  "/api/users/me":
-    "get":
-      "operationId": "getSelf"
-      "tags":
-        - "Users"
-      "x-implementation-status": "implemented-mounted"
-      "summary": "getSelf"
-      "description": "Onboarding/full Bearer with current User/Session required; physically absent body and empty query/params. Returns the explicit lean self-account DTO and validated Institution summary; no admin role or internal facts. Reads neither refresh cookies nor other Session targets. Missing account, malformed persisted facts or unavailable storage fail closed."
-      "security":
-        - "accessBearer": []
-      "responses":
+  /api/users/me:
+    get:
+      operationId: getSelf
+      tags:
+        - Users
+      x-implementation-status: implemented-mounted
+      summary: getSelf
+      description: >-
+        Onboarding/full Bearer with current User/Session required; physically absent body and empty
+        query/params. Returns the explicit lean self-account DTO and validated Institution summary; no admin
+        role or internal facts. Reads neither refresh cookies nor other Session targets. Missing account,
+        malformed persisted facts or unavailable storage fail closed. P6 self-profile extensions include
+        complete Education, Lifestyle and privacy preferences. Defaults only for absent extensions; malformed
+        persisted fields fail closed. Preferences do not grant cross-user access.
+      security:
+        - accessBearer: []
+      responses:
         "200":
-          "description": "Successful mounted P5 operation."
-          "headers":
-            "X-Request-ID":
-              "schema":
-                "type": "string"
-                "format": "uuid"
-            "Cache-Control":
-              "schema":
-                "type": "string"
-                "const": "private, no-store"
-          "content":
-            "application/json":
-              "schema":
-                "$ref": "#/components/schemas/SelfUserResponse"
+          description: Successful mounted self-profile read.
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+                format: uuid
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SelfProfileResponse"
         "400":
-          "$ref": "#/components/responses/Error400"
+          $ref: "#/components/responses/Error400"
         "401":
-          "$ref": "#/components/responses/Error401"
+          $ref: "#/components/responses/Error401"
         "403":
-          "$ref": "#/components/responses/Error403"
+          $ref: "#/components/responses/Error403"
         "404":
-          "$ref": "#/components/responses/Error404"
+          $ref: "#/components/responses/Error404"
         "409":
-          "$ref": "#/components/responses/Error409"
+          $ref: "#/components/responses/Error409"
         "500":
-          "$ref": "#/components/responses/Error500"
+          $ref: "#/components/responses/Error500"
         "503":
-          "$ref": "#/components/responses/Error503"
+          $ref: "#/components/responses/Error503"
+    patch:
+      operationId: patchSelfProfile
+      x-implementation-status: implemented-mounted
+      description: >-
+        Full current raw Bearer with transaction-local User/Session authority required. Cookie ignored; no
+        Origin/client marker requirement. Nonempty supplied-leaf patch with null clearing optional data and
+        complete merged nested groups. Disjoint edits survive; identical assignments preserve business
+        updatedAt. No credentials, Session changes or foreign-profile access. Authority/deadlines rechecked
+        after writes including noops. Uncertain commit returns unavailable without claiming rollback.
+      security:
+        - accessBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PatchSelfProfileBody"
+      responses:
+        "200":
+          description: Confirmed committed self-profile update or identical-value noop; no credential/cookie changes.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SelfProfileResponse"
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+                format: uuid
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Error403"
+        "413":
+          $ref: "#/components/responses/Error413"
+        "415":
+          $ref: "#/components/responses/Error415"
+        "500":
+          $ref: "#/components/responses/Error500"
+        "503":
+          $ref: "#/components/responses/Error503"
+      x-transport:
+        bodyLimitBytes: 8192
+        contentType: application/json
+        cacheControl: private, no-store
+        emptyParamsAndQuery: true
+        scope: full
+        browserGuard: false
+      tags:
+        - Users
+      summary: Patch current self profile
   /api/users/me/complete-onboarding:
     post:
       operationId: "completeOnboarding"

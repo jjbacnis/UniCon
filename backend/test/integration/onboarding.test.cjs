@@ -904,7 +904,7 @@ const browser = {
   'content-type': 'application/json',
 };
 const cookie = (refresh) => `unicon-refresh-dev=${refresh}`;
-test('real mounted completion has OpenAPI parity, preserves exact P5 GET self and subsequent full refresh/logout', async () => {
+test('real mounted completion has OpenAPI parity, returns extended P6 GET self and subsequent full refresh/logout', async () => {
   await reset(Date.now());
   const f = await fixture();
   const app = createApplication(applicationSettings({ JWT_SECRET: jwtSecret }));
@@ -914,7 +914,7 @@ test('real mounted completion has OpenAPI parity, preserves exact P5 GET self an
     headers: { authorization: `Bearer ${f.accessToken}` },
   });
   assertResponse('get', '/api/users/me', before);
-  assert.equal(before.body.data.privacy, undefined);
+  assert.deepEqual(before.body.data.privacy, profilePrivacyDefaults);
   const response = await dispatch(app, {
     method: 'POST',
     url: '/api/users/me/complete-onboarding',
@@ -939,7 +939,7 @@ test('real mounted completion has OpenAPI parity, preserves exact P5 GET self an
   });
   assertResponse('get', '/api/users/me', self);
   assert.equal(self.body.data.firstName, 'Mounted');
-  assert.equal(self.body.data.privacy, undefined);
+  assert.deepEqual(self.body.data.privacy, profilePrivacyDefaults);
   const rotated = await dispatch(app, {
     method: 'POST',
     url: '/api/auth/refresh',

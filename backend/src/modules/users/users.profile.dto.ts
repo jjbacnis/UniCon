@@ -1,7 +1,7 @@
 /**
  * Application: UniCon
  * Developer: 301468504 - Vadim Iskakov
- * Prepares the unmounted P6 self-profile DTO without changing mounted P5 reads.
+ * Shapes the mounted P6 self-profile DTO with strict persistence validation and private defaults.
  */
 import { z } from 'zod';
 import { toSelfUserDTO } from './users.dto';
@@ -25,7 +25,7 @@ const sourceSchema = z.object({
   ...optionalFields.shape,
 });
 
-/** Input is a projected lean User, never a document or a request body. P6C wires this mapper. */
+/** Input is a projected lean User, never a document or a request body. Used by mounted GET/PATCH self. */
 export function toSelfProfileDTO(source: unknown, institutionSource: unknown) {
   const identity = toSelfUserDTO(source, institutionSource);
   const parsed = sourceSchema.safeParse(source);

@@ -6,6 +6,7 @@
 const assert = require('node:assert/strict'),
   { test } = require('node:test'),
   { Types } = require('mongoose');
+const { profilePrivacyDefaults } = require('../dist/modules/users/users.profile.validation');
 const User = require('../dist/modules/users/users.model'),
   Institution = require('../dist/modules/institutions/institutions.model'),
   service = require('../dist/modules/users/users.service');
@@ -59,6 +60,11 @@ test('self read uses only inclusive projections and lean; exact identity/onboard
     },
     onboardingCompletedAt: null,
     onboardingState: 'incomplete',
+    birthday: null,
+    bio: null,
+    education: { program: null, semester: null, expectedGraduation: null },
+    lifestyle: { homeCountry: null, city: null, housing: null, languages: null },
+    privacy: profilePrivacyDefaults,
   });
 });
 test('administrator listing uses its independent narrow projection and retains empty list behavior', async (context) => {

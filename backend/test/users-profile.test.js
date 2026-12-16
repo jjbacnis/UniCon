@@ -1,7 +1,7 @@
 /**
  * Application: UniCon
  * Developer: 301468504 - Vadim Iskakov
- * Tests P6 input boundaries, private defaults and self DTO isolation without mounting mutations.
+ * Tests P6 input boundaries, private defaults and self DTO isolation alongside mounted profile contracts.
  */
 const assert = require('node:assert/strict');
 const test = require('node:test');
@@ -215,7 +215,7 @@ test('P6 DTO defaults only absent optional extensions, preserves P5 output and g
     });
 });
 
-test('P6 self DTO has an explicit recursive allowlist and matches its deferred OpenAPI schema', () => {
+test('P6 self DTO has an explicit recursive allowlist and matches its mounted OpenAPI schema', () => {
   const sentinel = 'must-not-leak';
   const dto = toSelfProfileDTO(
     {
@@ -280,10 +280,13 @@ test('P6 documented input contracts agree with parsed schema output and reject p
       assert.equal(validate(schema.parse(value)), true, JSON.stringify(validate.errors));
     assert.equal(validate({ admin: true }), false);
   }
-  for (const value of Object.values(document['x-p6-contracts'])) {
-    assert.equal(value['x-implementation-status'], 'contract-only-unmounted');
+  for (const value of [document.paths['/api/users/me'].patch]) {
+    assert.equal(value['x-implementation-status'], 'implemented-mounted');
     for (const [status, response] of Object.entries(value.responses)) {
-      const codes = response['x-error-codes'] ?? [];
+      if (status === '200') continue;
+      const schema = dereference(response).content['application/json'].schema;
+      const codes = schema.allOf[1].properties.code.enum;
+      assert.ok(codes.length > 0);
       for (const code of codes) assert.equal(new ApplicationError(code).status, Number(status));
     }
   }

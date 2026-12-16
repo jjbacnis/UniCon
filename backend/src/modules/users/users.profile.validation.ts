@@ -1,7 +1,7 @@
 /**
  * Application: UniCon
  * Developer: 301468504 - Vadim Iskakov
- * Defines unmounted P6 profile contracts; privacy preferences grant no cross-user access.
+ * Defines mounted P6 profile contracts; privacy preferences grant no cross-user access.
  */
 import { z } from 'zod';
 import { ApplicationError } from '../../shared/errors';
@@ -108,7 +108,7 @@ export const patchSelfProfileRequestSchema = z.strictObject({
   query: empty,
 });
 
-/** P6C calls this after acquiring current DB time, never from a client clock or Date.now(). */
+/** Profile writes call this after acquiring current DB time, never from a client clock or Date.now(). */
 export function assertProfileBirthdayAt(value: string | null | undefined, observedAt: Date): void {
   if (
     !(observedAt instanceof Date) ||
