@@ -1,5 +1,55 @@
 # P7 Stage 1 — Development Environment & Contracts
 
+## Session recovery checkpoint — December 16, 2026
+
+Read-only recovery found branch `feat/frontend`, HEAD and local remote-tracking
+ref `012064081e66e02ada0ac299c3dff7c49fd8da49`, with a clean worktree before this
+documentation update. Earlier future-work/acceptance statements below are historical;
+the current MVP and runtime implementation are described in `docs/MVP_DEMO.md` and
+the Stage 2 evidence. No completed provisioning or mailbox smoke was repeated.
+
+The current private backend `.env` passes the compiled pure `parseEnvironment`
+validator without database/network access. It now selects `EMAIL_ADAPTER=resend`,
+not the Fake adapter recorded during the earlier smoke. Sender, API key and
+controlled HTTPS versioned PNG URL are configured; values are omitted. Timeout is
+5000ms, maximum retries one and provider HTTP policy two requests/second. This
+inspection neither changes the file nor establishes when/by whom it changed,
+credential validity, current provider settings or live delivery. Starting the
+backend with this configuration enables real mail; no startup/send was performed.
+
+Owner-confirmed receipt remains established. The prior private MIME inspection
+found the expected image element and receiver SPF softfail, two DKIM failures and
+DMARC failure. Root cause and Outlook rendering remain unresolved. Current DNS,
+asset reachability and provider state have not been rechecked in this recovery.
+Next diagnosis should compare the original message's sanitized authentication
+failure reasons, signing domains/selectors and envelope sender against current
+read-only DNS/provider facts before proposing any configuration change. No `.eml`
+was found by the recovery worktree file scan; do not infer deletion or reconstruct
+private message data. No new mailbox smoke is authorized.
+
+### Failed remote CI at this HEAD
+
+[CI run 49927501549](https://github.com/jjbacnis/UniCon/actions/runs/49927501549)
+was inspected through GitHub job logs and confirms this exact HEAD:
+
+- Backend: **397/398 passed, one failed**. `Event list retains query scope and maps
+  authenticated DTOs`, `backend/test/event-controller.test.js:58`, fails its query
+  assertion: the actual query includes a visibility-exclusion predicate. This
+  observation is not a root-cause determination or permission to remove privacy
+  filtering/weaken the assertion.
+- Browser coordination: **34/36 passed, two failed**. `verify versus queued refresh
+  shares the new identity and rejects old private reads` fails at
+  `frontend/test/browser/coordination.spec.ts:217`: expected `ok`, received
+  `CREDENTIAL_OUTCOME_UNCERTAIN`. `actual simultaneous expiry reads across tabs
+  share one replacement Access` fails at line 601 with
+  `ORPHANED_CREDENTIAL_OPERATION`. Neither failure is classified as flaky or fixed.
+- Frontend Vitest **82/82**, frontend lint/format and production/demo builds passed;
+  backend lint/format/typecheck passed. Isolated MongoDB integration was **skipped**,
+  not successful.
+
+No tests were changed, disabled or rerun, and no fresh local test/build success is
+claimed. These failures remain open; this run does not establish P7 acceptance.
+
 Status: backend/provider smoke and owner-confirmed receipt complete; missing
 in-message logo in Outlook and final Stage 1 acceptance remain open. Inspection date: December 16, 2026.
 The first owner-authorized `auth:indexes --apply` returned uncertain/exit 75.
