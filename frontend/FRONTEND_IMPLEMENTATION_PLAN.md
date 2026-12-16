@@ -45,11 +45,23 @@ Download, repository asset and refreshed synthetic preview copy now share SHA-25
 `82f47c552f6d7f1d1717e7fa9329b57e9ec239becfa52ad33ce79a952a2b09b0`.
 The asset README and Stage 1 evidence are updated; all 15 email tests pass. New
 preview: `/tmp/unicon-email-preview-464FB1/index.html`; HTML browser visual review
-remains unperformed. Tracking OFF/quota review and one privately approved recipient
-remain gates for the documented one-request OTP smoke. No sending or Resend switch
-has occurred. DNS changes, real email
-and auth runtime implementation are not authorized by this preparation. Each
-concrete external mutation requires separate approval; Stage 2 waits for Stage 1 acceptance.
+remains unperformed. The owner accepted `33f0824`, confirmed tracking OFF and
+available quota, and authorized one real OTP request to a privately agreed student
+mailbox. CI 49842196616 is successful. Real startup/health with process-only Resend,
+exactly one request-code POST (HTTP 200), new initial delivery ledger/provider
+acceptance and clean shutdown all pass (smoke `258d03a0-e75c-45ad-a6e6-2c54a72ab712`).
+The persisted adapter stays Fake; no User/Session, verify/resend, manual retry or
+source/configuration change occurred. Provider acceptance does not establish
+mailbox delivery. The owner subsequently confirmed receipt and all required text,
+but the in-message logo is missing in Outlook with no image-download prompt. Fresh
+read-only checks find the canonical PNG reachable and the synthetic rendered image
+URL correct; received-message/client diagnosis and visual acceptance remain open.
+The received .eml confirms the canonical image element is present; receiver headers
+report SPF softfail / DKIM fail / DMARC fail, without an established root cause.
+The owner stopped further diagnosis and chose to move forward with logo rendering
+and authentication findings deferred. Next is the scoped Stage 2 runtime/refresh
+coordination plan; no Stage 2 implementation or production email acceptance is
+claimed. No commit/push in this follow-up.
 See [environment inspection, joint setup sequence and offline operator templates](review/p7/DEVELOPMENT_ENVIRONMENT.md).
 
 ## Decision and ownership

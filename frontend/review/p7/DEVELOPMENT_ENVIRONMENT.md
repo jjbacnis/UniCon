@@ -1,6 +1,7 @@
 # P7 Stage 1 — Development Environment & Contracts
 
-Status: preparation in progress, not accepted. Inspection date: December 16, 2026.
+Status: backend/provider smoke and owner-confirmed receipt complete; missing
+in-message logo in Outlook and final Stage 1 acceptance remain open. Inspection date: December 16, 2026.
 The first owner-authorized `auth:indexes --apply` returned uncertain/exit 75.
 After the Atlas compatibility fix at `08c2235`, successful remote CI and a separately
 authorized repeat apply, storage readiness is now confirmed: `AUTH_INDEXES_READY`,
@@ -9,10 +10,14 @@ confirmed all three remote CI jobs successful, then authorized one Institution
 apply. Centennial College is now created with confirmed `INSTITUTION_CREATED`,
 exit 0. The subsequently owner-authorized development startup with Fake Email,
 startup storage verification, public health check and clean shutdown all passed.
-No DNS mutation,
-Resend account mutation, real email or deployment has been performed. The owner separately authorized committing and
-pushing this preparation documentation and reviewed Institution input; this does not
-accept Stage 1. Auth runtime implementation must wait for Stage 1 acceptance.
+The owner accepted `33f0824`, canonical logo synchronization and the email
+configuration findings, confirmed tracking OFF and available quota, then authorized
+one real OTP request. Startup/health, the single request, provider acceptance and
+clean shutdown passed. The owner confirmed receipt and required text, but reports
+the in-message logo missing in Outlook with no download-images prompt. Visual
+acceptance remains open. No agent
+DNS/R2/Resend-account mutation or deployment was performed. The current follow-up
+is not committed/pushed; Auth Runtime waits for separate Stage 2 authorization.
 
 ## Approved scope
 
@@ -846,6 +851,174 @@ pass; no additional application test/build or provider deliverability result is
 claimed. Suggested commit after review:
 `docs(p7): record email preflight, logo mismatch and controlled OTP smoke plan`.
 
+### Authorized single real OTP smoke — provider accepted; receipt confirmed, logo issue open
+
+The owner accepted implementation/content of `33f0824` and logo synchronization,
+confirmed both Open Tracking and Click Tracking OFF and available Resend quota, and
+authorized one real OTP request to one privately specified owner-controlled student
+mailbox. The recipient, OTP and credentials are omitted from repository evidence.
+No verification, intentional resend or manual repeat was authorized or performed.
+
+Preflight evidence:
+
+- Checkout was clean on `feat/frontend`, HEAD
+  `33f0824ff3f83b60941c8654aad5669ed460b26f`.
+- [Remote CI 49842196616](https://github.com/jjbacnis/UniCon/actions/runs/49842196616)
+  for this commit returned completed/success when queried directly.
+- All 116 compiled application modules remain current relative to their TypeScript
+  sources and build inputs; application logic is unchanged since the successful
+  fresh build above. No unnecessary rebuild was performed.
+- Current `.env` passes the existing parser with persisted adapter Fake; a separate
+  candidate passes with process-only `EMAIL_ADAPTER=resend`. Target fingerprint,
+  development/`unicon_dev`, runtime username `unicon_dev`, port 3000 and localhost
+  origins match the approved configuration. Sender is the corrected bare mailbox;
+  canonical HTTPS logo and API key are configured. No private value was emitted.
+- Port 3000 was initially held by Node PID 50966 in this checkout's backend. The
+  agent did not signal it; the owner stopped it and confirmed completion. Subsequent
+  port inspection and short IPv4/IPv6 bind/release probes found the port free.
+
+An external temporary smoke harness called the real exported startup with a clean
+inherited environment and **process-only** `EMAIL_ADAPTER=resend`. The existing
+startup loaded `.env` without overriding this explicit setting, connected with the
+runtime credential, verified aggregate authentication storage read-only, then
+listened on 3000. Actual `GET /api/health` returned HTTP 200,
+`{"success":true,"status":"ok"}`, JSON, no cookie.
+
+The harness issued exactly **one** `POST /api/auth/request-code`, with the approved
+private email JSON, `Origin: http://localhost:5173`, `X-UniCon-Client: web` and
+`Content-Type: application/json`. It supplied no Authorization or Cookie and used
+no HTTP/client retry. Only existing implementation-controlled transport retries
+were permitted (configured maximum one retry under the same logical delivery).
+The observed provider-attempt count was not separately instrumented or claimed.
+
+| Evidence                   | Result                                                                                       |
+| -------------------------- | -------------------------------------------------------------------------------------------- |
+| Smoke operation ID         | `258d03a0-e75c-45ad-a6e6-2c54a72ab712`                                                       |
+| HTTP POST count            | **1**                                                                                        |
+| HTTP response              | **200**, application/json, `Cache-Control: private, no-store`, no Set-Cookie                 |
+| Response schema            | Strict ChallengeResponse valid: success plus challengeId/expiresAt/resendAvailableAt; no OTP |
+| Request ID                 | `7b398df8-65df-496a-8614-d699a03b9470`                                                       |
+| Observed client duration   | 1423ms (application completion log: 1419.558ms)                                              |
+| Delivery ledger ID         | `6b22b89685d7e286728b525a`                                                                   |
+| Provider ID                | `01a27fa1-0df9-74ba-b06e-4f4a201b1411`                                                       |
+| Persisted delivery outcome | **accepted**, initial OTP delivery, resendNumber zero                                        |
+| Delivery completedAt       | `2026-12-16T16:13:11.095Z`                                                                   |
+| Process exit / shutdown    | **0** / clean HTTP and MongoDB close                                                         |
+| Port after shutdown        | No listener; IPv4/IPv6 connection refused; independent lsof empty                            |
+
+Provider acceptance was checked through the existing runtime connection using a
+narrow majority read of only this challenge's initial delivery ledger fields. Its
+ID was absent from the pre-request OTP-delivery ID projection, so this was a new
+initial delivery, not merely an active-challenge metadata response. The row is
+accepted with a valid provider ID and completion timestamp. No recipient, body,
+plaintext code or signing metadata was selected for this final ledger inspection.
+The checks performed no additional mutation. **Provider acceptance is not proof of
+mailbox receipt, inbox placement or appearance.** The owner subsequently confirmed
+receipt and all required text content. They report both sender avatar and the
+in-message logo absent in Outlook, with no prompt to download images. Authentication
+header review and complete visual acceptance are not claimed.
+
+Safe startup / shutdown observations:
+
+```text
+MongoDB connected
+Startup passed: real start() completed storage verification before listening on port 3000.
+==== The app is running on http://localhost:3000
+GET /api/health -> HTTP 200 {"success":true,"status":"ok"}; no Set-Cookie.
+POST /api/auth/request-code -> HTTP 200; strict ChallengeResponse verified; no OTP or cookie in response.
+Provider acceptance confirmed by newly created initial delivery ledger: accepted, provider ID present.
+Shutdown: owned HTTP server closed.
+Shutdown: owned MongoDB connection closed.
+Shutdown verified: no listener on port 3000 (IPv4/IPv6 connection refused).
+```
+
+Safe structured evidence is retained with mode 0600 in Git-ignored
+`frontend/.p7-operator/.env.real-otp-smoke-258d03a0-e75c-45ad-a6e6-2c54a72ab712.json`.
+It omits the recipient, challenge handle, OTP, provider payloads and credentials.
+Before/after digests confirm application TypeScript sources and both private `.env`
+files unchanged. The persisted adapter remains Fake after shutdown. Existing
+policies, signing/pseudonym keys and namespaces were retained. Authorized OTP,
+limiter/budget and delivery-ledger writes remain persisted; no reset/refund/cleanup
+or claim of rollback is made. No User/Session creation endpoint or helper ran.
+
+No `verify-code`, `resend-code`, refresh, onboarding, additional operator command,
+manual repeated request, production/test Atlas access, permission/DNS/R2 change,
+application edit, commit/push or Stage 2 work occurred. Targeted documentation
+Prettier and `git diff --check` pass; no additional full test/build result is claimed.
+Owner-confirmed mailbox receipt and text content are now recorded below. Missing
+logo diagnosis/visual acceptance and final Stage 1 acceptance remain pending.
+Suggested documentation commit after review:
+`docs(p7): record single real OTP provider acceptance and clean shutdown`.
+
+#### Owner receipt follow-up — Outlook does not show the in-message logo
+
+The owner confirmed the real message arrived with all required text, then clarified
+that the logo inside the message also does not display (in addition to no sender
+avatar). The client is Outlook and no image-download prompt is visible. The owner
+subsequently confirmed the same missing-logo behavior on both computer and phone.
+Exact received MIME/HTML and image-proxy/network results have not been inspected. Do not claim a root cause from the absence of a prompt, conflate a
+sender avatar with the HTML logo, or call image rendering accepted.
+
+Read-only follow-up did **not** send another message or start/connect the backend:
+
+- A fresh public GET of the canonical URL returns HTTP 200, image/png, 9006 bytes,
+  without redirects, with the same approved SHA-256 as the local asset. Headers
+  show Cloudflare cache HIT and `Cache-Control: max-age=14400`. This proves the
+  public origin is reachable from this diagnostic client, not from Outlook's image
+  proxy or the recipient's network.
+- A synthetic render through the unchanged current compiled renderer and actual
+  configured logo URL contains the expected HTTPS `<img>` with Unicon alt text,
+  width 112, height 109 and display:block. This confirms current rendering output;
+  it is not an inspection of the actually received message's MIME or rewritten URL.
+- Additional public GETs with synthetic Referer values for outlook.office.com,
+  outlook.live.com and outlook.office365.com all return HTTP 200/image/png/9006
+  bytes, matching the canonical SHA-256. Referer-based blocking was not reproduced
+  in these probes; they do not emulate Microsoft's actual proxy, location or
+  recipient account policies.
+- Persisted EMAIL_ADAPTER is still Fake; no configuration, asset, template, DNS/R2,
+  tracking or policy change was made to work around the issue.
+
+Microsoft documents external-image controls in Outlook Mobile and image-proxy
+handling in Outlook.com; these references do not identify the owner's exact client
+or establish causality:
+[external image controls](https://support.microsoft.com/en-us/outlook/what-is-block-external-images-in-my-settings),
+[Outlook.com image protection](https://support.microsoft.com/en-us/outlook/external-image-protection-in-outlook-com).
+Next diagnosis requires the already-received message. The owner was asked to save
+an .eml outside the repository and supply only its local path for private MIME/HTML
+inspection. Inspect only the sanitized image tag/request/error; do not emit or
+commit the recipient, OTP, headers containing personal data or full message. No new send,
+source change or infrastructure adjustment is authorized by this observation.
+
+#### Owner-directed diagnostic stop and deferred follow-up
+
+The owner supplied the received .eml in the worktree root. Private read-only MIME
+inspection found multipart/alternative with valid plain-text and HTML parts, no
+reported parser defects, and the expected canonical HTTPS logo image element
+(width 112, height 109, Unicon alt text). The image URL was not replaced in the
+received HTML. This proves the element reached the received message; it does not
+prove Outlook fetched or rendered it.
+
+Receiver Authentication-Results reports SPF softfail, two DKIM fail results and
+DMARC fail. These are observed receiver results, not a proven root cause for the
+missing logo. Provider dashboard verification, provider acceptance and received
+message authentication are distinct evidence. Investigation of failure reasons
+was interrupted at the owner's explicit request; no diagnosis, DNS change or
+corrective send is claimed.
+
+The owner directed stopping this investigation and moving forward. Logo rendering
+and receiver authentication remain documented deferred issues, not passing checks
+or production email acceptance. The successful single-request/provider acceptance,
+owner-confirmed receipt/text and clean backend shutdown remain valid evidence.
+No additional request, resend, verification, source/configuration change or
+commit/push was performed. The supplied .eml remains untouched and untracked; it
+contains private content and must never be staged or committed. Its content,
+recipient, OTP and raw headers are omitted from repository documentation.
+
+Next work is preparation of the scoped P7 Stage 2 Auth Runtime & Refresh
+Coordination plan. This stop does not implement Stage 2 or resolve the deferred
+mail findings. Final acceptance and any implementation scope must explicitly
+retain these known limits.
+
 ## Public DNS observations
 
 Read-only queries through the system resolver returned:
@@ -1008,18 +1181,23 @@ been rerun for this documentation/input-only preparation.
 
 ## Stage 1 acceptance evidence still required
 
-- [x] Existing private configuration located and safely validated offline; historical
-      key continuity and live target/permissions remain unverified.
-- [x] Independent Atlas Connect target/pin reviewed and compared offline; live grants
-      and separately proposed operator permissions remain unverified/unapplied.
+- [x] Existing private configuration validated offline and exercised by authorized
+      runtime/operator operations; existing keys/policy namespaces were retained.
+- [x] Independent Atlas target/pin reviewed and compared; separately authorized
+      scoped operator provisioning and runtime startup/OTP operations succeeded.
 - [x] Both real-target offline plans return `OPERATOR_PLAN_VALID` with exit 0.
 - [x] Separately approved storage/Institution operations return confirmed ready/created
       outcomes, accepted by the owner.
 - [x] Authorized Fake Email backend startup passes aggregate storage verification,
       public health contract and clean shutdown, with port 3000 released. Frontend
       localhost integration remains for the later controlled browser smoke.
-- Resend verification/DNS/tracking/quota/key/sender/logo settings reviewed;
-  any actual changes and mailbox smoke separately approved and evidenced.
+- [x] Owner-reported Resend domain verification, tracking OFF and quota reviewed;
+      canonical logo synchronized, sender/parser checks pass, one authorized real
+      OTP request confirmed new provider acceptance and clean shutdown.
+- [x] Actual mailbox receipt and required text content confirmed by owner.
+- [ ] In-message logo display in Outlook: owner reports it missing, no download
+      prompt; root cause and visual acceptance remain unresolved.
+- [ ] Authentication-header review and final owner Stage 1 acceptance.
 - Appropriate both-app checks and updated shared handoff status, with secrets and
   personal mailbox/OTP values omitted. Final owner acceptance before Stage 2.
 
