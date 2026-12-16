@@ -968,6 +968,14 @@ Local verification: 437/437 network-blocked unit tests and 259/259 full guarded 
 
 Backend clean build/lint/format/typecheck, frontend lint/format/build and git diff --check pass, with the existing Vite chunk advisory. Dependencies/lockfiles/CI, active startup, User model, legacy routes and frontend are unchanged; package.json only extends formatting lists. No new remote acceptance, real email, production connection, deployment, commit/push or 2B. Suggested commit: `feat(operator): prepare authentication indexes with guarded readiness checks`.
 
+#### 06G.1 Step 2A post-review amendment — collection options
+
+Owner reviewed bfcd4c0 and accepted the base architecture/implementation subject to this amendment; final acceptance remains pending, no remote CI result is inferred. Restrict aggregate collection metadata to the short approved ordinary-options allowlist: absent/simple collation, absent/false capped, absent/empty validator, known validationLevel (off/strict/moderate) and validationAction (error/warn). Reject nonempty validators even with off/warn, malformed validators, clusteredIndex, collection expireAfterSeconds and other unreviewed feature/configuration options. No validator interpreter, collMod, constraint/index deletion, repair or operator architecture change. Complete read-only preflight and readiness remain intact; no startup/User/legacy changes or 2B.
+
+Regressions cover both rejection and harmless empty-validator compatibility. Real run-owned fixtures include a validator requiring an unapproved field, disabled/warn nonempty validator, clustered collection, clustered collection TTL and pre/post-image configuration. Conflict/readiness failure must preserve exact metadata/indexes/documents and leave every other missing inventory collection absent, proving no early DDL or automatic repair. Positive empty-validator fixtures preserve their known settings through apply/verification. No actual operator target apply is authorized/performed.
+
+Local amendment verification: 439/439 network-blocked unit tests and 261/261 full guarded replica-set scenarios pass, retaining every previous regression. Backend clean build/lint/format/typecheck, frontend lint/format/build and git diff --check pass (existing Vite chunk advisory). Only the aggregate collection-options schema, scoped regressions and documentation change; operator architecture, active startup/User model/legacy routes/dependencies/CI/frontend remain unchanged. No collMod, actual operator apply, constraint/index deletion, provisioning, real email, commit/push or 2B. Suggested commit: `fix(operator): reject incompatible collection options during preflight`.
+
 ### 06G.1.1 - Guarded User-ID administrator promotion command
 
 - Objective: complete approved operator tooling without an admin registration/provisioning endpoint.

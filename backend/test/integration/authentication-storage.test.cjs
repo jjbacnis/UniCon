@@ -301,3 +301,50 @@ test('build-aware production metadata path cannot acknowledge an index whose spe
   assert.deepEqual(await metadata(), before);
   await verifyAuthenticationStorage(connection);
 });
+
+test('unsupported nonempty validators, clustered/collection TTL and other collection features reject before DDL without repair', async () => {
+  for (const options of [
+    { validator: { $jsonSchema: { bsonType: 'object', required: ['unapprovedRequiredField'] } } },
+    {
+      validator: { unapprovedRequiredField: { $exists: true } },
+      validationLevel: 'off',
+      validationAction: 'warn',
+    },
+    { clusteredIndex: { key: { _id: 1 }, unique: true } },
+    { clusteredIndex: { key: { _id: 1 }, unique: true }, expireAfterSeconds: 60 },
+    { changeStreamPreAndPostImages: { enabled: true } },
+  ]) {
+    await reset();
+    await db().createCollection('eventhistories', options);
+    const before = await metadata();
+    assert.deepEqual(await applyAuthenticationIndexes(connection), { status: 'conflict' });
+    assert.deepEqual(await metadata(), before);
+    await assert.rejects(verifyAuthenticationStorage(connection), unavailable);
+    assert.deepEqual(await metadata(), before);
+    assert.deepEqual(
+      (
+        await db()
+          .listCollections({ name: { $in: inventory.map((item) => item.name) } })
+          .toArray()
+      ).map((item) => item.name),
+      ['eventhistories'],
+    );
+  }
+});
+test('empty collection validators with recognized validation settings remain compatible and are preserved', async () => {
+  for (const options of [
+    { validator: {}, validationLevel: 'strict', validationAction: 'error' },
+    { validator: {}, validationLevel: 'off', validationAction: 'warn' },
+  ]) {
+    await reset();
+    await db().createCollection('users', options);
+    const original = (await db().listCollections({ name: 'users' }).toArray())[0];
+    assert.deepEqual(await applyAuthenticationIndexes(connection), { status: 'ready' });
+    await verifyAuthenticationStorage(connection);
+    assert.deepEqual(
+      (await db().listCollections({ name: 'users' }).toArray())[0].options,
+      original.options,
+    );
+    assert.equal(await db().collection('users').countDocuments(), 0);
+  }
+});

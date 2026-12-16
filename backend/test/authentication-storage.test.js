@@ -244,3 +244,61 @@ test('in-progress build metadata is never ready or a structural repair opportuni
   );
   assert.equal(f.calls.filter((call) => call[0] === 'collections').length, 4);
 });
+
+test('ordinary collections permit absent or empty validators with recognized validation settings', () => {
+  for (const options of [
+    {},
+    { validator: {} },
+    { validator: {}, validationLevel: 'strict', validationAction: 'error' },
+    { validator: {}, validationLevel: 'off', validationAction: 'warn' },
+    { validator: {}, validationLevel: 'moderate' },
+  ]) {
+    const items = snapshots();
+    row(items, 'users').metadata.options = options;
+    assert.doesNotThrow(() => inspectAuthenticationStorage(items, false));
+    assert.doesNotThrow(() => inspectAuthenticationStorage(items, true));
+  }
+});
+test('unsupported collection validators/options reject in complete preflight and read-only readiness without repair', async () => {
+  for (const options of [
+    { validator: { $jsonSchema: { required: ['legacyPassword'] } } },
+    {
+      validator: { requiredField: { $exists: true } },
+      validationLevel: 'off',
+      validationAction: 'warn',
+    },
+    { validator: null },
+    { validator: [] },
+    { validator: 'invalid' },
+    { clusteredIndex: { key: { _id: 1 }, unique: true } },
+    { expireAfterSeconds: 60 },
+    { expireAfterSeconds: 0 },
+    { expireAfterSeconds: 'off' },
+    { encryptedFields: { fields: [] } },
+    { indexOptionDefaults: { storageEngine: {} } },
+    { storageEngine: { wiredTiger: {} } },
+    { changeStreamPreAndPostImages: { enabled: true } },
+    { recordIdsReplicated: true },
+    { size: 4096 },
+    { max: 10 },
+    { unreviewedFutureOption: true },
+    { validationLevel: 'unrecognized' },
+    { validationAction: 'unrecognized' },
+  ]) {
+    const items = snapshots();
+    row(items, 'eventhistories').metadata.options = options;
+    const original = structuredClone(items),
+      f = fake(items);
+    assert.deepEqual(await applyAuthenticationIndexes(f.connection), { status: 'conflict' });
+    assert.equal(f.calls.filter((call) => call[0] === 'indexes').length, 10);
+    assert.equal(
+      f.calls.some((call) => ['DDL', 'WRITE'].includes(call[0])),
+      false,
+    );
+    await assert.rejects(
+      verifyAuthenticationStorage(f.connection),
+      (error) => error.errorCode === 'AUTHENTICATION_UNAVAILABLE',
+    );
+    assert.deepEqual(items, original);
+  }
+});

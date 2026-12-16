@@ -93,13 +93,15 @@ const rowSchema = z
   .object({
     name: z.string(),
     type: z.literal('collection'),
-    options: z
-      .object({
-        collation: z.unknown().optional(),
-        capped: z.boolean().optional(),
-        timeseries: z.unknown().optional(),
-      })
-      .passthrough(),
+    // Only the approved ordinary-collection baseline is supported. Do not interpret or
+    // repair validators, clustered/encrypted/TTL settings or future collection features.
+    options: z.strictObject({
+      collation: z.unknown().optional(),
+      capped: z.boolean().optional(),
+      validator: z.strictObject({}).optional(),
+      validationLevel: z.enum(['off', 'strict', 'moderate']).optional(),
+      validationAction: z.enum(['error', 'warn']).optional(),
+    }),
   })
   .passthrough();
 const indexSchema = z
@@ -176,8 +178,7 @@ export function inspectAuthenticationStorage(
       !parsed.success ||
       parsed.data.name !== contract.name ||
       !simpleCollation(parsed.data.options.collation) ||
-      parsed.data.options.capped ||
-      parsed.data.options.timeseries !== undefined
+      parsed.data.options.capped
     )
       throw conflict();
     const indexes = snapshot.indexes.map((raw) => {
