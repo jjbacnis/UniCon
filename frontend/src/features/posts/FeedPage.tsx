@@ -6,13 +6,25 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { NotebookText } from 'lucide-react';
+import { NotebookText, RefreshCw, Search, X } from 'lucide-react';
 import { Avatar } from '../../components/ui/Avatar';
 import { useAuthRuntime, useAuthSnapshot } from '../../app/AppProviders';
-import { Button } from '../../components/ui/Button';
+import { IconButton } from '../../components/ui/IconButton';
+import { Input } from '../../components/ui/Input';
+import './Feed.css';
 import { PostComposer } from './PostComposer';
 import { EventCard } from './EventCard';
 import { createPostsApi, type PostDraft, type PostFeed } from './posts.api';
+
+function publicationTime(value: string) {
+  const minutes = Math.floor((Date.now() - new Date(value).getTime()) / 60000);
+  if (minutes < 0) return new Date(value).toLocaleDateString();
+  if (minutes < 1) return 'Just now';
+  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 1440) return `${Math.floor(minutes / 60)}h ago`;
+  if (minutes < 10080) return `${Math.floor(minutes / 1440)}d ago`;
+  return new Date(value).toLocaleDateString();
+}
 
 export function FeedPage({ profileView = false }: { profileView?: boolean }) {
   const runtime = useAuthRuntime();
@@ -21,6 +33,8 @@ export function FeedPage({ profileView = false }: { profileView?: boolean }) {
   const api = useMemo(() => createPostsApi(runtime), [runtime]);
   const [parameters] = useSearchParams();
   const events = !profileView && parameters.get('tab') === 'events';
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [search, setSearch] = useState('');
   const [pending, setPending] = useState(false);
   const [loading, setLoading] = useState(true);
   const [problem, setProblem] = useState('');
@@ -91,40 +105,99 @@ export function FeedPage({ profileView = false }: { profileView?: boolean }) {
     }
     return false;
   }
-  const displayed = feed?.data.filter((post) =>
-    events ? !!post.event : parameters.get('tab') === 'posts' && !profileView ? !post.event : true,
-  );
+  const term = search.trim().toLocaleLowerCase();
+  const displayed = feed?.data.filter((post) => {
+    const matchesTab = events
+      ? !!post.event
+      : parameters.get('tab') === 'posts' && !profileView
+        ? !post.event
+        : true;
+    const matchesSearch =
+      profileView ||
+      !term ||
+      [
+        post.content,
+        post.author.firstName,
+        post.event?.title,
+        post.event?.location,
+        ...(post.event?.tags ?? []),
+      ].some((value) => value?.toLocaleLowerCase().includes(term));
+    return matchesTab && matchesSearch;
+  });
   return (
     <section
-      className={profileView ? 'unicon-profile-wall' : 'unicon-mvp'}
+      className={profileView ? 'unicon-profile-wall' : 'unicon-feed'}
       aria-label={profileView ? 'Your publications' : 'Feed'}
     >
-      {!profileView && <h1>Home</h1>}
       {!profileView && (
-        <nav className="unicon-feed-tabs" aria-label="Feed navigation">
-          {[
-            ['for-you', 'For you'],
-            ['events', 'Events'],
-            ['posts', 'Posts'],
-          ].map(([tab, label]) => (
-            <Link
-              key={tab}
-              to={`/feed?tab=${tab}`}
-              aria-current={(parameters.get('tab') ?? 'for-you') === tab ? 'page' : undefined}
+        <>
+          <h1 className="unicon-sr-only" tabIndex={-1}>
+            Home
+          </h1>
+          <div className="unicon-feed__topbar">
+            <IconButton
+              label={searchOpen ? 'Close search' : 'Search publications'}
+              aria-expanded={searchOpen}
+              aria-controls="feed-search"
+              onClick={() => {
+                setSearchOpen(!searchOpen);
+                if (searchOpen) setSearch('');
+              }}
             >
-              {label}
-            </Link>
-          ))}
-        </nav>
+              <Search size={24} aria-hidden="true" />
+            </IconButton>
+            <nav className="unicon-feed__tabs" aria-label="Feed navigation">
+              {[
+                ['for-you', 'For you'],
+                ['events', 'Events'],
+                ['posts', 'Posts'],
+              ].map(([tab, label]) => (
+                <Link
+                  key={tab}
+                  to={`/feed?tab=${tab}`}
+                  aria-current={(parameters.get('tab') ?? 'for-you') === tab ? 'page' : undefined}
+                >
+                  {label}
+                </Link>
+              ))}
+            </nav>
+            <IconButton
+              label="Reload Feed"
+              disabled={pending || loading || state.status !== 'full'}
+              aria-busy={loading || undefined}
+              onClick={() => setRevision((current) => current + 1)}
+            >
+              <RefreshCw size={20} aria-hidden="true" />
+            </IconButton>
+          </div>
+          {searchOpen && (
+            <div id="feed-search" className="unicon-feed__search">
+              <Input
+                label="Search publications"
+                autoFocus
+                type="search"
+                value={search}
+                maxLength={300}
+                placeholder="Search text, events or tags"
+                hint="Search within the latest 50 of your publications."
+                onChange={(event) => setSearch(event.target.value)}
+              />
+              {search && (
+                <IconButton label="Clear search" onClick={() => setSearch('')}>
+                  <X size={20} aria-hidden="true" />
+                </IconButton>
+              )}
+            </div>
+          )}
+        </>
       )}
       {state.status !== 'full' ? (
-        <p>
+        <p className="unicon-feed__message">
           <Link to="/auth">Sign in</Link> and complete your profile to create and view your
           publications.
         </p>
       ) : (
         <>
-          {!profileView && <p>My publications · only you can read these posts.</p>}
           <PostComposer
             {...(self?.avatarUrl ? { avatarUrl: self.avatarUrl } : {})}
             profileView={profileView}
@@ -132,44 +205,71 @@ export function FeedPage({ profileView = false }: { profileView?: boolean }) {
             onSubmit={create}
           />
           {profileView && (
-            <h2 className="unicon-profile-wall__title">
-              <NotebookText size={24} aria-hidden="true" />
-              Blog
-            </h2>
+            <div className="unicon-profile-wall__bar">
+              <h2 className="unicon-profile-wall__title">
+                <NotebookText size={24} aria-hidden="true" />
+                Blog
+              </h2>
+              <IconButton
+                label="Reload Feed"
+                disabled={pending || loading}
+                aria-busy={loading || undefined}
+                onClick={() => setRevision((current) => current + 1)}
+              >
+                <RefreshCw size={20} aria-hidden="true" />
+              </IconButton>
+            </div>
           )}
-          {problem && <p role="alert">{problem}</p>}
-          <Button
-            variant="text"
-            disabled={pending || loading}
-            onClick={() => setRevision((current) => current + 1)}
-          >
-            Reload Feed
-          </Button>
-          {loading && !feed && <p role="status">Loading publications…</p>}
+          {problem && (
+            <p role="alert" className="unicon-feed__message unicon-post-error">
+              {problem}
+            </p>
+          )}
+          {loading && !feed && (
+            <p className="unicon-feed__message" role="status">
+              Loading publications…
+            </p>
+          )}
           {!loading && displayed?.length === 0 && (
-            <p>No publications yet. Create your first post or event.</p>
+            <p className="unicon-feed__message">
+              {term && !profileView
+                ? 'No publications match your search.'
+                : 'No publications yet. Create your first post or event.'}
+            </p>
           )}
           {displayed?.map((post) => (
-            <article key={post.id}>
+            <article
+              key={post.id}
+              className={`unicon-feed-post${post.event ? ' unicon-feed-post--event' : ''}`}
+            >
               <header>
-                {profileView && (
-                  <Avatar {...(self?.avatarUrl ? { src: self.avatarUrl } : {})} alt="Your avatar" />
-                )}
+                <Avatar {...(self?.avatarUrl ? { src: self.avatarUrl } : {})} alt="Your avatar" />
                 <div>
                   {profileView ? (
-                    <h3>{post.author.firstName}</h3>
+                    <h3>
+                      {post.author.firstName}
+                      {self?.lastName ? ` ${self.lastName}` : ''}
+                    </h3>
                   ) : (
-                    <h2>{post.author.firstName}</h2>
+                    <h2>
+                      {post.author.firstName}
+                      {self?.lastName ? ` ${self.lastName}` : ''}
+                    </h2>
                   )}
-                  {profileView && <span>{self?.institution.name}</span>}
+                  <span>{self?.institution.name}</span>
                 </div>
-                <time dateTime={post.createdAt}>{new Date(post.createdAt).toLocaleString()}</time>
+                <time dateTime={post.createdAt} title={new Date(post.createdAt).toLocaleString()}>
+                  {publicationTime(post.createdAt)}
+                </time>
               </header>
-              <p>{post.content}</p>
-              {post.event && <EventCard event={post.event} />}
+              <div className="unicon-feed-post__content">
+                {post.event &&
+                  (profileView ? <h4>{post.event.title}</h4> : <h3>{post.event.title}</h3>)}
+                <p>{post.content}</p>
+                {post.event && <EventCard event={post.event} showTitle={false} />}
+              </div>
             </article>
           ))}
-          {!profileView && <Link to="/profile">My profile and logout</Link>}
         </>
       )}
     </section>

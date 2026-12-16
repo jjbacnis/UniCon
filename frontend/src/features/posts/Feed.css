@@ -1,0 +1,205 @@
+/* Application: UniCon | Developer: 301468504 - Vadim Iskakov
+   Reference-based Feed frame, working toolbar and full-width publication cards. */
+.unicon-feed {
+  margin: -32px -32px 0;
+  min-width: 0;
+}
+.unicon-feed__topbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--color-border);
+}
+.unicon-feed__topbar .unicon-icon-button {
+  border: 0;
+  color: var(--color-text);
+  background: transparent;
+}
+.unicon-feed__topbar .unicon-icon-button:hover {
+  color: var(--color-primary);
+}
+.unicon-feed__tabs {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-around;
+  flex: 1;
+  min-width: 0;
+  gap: 12px;
+}
+.unicon-feed__tabs a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  padding: 16px 4px;
+  min-height: 60px;
+  color: var(--color-text);
+  font-size: 1.125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.unicon-feed__tabs a[aria-current='page']::after {
+  content: '';
+  position: absolute;
+  height: 4px;
+  border-radius: 4px;
+  left: 0;
+  right: 0;
+  bottom: -8px;
+  background: var(--color-primary);
+}
+.unicon-feed__search {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--color-border);
+}
+.unicon-feed__search .unicon-field {
+  flex: 1;
+  min-width: 0;
+}
+:is(.unicon-feed, .unicon-profile-wall) .unicon-post-composer {
+  grid-template-columns: 64px minmax(0, 1fr) 48px;
+  padding: 24px;
+  gap: 16px;
+  border-bottom: 1px solid var(--color-border);
+}
+:is(.unicon-feed, .unicon-profile-wall) .unicon-post-composer > .unicon-avatar {
+  width: 64px;
+  height: 64px;
+}
+:is(.unicon-feed, .unicon-profile-wall) .unicon-post-composer textarea {
+  min-height: 56px;
+  height: 56px;
+}
+:is(.unicon-feed, .unicon-profile-wall) .unicon-post-composer textarea:not(:placeholder-shown) {
+  min-height: 96px;
+}
+.unicon-feed-post {
+  padding: 24px;
+  border-bottom: 1px solid var(--color-border);
+  overflow-wrap: anywhere;
+}
+.unicon-feed-post > header {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 16px;
+}
+.unicon-feed-post > header .unicon-avatar {
+  width: 64px;
+  height: 64px;
+}
+.unicon-feed-post h2,
+.unicon-feed-post h3,
+.unicon-feed-post h4 {
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.3;
+}
+.unicon-feed-post > header span {
+  color: var(--color-text-secondary);
+  display: block;
+  margin-top: 2px;
+  font-size: 0.9375rem;
+}
+.unicon-feed-post > header time {
+  color: var(--color-text-secondary);
+  font-size: 0.8125rem;
+  padding-top: 4px;
+  text-align: right;
+  max-width: 100px;
+}
+.unicon-feed-post__content {
+  margin: -8px 0 0 80px;
+  min-width: 0;
+}
+.unicon-feed-post__content > p {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+.unicon-feed-post--event {
+  background: #dfefff;
+}
+.unicon-feed-post .unicon-event-card {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  margin-top: 16px;
+}
+.unicon-feed-post .unicon-event-card dl {
+  gap: 8px;
+}
+.unicon-feed-post .unicon-event-tags span {
+  background: rgba(21, 65, 138, 0.1);
+  font-weight: 500;
+}
+.unicon-feed__message {
+  padding: 24px;
+  margin: 0;
+}
+@media (max-width: 767.98px) {
+  .unicon-feed {
+    margin: -24px -16px 0;
+  }
+}
+@media (max-width: 575.98px) {
+  .unicon-feed__topbar {
+    gap: 0;
+    padding: 4px 8px;
+  }
+  .unicon-feed__tabs {
+    gap: 4px;
+  }
+  .unicon-feed__tabs a {
+    font-size: 0.9375rem;
+    min-height: 52px;
+    padding-inline: 2px;
+  }
+  .unicon-feed__tabs a[aria-current='page']::after {
+    bottom: -4px;
+  }
+  :is(.unicon-feed, .unicon-profile-wall) .unicon-post-composer {
+    grid-template-columns: 32px minmax(0, 1fr) 44px;
+    padding: 16px;
+    gap: 8px;
+  }
+  :is(.unicon-feed, .unicon-profile-wall) .unicon-post-composer > .unicon-avatar {
+    width: 32px;
+    height: 32px;
+  }
+  .unicon-feed-post {
+    padding: 20px 16px;
+  }
+  .unicon-feed-post > header {
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    gap: 12px;
+  }
+  .unicon-feed-post > header .unicon-avatar {
+    width: 40px;
+    height: 40px;
+  }
+  .unicon-feed-post h2,
+  .unicon-feed-post h3,
+  .unicon-feed-post h4 {
+    font-size: 1.0625rem;
+  }
+  .unicon-feed-post > header span {
+    font-size: 0.8125rem;
+  }
+  .unicon-feed-post > header time {
+    max-width: 64px;
+    font-size: 0.75rem;
+  }
+  .unicon-feed-post__content {
+    margin: 12px 0 0;
+  }
+  .unicon-feed-post__content > p {
+    font-size: 1rem;
+  }
+}

@@ -6,7 +6,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Pencil, LockKeyhole } from 'lucide-react';
+import { Pencil, LogOut } from 'lucide-react';
 import { Avatar } from '../../components/ui/Avatar';
 import { Dialog } from '../../components/ui/Dialog';
 import { FeedPage } from '../posts/FeedPage';
@@ -301,10 +301,6 @@ export function ProfilePage() {
           </dl>
         )}
         <div className="unicon-profile__toolbar">
-          <span className="unicon-profile__privacy">
-            <LockKeyhole size={16} aria-hidden="true" />
-            Only you can view this profile
-          </span>
           <Button onClick={() => setEditing(true)}>
             <Pencil size={18} aria-hidden="true" />
             Edit profile
@@ -319,12 +315,12 @@ export function ProfilePage() {
       <FeedPage profileView />
       <div className="unicon-profile__footer">
         <Button
-          variant="text"
           loading={pending}
           onClick={() => {
             void logout();
           }}
         >
+          <LogOut size={18} aria-hidden="true" />
           Log out
         </Button>
       </div>

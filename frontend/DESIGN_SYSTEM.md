@@ -162,3 +162,33 @@ zone is stated beside the date/time. Mobile expands Event fields across the comp
 width and stacks date/time without horizontal overflow. Images and unsupported
 sharing controls are omitted. New Event previews show authorized title, schedule,
 duration, location, optional limit and tags, without invented participants/counts.
+
+## Feed reference presentation
+
+The functional Feed follows `design/feed/feed.png`: full-width central-column tabs
+with an active underline, a compact shared composer, thin row separators, avatars,
+author/institution headings and relative publication timestamps (the exact timestamp
+remains in the time element/title). Event rows use a provisional reference-derived
+light blue `#DFEFFF` surface; their title precedes announcement text and authorized
+Event details. Social actions, attendance/counts and menus without backend support
+are omitted. Profile retains its existing header and editor; its Blog uses the same full-width publication cards and composer as Feed.
+
+Search in the top bar filters text, Event titles, locations and tags within the
+latest 50 loaded own publications, combined with the existing Events/Posts tabs.
+It does not issue server searches or widen access. Closing search clears its local
+term. The refresh icon reuses the explicit read operation. Input height grows for
+nonempty text and remains stable across focus changes so the Event toggle stays
+clickable. Narrow layouts retain reachable 44px toolbar controls, wrapping content
+and the existing mobile navigation. The shared shell/discovery data is unchanged.
+
+Profile Blog reuses the Feed card markup and styles, including avatar geometry,
+author/institution headings, relative timestamps, announcement spacing and Event
+surfaces. Its Blog heading has a compact refresh action; former profile-only card
+styles are removed. The explanatory “Only you…” labels are hidden in Profile and
+Feed; server-side privacy and authorization remain unchanged.
+
+Profile Log out is a primary button with a logout icon, fixed 24px from the bottom
+right of the viewport. On mobile it sits 16px above the measured bottom navigation
+and 16px from the right edge. Profile content reserves space below its last item;
+the shared native editor stays above the action in the dialog top layer. The existing
+logout command, pending state and error handling are unchanged.

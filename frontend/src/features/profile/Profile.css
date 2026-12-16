@@ -4,6 +4,7 @@
   --button-height: 44px;
   --button-radius: 20px;
   min-width: 0;
+  padding-bottom: 80px;
 }
 .unicon-profile__header {
   display: grid;
@@ -76,16 +77,9 @@
   grid-column: 1 / -1;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   flex-wrap: wrap;
   gap: 16px;
-}
-.unicon-profile__privacy {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--color-text-secondary);
-  font-size: 0.875rem;
 }
 .unicon-profile__toolbar .unicon-button__label {
   display: flex;
@@ -93,8 +87,19 @@
   gap: 8px;
 }
 .unicon-profile__footer {
-  padding-top: 24px;
-  border-top: 1px solid var(--color-border);
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 15;
+}
+.unicon-profile__footer .unicon-button {
+  min-width: 124px;
+  padding: 8px 20px;
+}
+.unicon-profile__footer .unicon-button__label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 .unicon-profile-error {
   color: var(--color-error);
@@ -210,43 +215,34 @@
 }
 .unicon-profile-wall {
   border-top: 1px solid var(--color-border);
+  margin-inline: -32px;
+}
+.unicon-profile-wall__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 24px;
+  border-bottom: 1px solid var(--color-border);
+}
+.unicon-profile-wall__bar .unicon-icon-button {
+  border: 0;
 }
 .unicon-profile-wall__title {
   display: flex;
   align-items: center;
   gap: 12px;
   font-size: 1.25rem;
-  border-block: 1px solid var(--color-border);
-  margin: 0;
-  padding: 16px 0;
-}
-.unicon-profile-wall article {
-  padding: 24px 0;
-  border-top: 1px solid var(--color-border);
-}
-.unicon-profile-wall article header {
-  display: flex;
-  align-items: start;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-.unicon-profile-wall article h3 {
-  font-size: 1.125rem;
   margin: 0;
 }
-.unicon-profile-wall article header span,
-.unicon-profile-wall time {
-  color: var(--color-text-secondary);
-  font-size: 0.875rem;
-}
-.unicon-profile-wall time {
-  margin-left: auto;
-  text-align: right;
-}
-.unicon-profile-wall article p {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  margin-left: 60px;
+@media (max-width: 767.98px) {
+  .unicon-profile__footer {
+    right: 16px;
+    bottom: calc(var(--mobile-navigation-height, 80px) + 16px);
+  }
+  .unicon-profile-wall {
+    margin-inline: -16px;
+  }
 }
 @media (max-width: 991.98px) {
   .unicon-profile__header {
@@ -274,11 +270,5 @@
   }
   .unicon-profile-editor__tabs button {
     font-size: 1rem;
-  }
-  .unicon-profile-wall article header {
-    flex-wrap: wrap;
-  }
-  .unicon-profile-wall article p {
-    margin-left: 0;
   }
 }

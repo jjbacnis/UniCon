@@ -5,10 +5,16 @@
  */
 import { CalendarDays, Clock, MapPin, Users } from 'lucide-react';
 import type { EventPreview } from './posts.api';
-export function EventCard({ event }: { event: EventPreview }) {
+export function EventCard({
+  event,
+  showTitle = true,
+}: {
+  event: EventPreview;
+  showTitle?: boolean;
+}) {
   return (
     <section className="unicon-event-card" aria-label="Event">
-      <h3>{event.title}</h3>
+      {showTitle && <h3>{event.title}</h3>}
       <dl>
         <div>
           <dt>
