@@ -138,3 +138,9 @@ Local checks: clean install, lint, format check, typecheck, 24 tests, production
 Implementation files: `src/app/`, `src/layouts/`, `src/components/navigation/`, `src/components/layout/`, minimal `src/pages/`, separate `src/demo/`, demo HTML/config and frontend-local tests/docs. Exact routes, build commands and responsibilities are documented in [README](README.md). Existing FE-02 palette/font/contrast limitations are preserved. Backend, root CI and design originals remain unchanged; academic and production acceptance gates remain open.
 
 Suggested owner commit: `feat(frontend): establish application shell and isolated demo routing`.
+
+### FE-03 skip-link review correction
+
+Owner approved the FE-03 architecture at `218a527` and requested a scoped HashRouter skip-link fix. `ApplicationLayout` retains a native accessible anchor, prevents its default fragment navigation, then focuses the existing main ref and scrolls it into view. Neither composition changes URL/hash/history on activation; no other routing/layout architecture changed.
+
+Added three BrowserRouter/HashRouter Guest/Student keyboard regressions. Local lint, format check, typecheck, 27/27 tests, both builds and `git diff --check` pass. Built-demo Chromium review checks Enter activation, actual scroll/focus and unchanged URL/history/variant in all nine existing scenarios; production also preserves its query string. Updated JSON evidence records these checks; existing screenshots are unchanged. FE-04 has not started; no commit/push performed. Suggested commit: `fix(frontend): preserve hash routes when skipping to content`.

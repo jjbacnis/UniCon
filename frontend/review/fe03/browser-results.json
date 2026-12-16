@@ -1,6 +1,7 @@
 {
   "browser": "148.0.7778.96",
   "productionGuestOnly": true,
+  "productionSkipLink": true,
   "results": [
     {
       "width": 1440,
@@ -9,7 +10,8 @@
       "passed": true,
       "historyNavigation": true,
       "focusManagement": true,
-      "textResize200": true
+      "textResize200": true,
+      "skipLinkPreservesRoute": true
     },
     {
       "width": 1440,
@@ -18,7 +20,8 @@
       "passed": true,
       "historyNavigation": true,
       "focusManagement": true,
-      "textResize200": true
+      "textResize200": true,
+      "skipLinkPreservesRoute": true
     },
     {
       "width": 1440,
@@ -27,7 +30,8 @@
       "passed": true,
       "historyNavigation": true,
       "focusManagement": true,
-      "textResize200": true
+      "textResize200": true,
+      "skipLinkPreservesRoute": true
     },
     {
       "width": 768,
@@ -36,7 +40,8 @@
       "passed": true,
       "historyNavigation": true,
       "focusManagement": true,
-      "textResize200": true
+      "textResize200": true,
+      "skipLinkPreservesRoute": true
     },
     {
       "width": 768,
@@ -45,7 +50,8 @@
       "passed": true,
       "historyNavigation": true,
       "focusManagement": true,
-      "textResize200": true
+      "textResize200": true,
+      "skipLinkPreservesRoute": true
     },
     {
       "width": 768,
@@ -54,7 +60,8 @@
       "passed": true,
       "historyNavigation": true,
       "focusManagement": true,
-      "textResize200": true
+      "textResize200": true,
+      "skipLinkPreservesRoute": true
     },
     {
       "width": 375,
@@ -63,7 +70,8 @@
       "passed": true,
       "historyNavigation": true,
       "focusManagement": true,
-      "textResize200": true
+      "textResize200": true,
+      "skipLinkPreservesRoute": true
     },
     {
       "width": 375,
@@ -72,7 +80,8 @@
       "passed": true,
       "historyNavigation": true,
       "focusManagement": true,
-      "textResize200": true
+      "textResize200": true,
+      "skipLinkPreservesRoute": true
     },
     {
       "width": 375,
@@ -81,7 +90,8 @@
       "passed": true,
       "historyNavigation": true,
       "focusManagement": true,
-      "textResize200": true
+      "textResize200": true,
+      "skipLinkPreservesRoute": true
     }
   ]
 }

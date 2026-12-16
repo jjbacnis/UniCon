@@ -63,6 +63,31 @@ try {
         path: fileURLToPath(new URL(`${scenario}-${width}.png`, directory)),
         fullPage: width >= 768,
       });
+      const beforeSkipUrl = page.url();
+      const beforeSkipHistory = await page.evaluate(() => history.length);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      const targetScroll = await page
+        .getByRole('main')
+        .evaluate((element) =>
+          Math.min(
+            element.getBoundingClientRect().top + scrollY,
+            Math.max(0, document.documentElement.scrollHeight - innerHeight),
+          ),
+        );
+      await page.getByRole('link', { name: 'Skip to content' }).focus();
+      await page.keyboard.press('Enter');
+      await page.waitForFunction(() => document.activeElement === document.querySelector('main'));
+      assert.equal(page.url(), beforeSkipUrl);
+      assert.equal(await page.evaluate(() => history.length), beforeSkipHistory);
+      assert.ok(Math.abs((await page.evaluate(() => scrollY)) - targetScroll) <= 2);
+      assert.equal(await active.getAttribute('aria-current'), 'page');
+      assert.equal(
+        await page
+          .getByRole('navigation', { name: 'Demo presentation' })
+          .getByRole('link', { name: variant === 'guest' ? 'Guest layout' : 'Student layout' })
+          .getAttribute('aria-current'),
+        'page',
+      );
       await page.reload();
       await heading.waitFor();
       if (width < 768) {
@@ -163,6 +188,7 @@ try {
         historyNavigation: true,
         focusManagement: true,
         textResize200: true,
+        skipLinkPreservesRoute: true,
       });
       await page.close();
     }
@@ -175,15 +201,28 @@ try {
     await production.getByRole('link', { name: 'Notifications', exact: true }).count(),
     0,
   );
-  await production.goto('http://127.0.0.1:4175/feed');
+  await production.goto('http://127.0.0.1:4175/feed?tab=events');
   await production.getByRole('heading', { name: 'Home', level: 1 }).waitFor();
   await production.reload();
   await production.getByRole('heading', { name: 'Home', level: 1 }).waitFor();
+  await production.waitForFunction(
+    () => document.activeElement === document.querySelector('main h1'),
+  );
+  const productionUrl = production.url();
+  const productionHistory = await production.evaluate(() => history.length);
+  await production.getByRole('link', { name: 'Skip to content' }).focus();
+  await production.keyboard.press('Enter');
+  await production.waitForFunction(() => document.activeElement === document.querySelector('main'));
+  assert.equal(production.url(), productionUrl);
+  assert.equal(await production.evaluate(() => history.length), productionHistory);
   await production.close();
   await writeFile(
     new URL('browser-results.json', directory),
-    JSON.stringify({ browser: browser.version(), productionGuestOnly: true, results }, null, 2) +
-      '\n',
+    JSON.stringify(
+      { browser: browser.version(), productionGuestOnly: true, productionSkipLink: true, results },
+      null,
+      2,
+    ) + '\n',
   );
   console.log(JSON.stringify(results, null, 2));
 } finally {

@@ -23,3 +23,5 @@ node test/shell-browser-review.js /absolute/path/to/playwright/index.mjs
 ```
 
 No browser dependency was added to the application. These are local checks, not a root CI change, deployment, full accessibility audit or real-auth/academic persisted-workflow acceptance.
+
+Skip-link correction evidence: keyboard Enter on the accessible link focuses and scrolls to main while preserving the full route URL, history length, active navigation and Guest/Student presentation across all nine built-demo scenarios. Production BrowserRouter also preserves its query string. `skipLinkPreservesRoute` and `productionSkipLink` record these regressions; screenshots remain unchanged because the correction has no visual layout changes.
