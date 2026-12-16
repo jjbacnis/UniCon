@@ -32,6 +32,26 @@ blank optional values clear to null. Institution/email remain immutable. After P
 a fenced self read publishes authoritative data. No credentials/Session state changes.
 Privacy preferences are displayed; changing them and avatar storage remain deferred.
 
+## OTP form lifecycle correction
+
+The MVP presentation originally keyed AuthEntry to the runtime callback generation
+and treated PAGE_SUSPENDED as a broken coordination state. Switching away to read
+email therefore remounted the form and lost its challenge/code, although it did not
+revoke the server Session. The correction retains the adapter/form during suspension
+and keys guest resets to the validated durable signed-out lifecycle. Actual logout,
+invalid metadata and private-cache invalidation retain their existing behavior.
+AuthRuntime and BrowserCoordinator are unchanged; no proof/code is persisted.
+
+The existing built-production browser case now checks partially entered OTP retention
+for both page and modal, active Session resume without another verification/rotation,
+and challenge disposal on peer logout. It failed at OTP retention against the previous
+bundle and passes with the correction. Lifecycle events are synthetic in real Chromium;
+no real mailbox, Atlas or email delivery is used. The existing stale-state lifecycle
+case also passes (2/2 selected browser cases); 24/24 selected App/runtime/integration
+checks pass. No new test cases or dependencies were added.
+
+Suggested fix commit: `fix(auth): preserve OTP flow across page suspension`.
+
 ## Deliberately narrow Posts and Feed
 
 - `POST /api/posts`: full Session, strict `{content}` JSON, trimmed 1–300 characters;

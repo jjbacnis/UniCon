@@ -23,12 +23,24 @@ export function ProductionApp() {
   useEffect(() => {
     if (state.status !== 'bootstrapping') setStarted(true);
   }, [state.status]);
-  const [authBoundary, setAuthBoundary] = useState(0);
+  const suspended = state.failure?.code === 'PAGE_SUSPENDED';
+  const [authBoundary, setAuthBoundary] = useState('initial');
   useEffect(() => {
-    if (state.logout !== 'none' || state.failure?.kind === 'coordination') {
-      setAuthBoundary(state.generation);
+    // Local callback generations also change on suspend/resume; they are not logout boundaries.
+    if (suspended) return;
+    if (state.status === 'guest') {
+      try {
+        const fence = runtime.coordinator.read();
+        if (fence.phase === 'signedOut') {
+          setAuthBoundary(`signedOut:${fence.lineageId}:${fence.lifecycleId}`);
+        }
+      } catch {
+        setAuthBoundary(`blocked:${state.generation}`);
+      }
+    } else if (state.failure?.kind === 'coordination') {
+      setAuthBoundary(`blocked:${state.generation}`);
     }
-  }, [state.generation, state.logout, state.failure?.kind]);
+  }, [runtime, state.status, state.generation, state.failure?.kind, suspended]);
   const [isolated, setIsolated] = useState(false);
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState('');
@@ -47,7 +59,9 @@ export function ProductionApp() {
   const privateScope = `${state.generation}:${state.userId ?? 'guest'}`;
   const blocked =
     !started ||
-    (state.status === 'temporarilyUnavailable' && state.failure?.kind === 'coordination');
+    (state.status === 'temporarilyUnavailable' &&
+      state.failure?.kind === 'coordination' &&
+      !suspended);
   // Keep AuthFlow mounted while verification/completion temporarily publishes bootstrapping.
   const complete = () => {
     void navigate('/profile', { replace: true });
@@ -69,7 +83,7 @@ export function ProductionApp() {
   }
   return (
     <AuthEntry key={authBoundary} adapter={blocked ? undefined : adapter} onComplete={complete}>
-      {state.status === 'temporarilyUnavailable' && !formRejection && (
+      {state.status === 'temporarilyUnavailable' && !formRejection && !suspended && (
         <aside className="unicon-mvp unicon-mvp-notice" aria-label="Authentication status">
           <p role="status">
             Authentication is temporarily unavailable. Your session has not been restored.
@@ -131,7 +145,7 @@ export function ProductionApp() {
           <small>Reference: {state.failure?.code ?? 'UNAVAILABLE'}</small>
         </aside>
       )}
-      {state.status === 'bootstrapping' && (
+      {(state.status === 'bootstrapping' || suspended) && (
         <p className="unicon-mvp" role="status">
           Checking session…
         </p>

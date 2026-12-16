@@ -646,6 +646,60 @@ test('built production requires explicit isolated-context initialization and nev
   await page.getByRole('link', { name: 'Continue as a guest' }).click();
   await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
   expect((await status(context, id)).calls).toHaveLength(0);
+
+  await configure(context, id, { behavior: { '/auth/refresh': 'invalid' } });
+  await page.goto('/auth');
+  await page.getByRole('checkbox').check();
+  await page.getByRole('button', { name: 'Initialize this fresh context' }).click();
+  await page.getByLabel('Student email').fill('browser@campus.example.test');
+  await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeEnabled();
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByLabel('Digit 1', { exact: true }).fill('12');
+  // Synthetic lifecycle events reproduce leaving the OTP screen to read email.
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')));
+  await page.evaluate(() =>
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })),
+  );
+  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+  await expect(page.getByLabel('Digit 1', { exact: true })).toHaveValue('1');
+  await expect(page.getByLabel('Digit 2', { exact: true })).toHaveValue('2');
+  expect(
+    (await status(context, id)).calls.filter((call) => call.path === '/auth/request-code'),
+  ).toHaveLength(1);
+  await page.getByLabel('Digit 1', { exact: true }).fill('123456');
+  await page.getByRole('button', { name: 'Verify', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Edit profile', exact: true })).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')));
+  await page.evaluate(() =>
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })),
+  );
+  await expect(page.getByRole('button', { name: 'Edit profile', exact: true })).toBeVisible();
+  expect(
+    (await status(context, id)).calls.filter((call) => call.path === '/auth/verify-code'),
+  ).toHaveLength(1);
+  expect(
+    (await status(context, id)).calls.filter((call) => call.path === '/auth/refresh'),
+  ).toHaveLength(1);
+
+  await page.getByRole('button', { name: 'Log out', exact: true }).click();
+  await page.getByRole('link', { name: 'Continue as a guest' }).click();
+  await page.getByRole('link', { name: 'Join Unicon', exact: true }).first().click();
+  const modal = page.getByRole('dialog');
+  await expect(modal).toBeVisible();
+  await modal.getByLabel('Student email').fill('browser@campus.example.test');
+  await modal.getByRole('button', { name: 'Continue', exact: true }).click();
+  await modal.getByLabel('Digit 1', { exact: true }).fill('34');
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')));
+  await page.evaluate(() =>
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })),
+  );
+  await expect(modal).toBeVisible();
+  await expect(modal.getByLabel('Digit 1', { exact: true })).toHaveValue('3');
+  await expect(modal.getByLabel('Digit 2', { exact: true })).toHaveValue('4');
+  // A real durable logout from a peer must still discard the old modal/challenge.
+  const peer = await open(context);
+  expect(await invoke(peer, 'logout')).toBe('ok');
+  await expect(modal).toBeHidden();
 });
 
 test('failure to persist ready after cookie installation quarantines the mutation without replay', async ({
