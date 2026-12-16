@@ -1,0 +1,7 @@
+{
+  "name": "Centennial College",
+  "shortName": "Centennial",
+  "slug": "centennial-college",
+  "emailDomains": ["my.centennialcollege.ca", "centennialcollege.ca"],
+  "registrationEnabled": true
+}

@@ -1,5 +1,23 @@
 # Unicon — Frontend Implementation Plan
 
+## P7 — Approved integration stages; Stage 1 preparation
+
+The owner accepted backend P6 at `dea21b4` (392 unit / 314 integration tests,
+all three jobs successful in CI 49817935798, owner-reported) and approved five P7
+stages: development environment/contracts; auth runtime/coordination; real
+OTP/onboarding integration; self-profile/Sessions UI; end-to-end acceptance.
+FE-10 proceeds from merged `bb3ae27` without requiring FE-05–FE-09 presentation first.
+Sessions management UI is included in P7; in-app security notifications remain later.
+
+Only Stage 1 preparation is active. Existing Atlas `unicon_dev`, fixed localhost
+ports 5173/3000, the owned `uniconnection.app` domain and proposed
+`mail.uniconnection.app` sender are selected. The owner-supplied backend `.env`
+passes offline validation; the independent operator pin and live target remain
+unconfirmed. No database apply, DNS change, real email
+or auth runtime implementation is authorized by this preparation. Each concrete
+external mutation requires separate approval; Stage 2 waits for Stage 1 acceptance.
+See [environment inspection, joint setup sequence and offline operator templates](review/p7/DEVELOPMENT_ENVIRONMENT.md).
+
 ## Decision and ownership
 
 Owner-approved direction: start a new frontend from scratch in `feat/frontend`. This supersedes the previous frontend parity migration, legacy-entry preservation, map-replacement prerequisite and branch-creation instructions. FE-01 was accepted at `1abc3c3`; FE-02 was technically accepted at `4ee865f`; FE-03 was fully accepted at `46e6dc4`; FE-04 is implemented pending owner review. Later steps require scoped review; this roadmap does not authorize all modules at once.
