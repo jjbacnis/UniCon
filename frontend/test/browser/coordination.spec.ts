@@ -632,14 +632,17 @@ for (const width of [375, 768, 1440])
       ),
     ).toBe(false);
   });
-test('built production keeps real auth screens unavailable and never falls back to demo', async ({
+test('built production requires explicit isolated-context initialization and never falls back to demo', async ({
   context,
 }) => {
   const id = await fixture(context),
     page = await context.newPage();
   await page.goto('/auth');
   await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeDisabled();
-  await expect(page.getByRole('status')).toContainText('not available');
+  await expect(page.getByRole('complementary', { name: 'Authentication status' })).toContainText(
+    'First visit',
+  );
+  await expect(page.getByRole('button', { name: 'Initialize this fresh context' })).toBeDisabled();
   await page.getByRole('link', { name: 'Continue as a guest' }).click();
   await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
   expect((await status(context, id)).calls).toHaveLength(0);

@@ -1,5 +1,7 @@
 # Unicon — Frontend Implementation Plan
 
+Current authorized rapid MVP: real shared auth screen wiring, self Profile and own private text Posts/Feed are implemented as a review candidate. See [MVP demo guide](../docs/MVP_DEMO.md) for limits, setup and checks. This does not close the remaining formal P7 stages, accept Stage 2 remotely or authorize production/social access.
+
 ## P7 — Approved integration stages; Stage 2 planning
 
 Stage 1 is owner-accepted for development at `f154106`. The owner independently

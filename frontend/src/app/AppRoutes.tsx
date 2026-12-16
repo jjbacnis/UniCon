@@ -14,12 +14,13 @@ import { appPath } from './navigation';
 import type { ShellVariant } from './navigation';
 import { AuthPage } from '../features/auth/AuthPage';
 import type { AuthAdapter, VerifiedIdentity } from '../features/auth/auth.types';
+import { ProfilePage } from '../features/profile/ProfilePage';
+import { FeedPage } from '../features/posts/FeedPage';
 import { RouteNavigationEffects } from './RouteNavigationEffects';
 
 type RoutePreview = { path: string; title: string; studentOnly?: boolean; reserved?: boolean };
 
 const pageRoutes: RoutePreview[] = [
-  { path: 'profile', title: 'Profile', studentOnly: true },
   { path: 'notifications', title: 'Notifications', studentOnly: true },
   { path: 'settings', title: 'Settings and Privacy', studentOnly: true },
   { path: 'events/:eventId', title: 'Event details' },
@@ -70,11 +71,15 @@ function FeedPlaceholder({ basePath }: { basePath: string }) {
 }
 
 export function AppRoutes({
+  privateScope = 'guest',
+  real = false,
   variant = 'guest',
   basePath = '',
   authAdapter,
   onAuthComplete = () => {},
 }: {
+  privateScope?: string;
+  real?: boolean;
   authAdapter?: AuthAdapter;
   onAuthComplete?: (identity: VerifiedIdentity) => void;
   variant?: ShellVariant;
@@ -92,8 +97,33 @@ export function AppRoutes({
           }
         />
         <Route element={<ApplicationLayout variant={variant} basePath={basePath} />}>
-          <Route index element={<Navigate to={appPath(basePath, 'feed')} replace />} />
-          <Route path="feed" element={<FeedPlaceholder basePath={basePath} />} />
+          <Route
+            index
+            element={
+              <Navigate
+                to={appPath(basePath, real && !studentPresentation ? 'auth' : 'feed')}
+                replace
+              />
+            }
+          />
+          <Route
+            path="feed"
+            element={
+              real ? <FeedPage key={privateScope} /> : <FeedPlaceholder basePath={basePath} />
+            }
+          />
+          <Route
+            path="profile"
+            element={
+              real && studentPresentation ? (
+                <ProfilePage key={privateScope} />
+              ) : studentPresentation ? (
+                <PlaceholderPage title="Profile" />
+              ) : (
+                <UnavailablePage basePath={basePath} />
+              )
+            }
+          />
           {pageRoutes.map(({ path, title, studentOnly, reserved }) => (
             <Route
               key={path}

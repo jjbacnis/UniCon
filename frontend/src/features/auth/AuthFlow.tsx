@@ -122,6 +122,7 @@ export function AuthFlow({
         <SetupProfileForm
           guestAction={guestAction}
           identity={flow.identity}
+          avatarPreview={adapter?.supportsAvatarPreview !== false}
           pending={!!flow.pending}
           onSubmit={(profile) => {
             void flow.complete(profile);

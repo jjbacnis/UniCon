@@ -74,6 +74,7 @@ export function createRealAuthAdapter(runtime: AuthRuntime): AuthAdapter {
     resendAvailableAt: Date.parse(data.resendAvailableAt),
   });
   return {
+    supportsAvatarPreview: false,
     now: () => Date.now(),
     currentIdentity: identity,
     request: (email) => run(async () => challenge(await runtime.requestCode(email))),

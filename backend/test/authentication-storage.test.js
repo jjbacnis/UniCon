@@ -132,8 +132,8 @@ test('exact-name metadata reads preserve absent collections and fail closed on a
 });
 test('fixed inventory includes actual Event/EventHistory names without secondary indexes and imports no models', () => {
   const names = inventory.map((item) => item.name);
-  assert.equal(names.length, 10);
-  assert.equal(new Set(names).size, 10);
+  assert.equal(names.length, 11);
+  assert.equal(new Set(names).size, 11);
   assert.deepEqual(row(inventory, 'events').indexes, []);
   assert.deepEqual(row(inventory, 'eventhistories').indexes, []);
   assert.equal(require.cache[require.resolve('../dist/modules/users/users.model')], undefined);
@@ -243,14 +243,14 @@ test('complete late-collection preflight precedes every DDL; compatible read-onl
   });
   const bad = fake(items);
   assert.deepEqual(await applyAuthenticationIndexes(bad.connection), { status: 'conflict' });
-  assert.equal(bad.calls.filter((call) => call[0] === 'indexes').length, 10);
+  assert.equal(bad.calls.filter((call) => call[0] === 'indexes').length, inventory.length);
   assert.equal(
     bad.calls.some((call) => ['DDL', 'WRITE'].includes(call[0])),
     false,
   );
   const good = fake();
   await verifyAuthenticationStorage(good.connection);
-  assert.equal(good.calls.filter((call) => call[0] === 'indexes').length, 10);
+  assert.equal(good.calls.filter((call) => call[0] === 'indexes').length, inventory.length);
   assert.deepEqual(good.calls[0], ['hello', { hello: 1 }, { timeoutMS: 5000 }]);
   assert.equal(
     good.calls.some((call) => ['DDL', 'WRITE'].includes(call[0])),
@@ -353,7 +353,7 @@ test('unsupported collection validators/options reject in complete preflight and
     const original = structuredClone(items),
       f = fake(items);
     assert.deepEqual(await applyAuthenticationIndexes(f.connection), { status: 'conflict' });
-    assert.equal(f.calls.filter((call) => call[0] === 'indexes').length, 10);
+    assert.equal(f.calls.filter((call) => call[0] === 'indexes').length, inventory.length);
     assert.equal(
       f.calls.some((call) => ['DDL', 'WRITE'].includes(call[0])),
       false,

@@ -69,7 +69,7 @@ test('empty storage is prepared and fully verified without inserting documents; 
   assert.deepEqual(await applyAuthenticationIndexes(connection), { status: 'ready' });
   await verifyAuthenticationStorage(connection);
   const first = await metadata();
-  assert.equal(first.length, 10);
+  assert.equal(first.length, inventory.length);
   for (const row of first) assert.equal(row.documents.length, 0);
   assert.equal((await indexes('users')).find((item) => item.name === 'email_1').unique, true);
   for (const name of ['events', 'eventhistories'])
@@ -247,7 +247,7 @@ test('partial DDL failure never acknowledges readiness; a fresh explicit retry c
       await db()
         .listCollections({ name: { $in: inventory.map((item) => item.name) } })
         .toArray()
-    ).length < 10,
+    ).length < inventory.length,
   );
   assert.equal(await db().collection('users').countDocuments(), 0);
   assert.deepEqual(await applyAuthenticationIndexes(connection), { status: 'ready' });

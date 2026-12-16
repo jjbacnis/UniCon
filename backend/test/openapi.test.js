@@ -8,6 +8,10 @@ const test = require('node:test');
 const { document, dereference, assertResponse } = require('./support/openapi.cjs');
 const { ApplicationError } = require('../dist/shared/errors');
 const { createAuthentication } = require('../dist/app/authentication');
+const { createPostsService } = require('../dist/modules/posts/posts.service');
+const { createPostsRouter } = require('../dist/modules/posts/posts.http');
+const { createFeedRouter } = require('../dist/modules/feed/feed.http');
+const { requireFullSession } = require('../dist/middleware/session-scope');
 const createUsersRouter = require('../dist/modules/users/users.routes');
 const createApplication = require('../dist/config/express');
 const { applicationSettings } = require('./support/authentication-config.cjs');
@@ -25,12 +29,16 @@ function mountedOperations(router, prefix) {
 }
 test('OpenAPI operations exactly match the composed P5 routers and every local reference resolves', () => {
   const auth = createAuthentication(settings);
+  const posts = createPostsService(auth.resourceServices);
+  const full = [auth.authenticate, requireFullSession];
   const mounted = [
     ...mountedOperations(auth.authRouter, '/api/auth'),
     ...mountedOperations(auth.sessionRouter, '/api/sessions'),
     ...mountedOperations(auth.onboardingRouter, '/api/users'),
     ...mountedOperations(auth.profileRouter, '/api/users'),
     ...mountedOperations(createUsersRouter(auth.authenticate), '/api/users'),
+    ...mountedOperations(createPostsRouter({ full, service: posts }), '/api'),
+    ...mountedOperations(createFeedRouter({ full, posts }), '/api'),
   ];
   const published = Object.entries(document.paths).flatMap(([path, methods]) =>
     Object.keys(methods).map((method) => `${method.toUpperCase()} ${path}`),

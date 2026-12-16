@@ -12,11 +12,13 @@ import { Input } from '../../components/ui/Input';
 import type { ProfileDraft, VerifiedIdentity } from './auth.types';
 export function SetupProfileForm({
   identity,
+  avatarPreview = true,
   pending,
   onSubmit,
   guestAction,
 }: {
   identity: VerifiedIdentity;
+  avatarPreview?: boolean;
   pending: boolean;
   onSubmit: (profile: ProfileDraft) => void;
   guestAction?: ReactNode;
@@ -53,32 +55,37 @@ export function SetupProfileForm({
             size="large"
             alt="Profile photo preview"
           />
-          <label className="unicon-auth-photo__label" htmlFor={fileId}>
-            Add profile photo
-          </label>
-          <input
-            id={fileId}
-            aria-label="Add profile photo"
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            disabled={pending}
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (!file) return;
-              // Provisional demo preview limits; not an upload API contract.
-              if (
-                !['image/png', 'image/jpeg', 'image/webp'].includes(file.type) ||
-                file.size > 5 * 1024 * 1024
-              ) {
-                setError('Choose a PNG, JPEG or WebP image up to 5 MiB.');
-                event.target.value = '';
-                return;
-              }
-              setError('');
-              setAvatar(file);
-            }}
-          />
-          {error && <p role="alert">{error}</p>}
+          {!avatarPreview && <p>Profile photos are not available yet.</p>}
+          {avatarPreview && (
+            <>
+              <label className="unicon-auth-photo__label" htmlFor={fileId}>
+                Add profile photo
+              </label>
+              <input
+                id={fileId}
+                aria-label="Add profile photo"
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                disabled={pending}
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (!file) return;
+                  // Provisional demo preview limits; not an upload API contract.
+                  if (
+                    !['image/png', 'image/jpeg', 'image/webp'].includes(file.type) ||
+                    file.size > 5 * 1024 * 1024
+                  ) {
+                    setError('Choose a PNG, JPEG or WebP image up to 5 MiB.');
+                    event.target.value = '';
+                    return;
+                  }
+                  setError('');
+                  setAvatar(file);
+                }}
+              />
+              {error && <p role="alert">{error}</p>}
+            </>
+          )}
         </div>
         <p className="unicon-auth-identity">
           {identity.email}
@@ -90,6 +97,8 @@ export function SetupProfileForm({
             label="First name"
             autoComplete="given-name"
             placeholder="Enter your first name"
+            maxLength={80}
+            readOnly={identity.complete}
             required
             value={firstName}
             disabled={pending}
@@ -97,6 +106,8 @@ export function SetupProfileForm({
           />
           <Input
             label="Last name (optional)"
+            maxLength={80}
+            readOnly={identity.complete}
             autoComplete="family-name"
             placeholder="Enter your last name"
             value={lastName}

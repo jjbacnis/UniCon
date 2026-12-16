@@ -1,5 +1,7 @@
 # UniCon implementation plan
 
+Rapid development MVP is implemented pending owner review. It wires existing P7 auth screens, self Profile and private own text Post/Feed persistence without closing P8/P10/P11 or production gates. See [demo guide and evidence](MVP_DEMO.md). No new MVP commit/push or real infrastructure activation was performed; earlier phase descriptions retain historical status.
+
 Current status: P5 and P6 6A/6B are owner-accepted; 6C is implemented pending final P6 review/remote CI. See the P6 entries and PROFILE_ONBOARDING.md for current evidence. No automatic P7 or commit/push.
 
 Historical planning baseline: Session 06 planning, December 12, 2026. P4 remote acceptance is complete at b78c09101816cab5a101f8734df5e3c4cec4042d. P5 foundations through 06E.1 are implemented unmounted, with per-iteration authorization/evidence below; this document does not automatically authorize subsequent work. Session 01B changed documentation only; Sessions 02A-02E now complete P1 initial backend application TS migration; milestone scopes and evidence are recorded below. Phase scopes describe future work, not permission to install dependencies, change branches, commit, push or deploy automatically. Each coding session has a bounded review surface, acceptance checks and an independent proposed commit.

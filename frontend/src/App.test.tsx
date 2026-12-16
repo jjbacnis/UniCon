@@ -1,7 +1,7 @@
 /**
  * Application: UniCon
  * Developer: 301468504 - Vadim Iskakov
- * Verifies production remains guest-only without network or browser-storage authentication.
+ * Verifies production guest boundaries and fail-closed authentication without coordination APIs.
  */
 
 import { render, screen } from '@testing-library/react';
@@ -34,13 +34,15 @@ test('URL parameters and synthetic stored tokens cannot enable the student shell
   }
 });
 
-test('production auth has standalone layout, explicit unavailability and a working guest link', async () => {
+test('production auth fails closed without coordination APIs and retains a working guest link', async () => {
   window.history.replaceState(null, '', '/auth');
   const user = (await import('@testing-library/user-event')).default.setup();
   render(<App />);
   expect(screen.queryByRole('complementary', { name: 'Discovery' })).toBeNull();
   expect(document.querySelector('.unicon-shell')).toBeNull();
-  expect(screen.getByRole('status').textContent).toContain('not available');
+  expect(
+    await screen.findByText('Authentication is not available yet. Please continue as a guest.'),
+  ).toBeTruthy();
   expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Continue' }).disabled).toBe(true);
   await user.click(screen.getByRole('link', { name: 'Continue as a guest' }));
   expect(window.location.pathname).toBe('/feed');

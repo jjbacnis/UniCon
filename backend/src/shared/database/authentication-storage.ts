@@ -64,6 +64,15 @@ export const authenticationStorageInventory: readonly CollectionContract[] = [
       { name: 'security_event_cleanup', key: { cleanupAt: 1 }, ttl: 0 },
     ],
   },
+  {
+    name: 'posts',
+    indexes: [
+      {
+        name: 'post_owner_feed',
+        key: { authorId: 1, institutionId: 1, visibility: 1, createdAt: -1, _id: -1 },
+      },
+    ],
+  },
   { name: 'events', indexes: [] },
   { name: 'eventhistories', indexes: [] },
 ];

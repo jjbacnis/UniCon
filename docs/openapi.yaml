@@ -1,8 +1,8 @@
 "openapi": "3.1.0"
 "info":
-  "title": "UniCon authentication and self-profile contracts"
-  "version": "0.4.0"
-  "description": "Mounted P5 authentication and P6 onboarding/self-profile contracts. P7 frontend and P10 foreign-profile visibility remain deferred. No Institution Admin HTTP API or production-readiness claim."
+  "title": "UniCon authentication, self-profile and private publication contracts"
+  "version": "0.5.0"
+  "description": "Mounted P5 authentication, P6 self-profile and development self-only Post/Feed contracts. P7 production screen integration is a development MVP candidate; P10 foreign-profile visibility remains deferred. No Institution Admin HTTP API or production-readiness claim."
 "x-cutover":
   "status": "06G.1 Step 2B mounted with real password-free Users provisioning; password register/login/signin and legacy PUT/DELETE self are removed. No compatibility layer or database migration."
   "readiness": "Server validates configuration/connects, verifies fixed aggregate storage read-only, then listens. Every runtime model/connection disables implicit DDL. Guarded auth:indexes and institutions:create remain separately authorized operator actions, never startup provisioning."
@@ -959,8 +959,108 @@
           "$ref": "#/components/responses/Error500"
         "503":
           "$ref": "#/components/responses/Error503"
+  /api/posts:
+    post:
+      x-implementation-status: implemented-mounted
+      operationId: createOwnPost
+      summary: Create a private text publication
+      tags: [Posts]
+      description: >-
+        Development MVP, full current Session required. Private onlyMe visibility is server assigned.
+        Author and verified institution come from current database authority. Raw Bearer is independently
+        verified under the shared User fence; current Session/epoch/JWT are rechecked after insertion.
+        No foreign-wall, linked Event, attachment or public/social sharing support. No client retries.
+      security:
+        - accessBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [content]
+              properties:
+                content:
+                  type: string
+                  minLength: 1
+                  maxLength: 300
+                  description: Trimmed nonempty text; control characters other than tab/newline/CR are rejected.
+      responses:
+        "201":
+          description: Confirmed creation; credentials are never returned.
+          headers:
+            Cache-Control:
+              schema: { type: string, const: "private, no-store" }
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [success, data]
+                properties:
+                  success: { type: boolean, const: true }
+                  data: { $ref: "#/components/schemas/OwnPost" }
+        "400": { $ref: "#/components/responses/Error400" }
+        "401": { $ref: "#/components/responses/Error401" }
+        "403": { $ref: "#/components/responses/Error403" }
+        "413": { $ref: "#/components/responses/Error413" }
+        "415": { $ref: "#/components/responses/Error415" }
+        "500": { $ref: "#/components/responses/Error500" }
+        "503": { $ref: "#/components/responses/Error503" }
+  /api/feed:
+    get:
+      x-implementation-status: implemented-mounted
+      operationId: readOwnPostFeed
+      summary: Read the latest 50 own publications
+      tags: [Feed]
+      description: >-
+        Full current Session required. Empty body/params/query only. Read-only transactional snapshot;
+        current User/Session/epoch/JWT and verified institution checked in the same snapshot.
+        Intersects authorId, institutionId and explicit onlyMe visibility. Stable createdAt DESC/id DESC
+        order, maximum 50 entries, no cursor. Guest and foreign-user publications are unavailable.
+        Author contains the current owner's first name only; no foreign profile facts are joined.
+      security:
+        - accessBearer: []
+      responses:
+        "200":
+          description: Self-only Post read composition; no Event data.
+          headers:
+            Cache-Control:
+              schema: { type: string, const: "private, no-store" }
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [success, data]
+                properties:
+                  success: { type: boolean, const: true }
+                  data:
+                    type: array
+                    maxItems: 50
+                    items: { $ref: "#/components/schemas/OwnPost" }
+        "400": { $ref: "#/components/responses/Error400" }
+        "401": { $ref: "#/components/responses/Error401" }
+        "403": { $ref: "#/components/responses/Error403" }
+        "500": { $ref: "#/components/responses/Error500" }
+        "503": { $ref: "#/components/responses/Error503" }
 "components":
   "schemas":
+    OwnPost:
+      type: object
+      additionalProperties: false
+      required: [id, content, createdAt, author]
+      properties:
+        id: { type: string, pattern: "^[a-f0-9]{24}$" }
+        content: { type: string, minLength: 1, maxLength: 300 }
+        createdAt: { type: string, format: date-time }
+        author:
+          type: object
+          additionalProperties: false
+          required: [firstName]
+          properties:
+            firstName: { type: string, minLength: 1, maxLength: 80 }
     CompleteOnboardingBody:
       type: "object"
       additionalProperties: false

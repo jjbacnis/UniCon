@@ -172,6 +172,12 @@ export function createAuthentication(config: ApplicationSettings) {
     profile: createOnboardingProfile({ connection, environment }),
   });
   return {
+    resourceServices: {
+      connection,
+      environment,
+      transactions,
+      tokens: { verify: tokens.verify, assertTime: tokens.assertTime },
+    },
     profileRouter: createProfileRouter({
       service: createProfileManagement({ connection, environment, tokens, transactions }),
     }),

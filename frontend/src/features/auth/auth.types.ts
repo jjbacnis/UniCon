@@ -29,6 +29,7 @@ export class AuthFlowError extends Error {
 export type ProfileDraft = { firstName: string; lastName: string; avatar?: File };
 // UI port, not a wire AccessResponse. Real integration must separately verify and load /users/me.
 export type AuthAdapter = {
+  supportsAvatarPreview?: boolean;
   now: () => number;
   currentIdentity?: () => VerifiedIdentity | undefined;
   request: (email: string) => Promise<Challenge>;

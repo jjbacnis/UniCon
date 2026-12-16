@@ -1,5 +1,7 @@
 # UniCon frontend
 
+Rapid development MVP connects production Welcome/OTP/Setup/AuthModal to the existing real runtime, plus self-profile editing and a private text-publication Feed. Explicit fresh-context initialization is required on first use; no metadata reset or demo fallback. See [demo setup and actual verification](../docs/MVP_DEMO.md). Stage 2 remains the separate `d7bbf43` commit; historical deferred-screen descriptions below are superseded for this MVP only.
+
 ## Current scope: P7 Stage 2 runtime acceptance candidate
 
 P7 Stage 2 adds native fetch/Zod wire validation, a memory-only Auth Runtime,

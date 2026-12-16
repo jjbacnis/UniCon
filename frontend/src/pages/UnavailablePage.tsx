@@ -1,7 +1,7 @@
 /**
  * Application: UniCon
  * Developer: 301468504 - Vadim Iskakov
- * Keeps production private destinations unavailable until real authentication is integrated.
+ * Keeps unauthenticated private destinations unavailable without revealing student content.
  */
 
 import { Link } from 'react-router';
@@ -12,7 +12,7 @@ export function UnavailablePage({ basePath }: { basePath: string }) {
   return (
     <PlaceholderPage
       title="This section is not available yet"
-      description="Real authentication and feature integration are not connected. No private content is loaded."
+      description="Sign in and complete your profile to access private content. Some features are still under development."
     >
       <Link to={appPath(basePath, 'feed')}>Back to Home</Link>
     </PlaceholderPage>

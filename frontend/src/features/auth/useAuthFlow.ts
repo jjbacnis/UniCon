@@ -42,6 +42,14 @@ export function useAuthFlow(
     };
   }, [adapter]);
 
+  useEffect(() => {
+    const saved = adapter?.currentIdentity?.();
+    if (step === 'email' && saved && (!saved.complete || saved.sessionScope === 'onboarding')) {
+      setIdentity(saved);
+      setStep('setup');
+    }
+  });
+
   async function run(name: string, work: () => Promise<void>) {
     if (!adapter || busy.current) return;
     busy.current = true;

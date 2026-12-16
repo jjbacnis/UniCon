@@ -7,6 +7,9 @@ import express = require('express');
 import { createAuthentication, type ApplicationSettings } from '../authentication';
 import createUsersRouter = require('../../modules/users/users.routes');
 import createEventsRouters = require('../../modules/events/events.routes');
+import { createPostsService } from '../../modules/posts/posts.service';
+import { createFeedRouter } from '../../modules/feed/feed.http';
+import { createPostsRouter } from '../../modules/posts/posts.http';
 import { requireFullSession } from '../../middleware/session-scope';
 import { bodyParserErrorHandler } from '../../middleware/error-handler';
 function createRouter(config: ApplicationSettings) {
@@ -22,6 +25,9 @@ function createRouter(config: ApplicationSettings) {
   router.use(express.urlencoded({ extended: false, limit: 102400 }));
   router.use(bodyParserErrorHandler);
   const full: express.RequestHandler[] = [auth.authenticate, requireFullSession];
+  const posts = createPostsService(auth.resourceServices);
+  router.use(createPostsRouter({ full, service: posts }));
+  router.use(createFeedRouter({ full, posts }));
   const events = createEventsRouters(full);
   router.use('/public/events', events.publicRouter);
   router.use('/events', events.authenticatedRouter);
