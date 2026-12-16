@@ -5,7 +5,7 @@ name: UniCon CI
 
 on:
   push:
-    branches: [main, chore/project-setup]
+    branches: [main, chore/project-setup, feat/frontend]
   pull_request:
 
 permissions:
