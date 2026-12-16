@@ -51,9 +51,6 @@ export function OtpForm({
         disabled={!!pending || expired || locked || (limited && waiting)}
         invalid={problem?.kind === 'invalid'}
       />
-      {!expired && (
-        <p className="unicon-auth-note">Code expires in {remaining(challenge.expiresAt, now)}</p>
-      )}
       {expired && <p role="status">This code has expired. Change email to request a new code.</p>}
       {locked && (
         <p role="status">
@@ -75,17 +72,19 @@ export function OtpForm({
       >
         Verify
       </Button>
-      <Button
-        variant="text"
-        loading={pending === 'resend'}
-        disabled={!!pending || expired || locked || now < resendAt}
-        onClick={onResend}
-      >
-        {now < resendAt ? `Resend in ${remaining(resendAt, now)}` : 'Resend code'}
-      </Button>
-      <Button variant="text" onClick={onChangeEmail}>
-        Change email
-      </Button>
+      <div className="unicon-auth-actions">
+        <Button
+          variant="text"
+          loading={pending === 'resend'}
+          disabled={!!pending || expired || locked || now < resendAt}
+          onClick={onResend}
+        >
+          {now < resendAt ? `Resend in ${remaining(resendAt, now)}` : 'Resend code'}
+        </Button>
+        <Button variant="text" onClick={onChangeEmail}>
+          Change email
+        </Button>
+      </div>
     </form>
   );
 }

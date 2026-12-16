@@ -181,3 +181,29 @@ Verification: lint, format check, typechecking and both builds pass. Chromium ve
 Owner requested Welcome label 16px, email/action 21px, guest continuation 18px and footer 14px, with smaller gaps and controls. Welcome form now caps at 560px with a 600px heading area; its email field is 48px minimum and action is 52px minimum with 20px radius. Form/field gaps are 12px/4px, heading gap 12–24px and guest top margin 8px. Desktop title stays 48px and “next” remains the second line. These Welcome-local overrides supersede its previous 60px action geometry; OTP/Setup and shared UI defaults are unchanged. Production and demo reuse the same styles.
 
 Verification: lint, formatting, strict typecheck and both builds pass. Chromium confirms the exact requested text sizes, normal two-line Welcome title, 52px Welcome action, desktop fitting across all three auth steps at 1366×768/1440×900/1440×1000, mobile/tablet flow completion and no horizontal overflow at 200% text. Welcome permits natural first-phrase wrapping under enlarged text while “next” remains a separate block. Diagnostic results are in `/private/tmp/unicon-auth-compact-results.json`; component tests were not rerun for the CSS-only change. Suggested commit: `style(frontend): compact welcome form and typography`.
+
+### FE-04 visual review — shared sign-in frame
+
+Owner approved reusing Welcome geometry for OTP, then clarified that the approved Welcome position relative to the illustration must remain unchanged. AuthFlow exposes a narrow presentation-step notification; AuthPage measures the Welcome section and retains its reference height during desktop OTP only when real OTP content fits before the footer. Content extends downward from the same title origin, with normal-flow fallback for insufficient space. No larger fixed/minimum stage is introduced. Shared sign-in CSS owns form/button dimensions and gaps; OTP has its own cells and a wrapping secondary-action row. Welcome title remains left-aligned; subsequent visual review centers OTP title text over its form. Setup and modal remain natural-layout presentations. No authentication policy, network or production/demo boundary changes.
+
+Verification: lint/format/typecheck, 45 tests and both builds pass. Built Chromium page/modal scenarios pass at 375/768/1440px; targeted checks confirm unchanged Welcome geometry, matching desktop title origins and unchanged illustration at 1366×768/1440×900/1440×1000, footer clearance, errors and 200% text fallback. Evidence details are in [FE-04 review](review/fe04/README.md#shared-sign-in-title-anchor). No commit/push performed. Suggested commit: `fix(frontend): share sign-in layout and preserve title anchor`.
+
+### FE-04 visual review — OTP cleanup
+
+Owner requested centered OTP title text, removal of the visible “Code expires in” countdown and no “Continue as a guest” link on verification. OTP title/description now center over the shared form width, with its vertical Welcome anchor retained. Expiration checks/expired feedback and resend cooldown remain; Welcome/Setup guest links are retained. The browser review checks absence of the removed presentation and uses the actual form bottom for footer clearance.
+
+Verification: lint/format/typecheck, 45 tests, both builds and built-browser page/modal flows pass. Review assertions verify removed countdown/guest link, preserved title height and expiration/lock/resend behavior. ResizeObserver also watches actual flow content so enlarged text can release the anchor even when the section itself retains its reference height. No commit/push performed. Suggested commit: `fix(frontend): refine shared OTP presentation`.
+
+OTP subtitle review sets prompt and email to 21px with 31.5px line-height in the shared page/modal presentation; existing weights and centered alignment remain. Suggested commit: `style(frontend): enlarge OTP subtitle`.
+
+OTP secondary-action review sets Resend and Change email to the same 18px typography size as Continue as a guest, retaining existing button weights/targets and shared sizing tokens.
+
+OTP cell review changes stretched landscape cells to a centered portrait row: 48×60px desktop, 44×52px mobile, 12px radius, 12px/8px gaps. Columns shrink when the viewport cannot fit those maxima. The shared page/modal input component, typography, keyboard/paste and expiry behavior remain unchanged. Suggested commit: `style(frontend): compact OTP code inputs`.
+
+OTP spacing/type review increases gaps to 28px desktop / 16px mobile and digit weight to Semibold 600, retaining portrait cells and responsive shrinkage. Suggested commit: `style(frontend): refine OTP input spacing and weight`.
+
+OTP secondary-button review uses Medium 500 for Resend/Change email in page and modal. Verify retains shared Continue primary-button Semibold 600; sizes and Semibold code digits remain. Suggested commit: `style(frontend): use medium OTP button labels`.
+
+OTP width clarification increases actual cell width to 56px desktop / up to 48px mobile, keeping 60px/52px heights. Desktop gap remains 28px; mobile gap is 8px to accommodate larger controls. Suggested commit: `style(frontend): widen OTP code cells`.
+
+OTP focus review colors the existing border Primary on focus and removes the external rectangle; invalid blur returns to Error with existing aria-invalid/messages. Preserve the owner's manual desktop 52px cell width / 14px gap. Suggested commit: `style(frontend): match OTP border focus to input fields`.

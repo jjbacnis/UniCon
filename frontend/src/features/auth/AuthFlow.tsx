@@ -4,24 +4,29 @@
  * Authentication presentation shared by page and modal; credentials remain outside UI.
  */
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import icon from '../../assets/branding/icon.svg';
 import { FormMessage } from '../../components/ui/FormMessage';
 import { EmailForm } from './EmailForm';
 import { OtpForm } from './OtpForm';
 import { SetupProfileForm } from './SetupProfileForm';
 import { useAuthFlow } from './useAuthFlow';
-import type { AuthAdapter, VerifiedIdentity } from './auth.types';
+import type { AuthAdapter, AuthStep, VerifiedIdentity } from './auth.types';
 export function AuthFlow({
   adapter,
   modal = false,
   onComplete,
+  onStepChange,
 }: {
   adapter: AuthAdapter | undefined;
   modal?: boolean;
   onComplete: (identity: VerifiedIdentity) => void;
+  onStepChange?: (step: AuthStep) => void;
 }) {
   const flow = useAuthFlow(adapter, onComplete);
+  useLayoutEffect(() => {
+    onStepChange?.(flow.step);
+  }, [flow.step, onStepChange]);
   const heading = useRef<HTMLHeadingElement>(null);
   const previousStep = useRef(flow.step);
   useEffect(() => {
@@ -46,7 +51,7 @@ export function AuthFlow({
   return (
     <div
       data-step={flow.step}
-      className={`unicon-auth-flow${modal ? ' unicon-auth-flow--modal' : ''}`}
+      className={`unicon-auth-flow${modal ? ' unicon-auth-flow--modal' : ''}${flow.step !== 'setup' ? ' unicon-auth-flow--sign-in' : ''}`}
     >
       {modal && flow.step !== 'setup' && <img className="unicon-auth-mark" src={icon} alt="" />}
       <h1 ref={heading} tabIndex={0}>

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 const { chromium } = await import(process.argv[2] ?? 'playwright');
-const directory = new URL('../review/fe04/', import.meta.url);
+const directory = new URL(process.argv[3] ?? '../review/fe04/', import.meta.url);
 await mkdir(directory, { recursive: true });
 const browser = await chromium.launch({ headless: true });
 const results = [];
@@ -89,6 +89,15 @@ try {
           'focus containment',
         );
       } else assert.equal(await page.locator('.unicon-shell').count(), 0, 'standalone auth layout');
+      const welcomeFrame =
+        mode === 'page' && width >= 1200
+          ? await page.evaluate(() => ({
+              titleTop: document.querySelector('main h1').getBoundingClientRect().top,
+              iconTop: document.querySelector('.unicon-auth-illustration').getBoundingClientRect()
+                .top,
+              formWidth: document.querySelector('.unicon-auth-form').getBoundingClientRect().width,
+            }))
+          : undefined;
       await snap(page, `${mode}-welcome-${width}`);
       await page.getByLabel('Student email', { exact: true }).fill('review@campus.example.test');
       await page.getByRole('button', { name: 'Continue', exact: true }).click();
@@ -96,6 +105,31 @@ try {
       assert.equal(
         await page.getByRole('button', { name: 'Verify', exact: true }).isDisabled(),
         true,
+      );
+      if (welcomeFrame) {
+        await page.waitForFunction(
+          (top) =>
+            Math.abs(document.querySelector('main h1').getBoundingClientRect().top - top) <= 1,
+          welcomeFrame.titleTop,
+        );
+        const verificationFrame = await page.evaluate(() => ({
+          iconTop: document.querySelector('.unicon-auth-illustration').getBoundingClientRect().top,
+          formWidth: document.querySelector('.unicon-auth-form').getBoundingClientRect().width,
+          buttonHeight: document
+            .querySelector('.unicon-auth-form .unicon-button--primary')
+            .getBoundingClientRect().height,
+          formBottom: document.querySelector('.unicon-auth-form').getBoundingClientRect().bottom,
+          footerTop: document.querySelector('footer').getBoundingClientRect().top,
+        }));
+        assert.equal(verificationFrame.iconTop, welcomeFrame.iconTop, 'icon position retained');
+        assert.equal(verificationFrame.formWidth, welcomeFrame.formWidth, 'shared form width');
+        assert.equal(verificationFrame.buttonHeight, 52, 'shared compact primary action');
+        assert.ok(verificationFrame.formBottom <= verificationFrame.footerTop, 'OTP clears footer');
+      }
+      assert.equal(await page.getByText(/^Code expires in/).count(), 0);
+      assert.equal(
+        await page.getByRole('link', { name: 'Continue as a guest', exact: true }).count(),
+        0,
       );
       await snap(page, `${mode}-verification-${width}`);
       await paste(page, '012345');

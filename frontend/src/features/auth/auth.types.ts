@@ -4,6 +4,8 @@
  * Authentication presentation shared by page and modal; credentials remain outside UI.
  */
 
+export type AuthStep = 'email' | 'verification' | 'setup';
+
 export type VerifiedIdentity = {
   email: string;
   institution: string;

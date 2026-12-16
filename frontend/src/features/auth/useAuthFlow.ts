@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AuthFlowError } from './auth.types';
 import type {
   AuthAdapter,
+  AuthStep,
   AuthProblem,
   Challenge,
   VerifiedIdentity,
@@ -18,7 +19,7 @@ export function useAuthFlow(
   adapter: AuthAdapter | undefined,
   onComplete: (identity: VerifiedIdentity) => void,
 ) {
-  const [step, setStep] = useState<'email' | 'verification' | 'setup'>(() => {
+  const [step, setStep] = useState<AuthStep>(() => {
     const saved = adapter?.currentIdentity?.();
     return saved && !saved.complete ? 'setup' : 'email';
   });

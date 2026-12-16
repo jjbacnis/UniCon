@@ -109,6 +109,11 @@
 .unicon-otp input[aria-invalid='true'] {
   border-color: var(--color-error);
 }
+/* Match underline-field focus: the existing border is the visible focus indicator. */
+.unicon-otp input:focus {
+  border-color: var(--color-primary);
+  outline: none;
+}
 .unicon-auth-photo {
   text-align: center;
   position: relative;
@@ -262,7 +267,7 @@
   }
 }
 
-.unicon-auth-flow[data-step='email'] {
+.unicon-auth-flow--sign-in {
   --auth-form-width: 560px;
   --button-height: 52px;
   --button-radius: 20px;
@@ -281,8 +286,8 @@
   color: var(--color-text-secondary); /* #1E1E1E at 50% alpha. */
   opacity: 1; /* Alpha is already part of the color; do not apply it twice. */
 }
-.unicon-auth-flow[data-step='email'] .unicon-button--primary {
-  /* Welcome uses owner-requested compact geometry; enlarged text can grow controls. */
+.unicon-auth-flow--sign-in .unicon-button--primary {
+  /* Shared sign-in controls grow naturally for enlarged text. */
   padding: var(--space-2) var(--space-6);
   line-height: var(--line-height-heading);
 }
@@ -324,8 +329,9 @@
   }
 }
 
-/* Compact Welcome composition is shared by the page and modal, never demo-specific. */
-.unicon-auth-flow[data-step='email'] .unicon-auth-form {
+/* Email and verification reuse one compact presentation in page and modal. */
+.unicon-auth-flow--sign-in .unicon-auth-form {
+  max-width: var(--auth-form-width);
   gap: var(--space-3);
 }
 .unicon-auth-flow[data-step='email'] .unicon-field {
@@ -339,8 +345,57 @@
   white-space: normal;
   margin-bottom: clamp(var(--space-3), calc((100dvh - 720px) / 6), var(--space-6));
 }
-.unicon-auth-flow[data-step='email'] + .unicon-auth-guest {
+.unicon-auth-flow--sign-in + .unicon-auth-guest {
   max-width: 560px;
   min-height: 44px;
   margin-top: var(--space-2);
+}
+
+.unicon-auth-flow--sign-in .unicon-otp {
+  grid-template-columns: repeat(6, minmax(0, 52px));
+  justify-content: center;
+  gap: 14px;
+  margin: 0;
+}
+.unicon-auth-flow--sign-in .unicon-otp input {
+  height: 60px;
+  border-radius: 12px;
+  font-size: var(--auth-input-size);
+  font-weight: var(--font-weight-semibold);
+}
+@media (max-width: 575.98px) {
+  .unicon-auth-flow--sign-in .unicon-otp {
+    grid-template-columns: repeat(6, minmax(0, 48px));
+    gap: var(--space-2);
+  }
+  .unicon-auth-flow--sign-in .unicon-otp input {
+    height: 52px;
+    border-radius: 12px;
+  }
+}
+
+/* Secondary verification actions share a row when space permits; text zoom can wrap them. */
+.unicon-auth-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+}
+
+.unicon-auth-page .unicon-auth-flow[data-step='email'] h1 {
+  text-align: left;
+}
+.unicon-auth-flow[data-step='verification'] {
+  max-width: var(--auth-form-width);
+}
+
+.unicon-auth-flow[data-step='verification'] .unicon-auth-subtitle {
+  font-size: 1.3125rem;
+}
+.unicon-auth-actions {
+  --font-size-button: var(--auth-secondary-action-size);
+}
+
+.unicon-auth-actions .unicon-button {
+  font-weight: var(--font-weight-medium);
 }
