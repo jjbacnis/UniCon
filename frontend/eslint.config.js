@@ -1,46 +1,51 @@
 /**
  * Application: UniCon
  * Developer: 301468504 - Vadim Iskakov
- * Checks the existing JavaScript/React frontend and its Node-based configuration.
+ * Checks strict TypeScript, React hooks and Node tooling separately from formatting.
  */
 
 import javascript from '@eslint/js';
 import globals from 'globals';
 import react from 'eslint-plugin-react';
 import hooks from 'eslint-plugin-react-hooks';
+import typescript from 'typescript-eslint';
 import prettier from 'eslint-config-prettier';
 
-export default [
+export default typescript.config(
   { ignores: ['dist/**', 'node_modules/**', 'coverage/**'] },
   {
-    files: ['**/*.{js,jsx}'],
-    ...javascript.configs.recommended,
+    files: ['**/*.js'],
+    extends: [javascript.configs.recommended],
+    languageOptions: { globals: globals.node },
+  },
+  {
+    files: ['**/*.{ts,tsx}'],
+    extends: [javascript.configs.recommended, ...typescript.configs.recommendedTypeChecked],
+    languageOptions: {
+      parserOptions: {
+        project: ['./tsconfig.json', './tsconfig.node.json'],
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
     rules: {
-      ...javascript.configs.recommended.rules,
-      'no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+      '@typescript-eslint/no-explicit-any': 'error',
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
     },
   },
   {
-    files: ['**/*.{js,jsx}'],
-    ignores: ['**/*.config.js'],
+    files: ['src/**/*.{ts,tsx}', 'test/**/*.ts'],
     languageOptions: { globals: globals.browser },
   },
   {
-    files: ['**/*.jsx'],
-    ...react.configs.flat.recommended,
+    files: ['**/*.tsx'],
+    extends: [react.configs.flat.recommended, react.configs.flat['jsx-runtime']],
     settings: { react: { version: '18.3' } },
-    plugins: { react, 'react-hooks': hooks },
+    plugins: { 'react-hooks': hooks },
     rules: {
-      ...react.configs.flat.recommended.rules,
-      ...react.configs.flat['jsx-runtime'].rules,
       ...hooks.configs.recommended.rules,
-      // Keep legacy JavaScript props; static prop types arrive with the P7 migration.
+      // Component props use TypeScript instead of runtime prop-types.
       'react/prop-types': 'off',
     },
   },
-  {
-    files: ['vite.config.js', 'eslint.config.js'],
-    languageOptions: { globals: globals.node },
-  },
   prettier,
-];
+);

@@ -5,14 +5,16 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "npm run typecheck && vite build",
     "preview": "vite preview --host --port $PORT",
     "lint": "eslint . --max-warnings=0",
-    "format": "prettier --write eslint.config.js .prettierrc.json package.json",
-    "format:check": "prettier --check eslint.config.js .prettierrc.json package.json"
+    "format": "prettier --write src test index.html vite.config.ts eslint.config.js tsconfig.json tsconfig.node.json .prettierrc.json package.json README.md FRONTEND_IMPLEMENTATION_PLAN.md",
+    "format:check": "prettier --check src test index.html vite.config.ts eslint.config.js tsconfig.json tsconfig.node.json .prettierrc.json package.json README.md FRONTEND_IMPLEMENTATION_PLAN.md",
+    "typecheck": "tsc --project tsconfig.json && tsc --project tsconfig.node.json",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
-    "maplibre-gl": "^6.21.0",
     "react": "18.3.1",
     "react-dom": "18.3.1"
   },
@@ -25,6 +27,16 @@
     "eslint-plugin-react-hooks": "5.2.0",
     "globals": "16.5.0",
     "prettier": "3.7.4",
-    "vite": "5.4.2"
+    "vite": "5.4.2",
+    "typescript": "5.9.3",
+    "@types/react": "18.3.18",
+    "@types/react-dom": "18.3.5",
+    "@types/node": "22.15.32",
+    "typescript-eslint": "8.48.1",
+    "vitest": "3.2.6",
+    "jsdom": "26.1.0",
+    "@testing-library/react": "16.3.0",
+    "@testing-library/dom": "10.4.0",
+    "@testing-library/user-event": "14.6.1"
   }
 }
