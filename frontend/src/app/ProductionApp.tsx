@@ -145,11 +145,6 @@ export function ProductionApp() {
           <small>Reference: {state.failure?.code ?? 'UNAVAILABLE'}</small>
         </aside>
       )}
-      {(state.status === 'bootstrapping' || suspended) && (
-        <p className="unicon-mvp" role="status">
-          Checking session…
-        </p>
-      )}
       {state.status === 'full' && location.pathname === '/auth' && (
         <Navigate to="/profile" replace />
       )}

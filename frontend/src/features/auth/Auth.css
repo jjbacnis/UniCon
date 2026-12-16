@@ -54,8 +54,6 @@
 }
 .unicon-auth-flow {
   width: 100%;
-}
-.unicon-auth-flow--sign-in {
   --auth-form-width: 560px;
   --button-height: 52px;
   --button-radius: 20px;
@@ -64,7 +62,8 @@
   --font-size-button: var(--auth-button-size);
   max-width: 600px;
 }
-.unicon-auth-flow[data-step='verification'] {
+.unicon-auth-flow[data-step='verification'],
+.unicon-auth-flow[data-step='setup'] {
   max-width: var(--auth-form-width);
 }
 .unicon-auth-flow__header {
@@ -118,23 +117,23 @@
 .unicon-auth-form .unicon-button--primary {
   width: 100%;
 }
-.unicon-auth-flow--sign-in .unicon-button--primary {
+.unicon-auth-flow .unicon-button--primary {
   padding: var(--space-2) var(--space-6);
   line-height: var(--line-height-heading);
 }
-.unicon-auth-flow[data-step='email'] .unicon-field {
+.unicon-auth-flow .unicon-field {
   gap: var(--space-1);
 }
-.unicon-auth-flow[data-step='email'] .unicon-input,
-.unicon-auth-flow[data-step='email'] .unicon-input::placeholder {
+.unicon-auth-flow .unicon-input,
+.unicon-auth-flow .unicon-input::placeholder {
   font-size: var(--auth-input-size);
   font-weight: var(--font-weight-medium);
   line-height: var(--line-height-heading);
 }
-.unicon-auth-flow[data-step='email'] .unicon-input {
+.unicon-auth-flow .unicon-input {
   padding: var(--space-2) var(--space-3);
 }
-.unicon-auth-flow[data-step='email'] .unicon-input::placeholder {
+.unicon-auth-flow .unicon-input::placeholder {
   color: var(--color-text-secondary);
   opacity: 1;
 }
@@ -291,28 +290,22 @@
     grid-row: 2;
     align-self: start;
   }
-  /* Onboarding may extend through the branding row; the logo remains on the left. */
+  /* Keep onboarding above the centered sign-in forms, with one vertical content column. */
   .unicon-auth-panel[data-step='setup'] {
     grid-row: 1 / span 2;
+    align-self: start;
+    min-height: 0;
+  }
+  .unicon-auth-panel[data-step='setup'] .unicon-auth-flow,
+  .unicon-auth-panel .unicon-auth-form--profile {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+  }
+  .unicon-auth-panel[data-step='setup'] .unicon-auth-flow__header,
+  .unicon-auth-panel .unicon-auth-form--profile .unicon-auth-fields,
+  .unicon-auth-panel .unicon-auth-form--profile .unicon-auth-controls {
     align-self: stretch;
-    height: auto;
-  }
-  .unicon-auth-panel .unicon-auth-form--profile .unicon-auth-fields {
-    display: grid;
-    grid-template-columns: 160px minmax(0, 1fr);
-    align-items: center;
-  }
-  .unicon-auth-panel .unicon-auth-photo {
-    grid-column: 1;
-    grid-row: 1;
-  }
-  .unicon-auth-panel .unicon-auth-identity {
-    grid-column: 1 / -1;
-    grid-row: 2;
-  }
-  .unicon-auth-panel .unicon-auth-names {
-    grid-column: 2;
-    grid-row: 1;
   }
 }
 @media (max-width: 991.98px) {

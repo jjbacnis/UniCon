@@ -110,10 +110,10 @@ export function FeedPage() {
           publications.
         </p>
       ) : events ? (
-        <p>Events are outside this demonstration. Open Posts to view your publications.</p>
+        <p>Events are not available yet. Open Posts to view your publications.</p>
       ) : (
         <>
-          <p>My publications · only you can read these posts in this development MVP.</p>
+          <p>My publications · only you can read these posts.</p>
           <form
             onSubmit={(event) => {
               event.preventDefault();
