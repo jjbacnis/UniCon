@@ -56,7 +56,7 @@ h3 {
 }
 a {
   color: var(--color-primary);
-  text-underline-offset: 0.2em;
+  text-decoration: none;
 }
 img,
 svg {

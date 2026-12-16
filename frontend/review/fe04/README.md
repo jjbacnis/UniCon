@@ -32,3 +32,7 @@ The existing shell runner was updated for Join opening a modal. All nine Guest/S
 ```sh
 node test/shell-browser-review.js /absolute/path/to/playwright/index.mjs /tmp/unicon-fe04-shell/
 ```
+
+## Logo visual correction
+
+[Enlarged original/corrected SVG comparison](logo-rendering.png) documents removal of mask anti-aliasing seams in the frontend logo. Verified in Chromium at enlarged and actual demo header sizes. The design original and owner-provided `image.png` / `image copy.png` reference screenshots are unchanged. Earlier full-screen evidence predates this scoped asset correction.

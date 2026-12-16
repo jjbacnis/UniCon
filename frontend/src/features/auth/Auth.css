@@ -2,17 +2,26 @@
    Auth reference layouts; dimensions below are provisional, palette/button tokens approved. */
 :root {
   --auth-page-width: 1440px;
+  --auth-page-inset: 60px; /* Owner-approved desktop top and horizontal inset. */
+  --auth-footer-bottom-inset: 25px; /* Independent distance from viewport bottom. */
   --auth-form-width: 660px;
-  --auth-heading-size: 2.5rem;
+  --auth-heading-size: 3.5rem; /* Owner-approved desktop title: 56px at default root size. */
   --auth-otp-height: 80px;
   --auth-otp-radius: 18px;
   --auth-modal-width: 600px;
+  /* Owner-approved Welcome typography; sizes use the default 16px root. */
+  --auth-field-label-size: 1.5rem;
+  --auth-input-size: 1.75rem;
+  --auth-button-size: 1.75rem;
+  --auth-secondary-action-size: 1.5rem;
+  --auth-guest-color: rgba(21, 65, 138, 0.75);
+  --auth-footer-font-size: 1.125rem; /* Owner-approved footer navigation: 18px. */
 }
 .unicon-auth-page {
   min-height: 100dvh;
   max-width: var(--auth-page-width);
   margin: auto;
-  padding: var(--space-12);
+  padding: var(--auth-page-inset) var(--auth-page-inset) 0;
   display: flex;
   flex-direction: column;
 }
@@ -66,12 +75,13 @@
   padding: var(--space-2);
 }
 .unicon-auth-page footer {
+  padding-bottom: var(--auth-footer-bottom-inset);
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: var(--space-8);
-  font-size: var(--font-size-small);
-  font-weight: 600;
+  font-size: var(--auth-footer-font-size);
+  font-weight: var(--font-weight-bold);
 }
 .unicon-otp {
   padding: 0;
@@ -161,7 +171,7 @@
 }
 @media (max-width: 991.98px) {
   .unicon-auth-page {
-    padding: var(--space-6);
+    padding: var(--space-6) var(--space-6) 0;
   }
   .unicon-auth-layout {
     gap: var(--space-8);
@@ -231,4 +241,44 @@
 .unicon-auth-flow[data-step='verification'] h1,
 .unicon-auth-flow[data-step='setup'] h1 {
   text-align: center;
+}
+
+@media (min-width: 992px) {
+  /* Keep the approved 56px Welcome title on two lines; let the illustration yield space. */
+  .unicon-auth-layout {
+    grid-template-columns: minmax(0, 1fr) 1.2fr;
+  }
+  .unicon-auth-layout > section {
+    max-width: none;
+  }
+  .unicon-auth-layout > section .unicon-auth-form {
+    max-width: var(--auth-form-width);
+  }
+  .unicon-auth-page .unicon-auth-flow[data-step='email'] h1 {
+    white-space: nowrap;
+  }
+}
+
+.unicon-auth-flow[data-step='email'] {
+  --font-size-label: var(--auth-field-label-size);
+  --font-size-button: var(--auth-button-size);
+}
+.unicon-auth-flow[data-step='email'] .unicon-input,
+.unicon-auth-flow[data-step='email'] .unicon-input::placeholder {
+  font-size: var(--auth-input-size);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-heading);
+}
+.unicon-auth-flow[data-step='email'] .unicon-input::placeholder {
+  color: var(--color-text-secondary); /* #1E1E1E at 50% alpha. */
+  opacity: 1; /* Alpha is already part of the color; do not apply it twice. */
+}
+.unicon-auth-flow[data-step='email'] .unicon-button--primary {
+  /* Keep 28px text inside the approved 60px button at normal text size. */
+  line-height: var(--line-height-heading);
+}
+.unicon-auth-guest {
+  color: var(--auth-guest-color);
+  font-size: var(--auth-secondary-action-size);
+  font-weight: var(--font-weight-medium);
 }

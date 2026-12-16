@@ -70,8 +70,6 @@
   text-decoration: none;
 }
 .unicon-feed-tabs a[aria-current] {
-  text-decoration: underline;
-  text-underline-offset: 8px;
   font-weight: var(--font-weight-bold);
 }
 .unicon-skip-link {

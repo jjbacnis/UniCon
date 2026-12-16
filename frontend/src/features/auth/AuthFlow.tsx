@@ -23,8 +23,11 @@ export function AuthFlow({
 }) {
   const flow = useAuthFlow(adapter, onComplete);
   const heading = useRef<HTMLHeadingElement>(null);
+  const previousStep = useRef(flow.step);
   useEffect(() => {
-    heading.current?.focus({ preventScroll: true });
+    // Initial page load keeps native focus; only an actual flow transition moves it.
+    if (previousStep.current !== flow.step) heading.current?.focus({ preventScroll: true });
+    previousStep.current = flow.step;
   }, [flow.step]);
   const title =
     flow.step === 'email' ? (
@@ -46,7 +49,7 @@ export function AuthFlow({
       className={`unicon-auth-flow${modal ? ' unicon-auth-flow--modal' : ''}`}
     >
       {modal && flow.step !== 'setup' && <img className="unicon-auth-mark" src={icon} alt="" />}
-      <h1 ref={heading} tabIndex={-1}>
+      <h1 ref={heading} tabIndex={0}>
         {title}
       </h1>
       {modal && flow.step === 'email' && (

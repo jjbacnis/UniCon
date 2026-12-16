@@ -37,10 +37,6 @@
 .unicon-button--text:disabled {
   color: var(--color-text-secondary);
 }
-.unicon-button:not(:disabled):hover .unicon-button__label {
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
 .unicon-button:not(:disabled):active {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;

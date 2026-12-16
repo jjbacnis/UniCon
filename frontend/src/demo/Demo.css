@@ -33,7 +33,6 @@
 }
 .unicon-demo__banner a[aria-current] {
   font-weight: var(--font-weight-bold);
-  text-decoration-thickness: 2px;
 }
 
 .unicon-demo-auth-controls {
@@ -115,9 +114,6 @@
 
 /* Compact viewport adaptation keeps primary controls at their approved 60px height. */
 @media (max-height: 850px), (max-width: 575.98px) {
-  .unicon-demo__screen .unicon-auth-page {
-    padding: var(--space-4);
-  }
   .unicon-demo__screen .unicon-auth-page header img {
     width: 160px;
   }
@@ -126,7 +122,6 @@
     gap: var(--space-4);
   }
   .unicon-demo__screen .unicon-auth-flow h1 {
-    font-size: 2rem;
     margin-bottom: var(--space-4);
   }
   .unicon-demo__screen .unicon-auth-form {

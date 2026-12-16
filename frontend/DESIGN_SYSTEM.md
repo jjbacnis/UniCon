@@ -88,3 +88,27 @@ Auth reuses Inter 400/500/600/700, the approved palette, 60px primary button/24p
 Visible labels remain dark and do not depend on placeholders. Error text uses approved Error, focus uses approved Primary. The previously recorded 1.57:1 Border and small secondary-text limitations remain; approved colors have not been changed and no full WCAG conformance is claimed. OTP errors are announced through a flow alert, countdowns avoid second-by-second live announcements, and each cell has a label under a group legend. The optional photo control is a native file input with a visible focus indicator around its preview/label. Built-review screenshots are linked in `review/fe04/README.md`.
 
 Demo review chrome now uses a floating bottom-right drawer with a 44px overlay control and a separately scrolling panel capped at 50dvh/420px. Opening it does not resize the product viewport. Demo-only compact auth adaptation at height <=850px or mobile width uses provisional 160px logo, 64px avatar, 48px input and smaller gaps; approved primary button geometry is unchanged. Small/zoomed overflow remains reachable rather than clipped.
+
+Logo rendering correction: the frontend copy of the owner-provided Figma SVG now paints lettering fill and stroke in one path instead of separate masked layers. This removes anti-aliasing seams while retaining the path geometry, brand colors and cap artwork. The original in `design/` is unchanged. See [enlarged before/after comparison](review/fe04/logo-rendering.png).
+
+Auth typography review: owner-approved desktop title is now 56px (`--auth-heading-size: 3.5rem` at the default root size), superseding the provisional 40px value and compact demo override. Tablet/mobile and modal sizes remain provisional; desktop line-height remains 1.2 pending review.
+
+Auth spacing review: owner-approved desktop top/horizontal page inset is 60px (`--auth-page-inset`). Footer links have their own 25px bottom padding (`--auth-footer-bottom-inset`); the page adds no second bottom inset. Demo does not override these insets on short desktop viewports. Narrow-screen horizontal/top spacing remains provisionally 24px, with the same 25px footer bottom inset.
+
+Desktop Welcome heading keeps “Be part of what happens” on one line and “next” on the second, at the approved 56px size. Its grid column can grow to the text's intrinsic width while the illustration yields space; the form retains its width cap. Narrow layouts retain natural wrapping.
+
+Welcome typography owner review: title remains Bold 700 / 56px desktop; field label Semibold 600 / 24px; placeholder and entered email Medium 500 / 28px; primary action Semibold 600 / 28px; Continue as a guest Medium 500 / 24px. Welcome-specific tokens are in Auth.css; other feature typography is not globally enlarged. Primary action line-height stays at provisional 1.2 so approved 60px minimum height/24px radius are retained at normal text size.
+
+Welcome placeholder color is owner-approved `rgba(30, 30, 30, 0.5)` (`--color-text-secondary`): #1E1E1E at 50% alpha. The placeholder's own opacity stays 1 to avoid double attenuation; entered email text stays opaque.
+
+Auth footer navigation (About / Privacy / Terms / Contact) is owner-approved 18px / Bold 700, retaining its independent 25px bottom inset.
+
+Owner visual review removes text underlines from all links and button hover states. Active navigation retains its explicit aria-current, Primary color where applicable and Bold weight. Keyboard focus indicators remain unchanged; underline-style input borders are unaffected.
+
+Continue as a guest uses owner-approved #15418A at 75% alpha (`--auth-guest-color: rgba(21, 65, 138, 0.75)`). Only the text color is translucent; the focus indicator retains the approved opaque Primary color.
+
+Auth focus review: initial load/reload leaves native browser focus in place instead of programmatically outlining the title. Real SPA navigation and email/OTP/profile step changes still focus the heading. Native modal entry/return focus and visible keyboard indicators remain enabled.
+
+Owner keyboard review makes auth titles explicit Tab stops (`tabIndex=0`). Initial refresh still does not focus the title; the existing focus-visible indicator appears when the owner navigates to it with Tab.
+
+Owner-approved underline input focus uses the existing 2px bottom border in opaque Primary (#15418A) for both pointer and keyboard focus, without the external rectangle. Outlined inputs retain the shared focus outline. Invalid underline fields retain aria-invalid/error text; on blur their border returns to Error.
