@@ -2,6 +2,8 @@
 
 CommonJS Express API backed by MongoDB/Mongoose. Sessions 02A-02E complete the initial TypeScript migration for all backend application code, retaining CommonJS output. Tests remain JavaScript and import compiled modules. Current behavior is still Part 1, not the planned Part 2 API. Read [root instructions](../AGENTS.md), [Architecture](../docs/ARCHITECTURE.md) and [academic gaps](../docs/ACADEMIC_REQUIREMENTS.md) before changes.
 
+Manual local authentication characterization is documented in [load/README.md](load/README.md). Its default-policy smoke and separately gated capacity experiments use disposable MongoDB/Fake Email; they do not run in CI or imply production capacity.
+
 ## Current backend cutover status
 
 06G.1 Step 2B implements the coordinated backend cutover: institutional OTP request/resend/verification, Access JWT/current User+Session authorization, hardened-C refresh, cleanup logout and Session management are mounted. The real password-free Users model provisions in the caller-owned transaction; initial timestamps equal authoritative email proof time. Password routes/claims/methods, qrToken model/default/index declaration and bcrypt are removed without database migration or physical index deletion. Startup performs read-only aggregate storage verification before listening, with implicit model/connection DDL disabled. Explicit guarded storage preparation and Institution provisioning remain separate operator actions and have NOT been performed here.

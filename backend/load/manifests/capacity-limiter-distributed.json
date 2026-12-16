@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "mode": "capacity",
+  "operation": "limiter",
+  "fixture": "distributed",
+  "keyShape": "distributed",
+  "vus": 100,
+  "seconds": 60,
+  "pacingMs": 1000,
+  "warmupSeconds": 10,
+  "spike": false
+}
