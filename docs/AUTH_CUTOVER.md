@@ -68,6 +68,17 @@ shared/database/authentication-storage.ts owns the frozen, fixed ten-collection 
 
 operator/auth-indexes.ts first checks replica-set/writable-primary/logical-session capability, reads metadata and build-aware index information for the COMPLETE inventory, then validates it before the first DDL. Missing structure is allowed during preparation; incompatible existing structure returns conflict without repair. Collection options use a short ordinary-collection allowlist: absent/simple collation, absent/false capped, absent/empty validator, optional validationLevel off/strict/moderate and validationAction error/warn. Nonempty validators are unsupported even with off/warn settings; no validator is interpreted or repaired. Clustered collections, collection-level expireAfterSeconds (including zero/off), time-series/views, encryption, custom storage/index defaults, pre/post-image/record-ID features and other unreviewed options fail closed. This deliberately rejects unsupported custom configuration for explicit review rather than acting as a migration/repair framework. Compound key ORDER and unique/sparse/partial/TTL/collation/hidden/preparation semantics are checked. Required indexes use canonical names except the approved User email alias. Extra indexes are accepted only as plain visible single-field B-tree (1/-1) nonunique simple-collation indexes without sparse/partial/TTL/preparation constraints, plus the existing unconditional sparse unique qrToken index. Unknown unique constraints and unplanned TTL are rejected even on Event/EventHistory. No physical index deletion is permitted.
 
+P7 Stage 1 Atlas compatibility follow-up: aggregate metadata inspection uses one
+exact-name `listCollections({ name: contract.name })` query per fixed inventory
+entry, retaining `nameOnly: false` and `maxTimeMS: 5000`. Atlas Free rejected the
+previous `$in` name filter despite sufficient metadata privileges. Index inspection,
+strict collection/index validation, complete read-only preflight before DDL and
+operator/readiness budgets remain unchanged. Regression mocks reject `$in` and
+check exact metadata and build-aware index command options. See the
+[P7 development evidence](../frontend/review/p7/DEVELOPMENT_ENVIRONMENT.md#atlas-exact-name-metadata-compatibility-fix--local-review-candidate)
+for local verification and separately authorized read-only development observations;
+this fix does not authorize another apply or runtime activation.
+
 MongoDB listIndexes includes in-progress index specifications ([official command reference](https://www.mongodb.com/docs/manual/reference/command/listindexes/)). The aggregate reader explicitly requests includeBuildUUIDs through runCursorCommand, so a building index cannot count as ready. Preparation may retry COMPLETE read-only preflight three times with bounded 25/50ms waits while observing builds; exhaustion remains unavailable/uncertain, with no DDL. Verification never waits for or changes business state.
 
 After successful preflight, apply sequentially creates missing collections/indexes only, skipping validated existing definitions and email aliases. Concurrent NamespaceExists is not success by itself. Final full metadata/topology verification is mandatory; even a DDL error can report ready only if a fresh full verification proves that another invocation completed the approved structure. Otherwise the outcome stays uncertain. Preflight/final observation is not an atomic snapshot against arbitrary external DDL, and readiness is not a promise that structure can never change later.

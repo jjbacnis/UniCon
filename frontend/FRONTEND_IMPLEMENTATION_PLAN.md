@@ -12,10 +12,19 @@ Sessions management UI is included in P7; in-app security notifications remain l
 Only Stage 1 preparation is active. Existing Atlas `unicon_dev`, fixed localhost
 ports 5173/3000, the owned `uniconnection.app` domain and proposed
 `mail.uniconnection.app` sender are selected. The owner-supplied backend `.env`
-passes offline validation; the independent operator pin and live target remain
-unconfirmed. No database apply, DNS change, real email
-or auth runtime implementation is authorized by this preparation. Each concrete
-external mutation requires separate approval; Stage 2 waits for Stage 1 acceptance.
+passes offline validation; the independently reviewed target/pin match and both
+freshly built CLI offline plans return `OPERATOR_PLAN_VALID` with exit 0. Live
+storage readiness was initially unverified. A separately owner-authorized `auth:indexes`
+apply returned `uncertain` / `OPERATOR_UNCERTAIN`, exit 75; no retry or Institution
+apply followed. The subsequently authorized Atlas compatibility fix replaces `$in`
+metadata filters with exact-name queries. Local backend checks pass (394 unit /
+314 isolated integration tests), and both builds pass. Live read-only inspection
+passes with compatible existing `users`, `events`, `eventhistories`; seven required
+collections remain absent, so storage is not ready. Existing operator permissions
+and runtime configuration are unchanged. The fix awaits owner/remote CI review;
+repeat apply and startup require separate authorization. DNS changes, real email
+and auth runtime implementation are not authorized by this preparation. Each
+concrete external mutation requires separate approval; Stage 2 waits for Stage 1 acceptance.
 See [environment inspection, joint setup sequence and offline operator templates](review/p7/DEVELOPMENT_ENVIRONMENT.md).
 
 ## Decision and ownership

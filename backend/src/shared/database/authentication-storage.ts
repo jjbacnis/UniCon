@@ -258,14 +258,12 @@ export async function readAuthenticationStorage(
 ): Promise<StorageSnapshot[]> {
   if (!connection.db || connection.readyState !== 1)
     throw new ApplicationError('AUTHENTICATION_UNAVAILABLE');
-  const metadata = await connection.db
-    .listCollections(
-      { name: { $in: authenticationStorageInventory.map((item) => item.name) } },
-      { nameOnly: false, maxTimeMS: 5000 },
-    )
-    .toArray();
   const snapshots: StorageSnapshot[] = [];
   for (const contract of authenticationStorageInventory) {
+    // Atlas Free metadata inspection supports exact names rather than an $in filter.
+    const metadata = await connection.db
+      .listCollections({ name: contract.name }, { nameOnly: false, maxTimeMS: 5000 })
+      .toArray();
     const row = metadata.find((item) => item.name === contract.name);
     // Ordinary listIndexes also includes builds in progress. Request their build identity
     // explicitly so a visible specification is never mistaken for a completed index.

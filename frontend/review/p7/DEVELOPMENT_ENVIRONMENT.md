@@ -1,8 +1,12 @@
 # P7 Stage 1 — Development Environment & Contracts
 
 Status: preparation in progress, not accepted. Inspection date: December 16, 2026.
-No Atlas connection, database apply, DNS mutation, Resend account mutation, real email
-or deployment has been performed. The owner separately authorized committing and
+The owner-authorized `auth:indexes --apply` returned uncertain/exit 75; storage
+readiness is not reached. The subsequently authorized Atlas compatibility fix and
+read-only inspection passed; seven required collections remain absent. Further
+apply and startup operations await separate authorization.
+No Institution apply, DNS mutation, Resend account mutation, real email or deployment
+has been performed. The owner separately authorized committing and
 pushing this preparation documentation and reviewed Institution input; this does not
 accept Stage 1. Auth runtime implementation must wait for Stage 1 acceptance.
 
@@ -135,6 +139,270 @@ private runtime/operator configuration offline. Historical key continuity, live
 database privileges and any stored limiter binding remain unverified. The shared
 cluster does not authorize inspection or mutation of production/test databases.
 
+### Independently reviewed target and real offline plans
+
+This follow-up supersedes the earlier pending-pin and synthetic-only planning status.
+The owner independently confirmed via Atlas Connect the credential-free SRV endpoint,
+development environment and `unicon_dev`, with no explicit URI query parameters.
+The existing implementation computed the expected pin from that independent input:
+
+```text
+sha256:89c4a84d2d3cceda6b64d8d6248c1990eda1fe21bc84067e93f2ec63443c7d1c
+```
+
+Offline comparison against `backend/.env` passed for protocol, hostname, database,
+`unicon_dev` username, normalized options and fingerprint. Both URIs have no query
+parameters; SRV normalization supplies `tls=true`. An absent URI database path is
+consistent with the explicit `MONGODB_DATABASE_NAME=unicon_dev`. There were no target
+key duplicates or mismatches. Credentials were not emitted or changed.
+
+A separate Git-ignored `frontend/.p7-operator/.env` contains exactly `NODE_ENV`,
+`MONGODB_URI`, `MONGODB_DATABASE_NAME` and `OPERATOR_TARGETS_JSON`, with the reviewed
+development pin. Directory permissions are 0700; file permissions are 0600. Its URI
+preserves the current development credential for offline validation only; this does
+not select or authorize a credential for future apply. No runtime authentication,
+email or signing secrets were copied to the operator environment.
+
+Fresh `npm run build` completed with exit 0. The freshly compiled fingerprint function
+reconfirmed the same expected pin and operator registry match. Both commands then
+ran through `dist/operator/run.js` from the private operator directory, without
+`--apply`, using `test/support/no-network.cjs` as a preload. Their inherited process
+environment contained PATH only; dotenv loaded the minimal private operator file.
+The Institution command used the reviewed `frontend/review/p7/centennial-college.json`.
+
+| Command               | Exit | Status    | Code                  | Operation ID                           |
+| --------------------- | ---- | --------- | --------------------- | -------------------------------------- |
+| `auth:indexes`        | 0    | `planned` | `OPERATOR_PLAN_VALID` | `a945303e-e890-4ca6-b97c-629782de8902` |
+| `institutions:create` | 0    | `planned` | `OPERATOR_PLAN_VALID` | `4056c18c-05d2-47af-90d2-642a1128c3ca` |
+
+Both audit records report `environment: development` and the pin above. Exact safe
+records are retained in the Git-ignored
+`frontend/.p7-operator/.env.offline-audits.json`. A private baseline check confirms
+`backend/.env` was byte-for-byte unchanged through preparation, build and plans.
+No MongoDB connection, apply, user/role/Atlas/DNS change, real email, runtime source
+change, commit or push occurred in this follow-up. No tests beyond the requested
+build and offline validation are claimed. Live authorization/storage and Institution
+state remain unknown; neither planned result claims storage readiness or creation.
+
+The current checkout is `62ec068`, which follows `d4fb227` and already includes
+`feat/frontend` in CI push triggers. The workflow was inspected but not modified.
+
+### Dedicated provisioner created by the owner; credential replacement pending
+
+The owner reports creating Atlas custom role `unicon_dev_provisioner` with exactly:
+
+- `listCollections` on database `unicon_dev`.
+- `listIndexes`, `createCollection`, `createIndex` on only the ten inventory
+  collections listed above, all in `unicon_dev`.
+- `find`, `insert` on only `unicon_dev.institutions`.
+
+The owner also reports creating database user `unicon_dev_operator`, assigning only
+that role, restricting access to cluster `Unicon`, and granting no additional roles
+or privileges. These are owner-confirmed Atlas actions; no live grant verification
+or database connection has been performed by the agent. Runtime grants and the main
+`backend/.env` remain unchanged.
+
+The owner replaced credentials locally and confirmed completion. Subsequent offline
+revalidation passed for `unicon_dev_operator`: protocol, hostname, development
+database/environment, no explicit query parameters, normalized `tls=true`, unchanged
+independent fingerprint and development registry. Exactly four variables, no
+duplicates, Git exclusion and 0700/0600 directory/file permissions were confirmed.
+The main runtime `.env` remains byte-for-byte equal to the earlier baseline and
+still names `unicon_dev`. Neither environment file was modified by this revalidation.
+
+Both CLI plans were repeated with the dedicated operator configuration, using the
+existing compiled build, a clean inherited environment and the existing
+network-blocking preload:
+
+| Command               | Exit | Status    | Code                  | Operation ID                           |
+| --------------------- | ---- | --------- | --------------------- | -------------------------------------- |
+| `auth:indexes`        | 0    | `planned` | `OPERATOR_PLAN_VALID` | `b967aa70-602e-447c-926f-28b3e8ca5b72` |
+| `institutions:create` | 0    | `planned` | `OPERATOR_PLAN_VALID` | `8d978097-3291-4e4d-a977-428d9d749c07` |
+
+The records share the unchanged development fingerprint above and are retained in
+Git-ignored `frontend/.p7-operator/.env.operator-revalidation-b370e9f8-3808-4dd4-a9d8-726387db3ee3.json`.
+No connection or apply occurred. Password presence/URI shape were checked, not live
+password validity or database privileges. Earlier plan records remain historical
+evidence for the previous credential. No rebuild or broader tests were repeated
+because application source and compiled artifacts did not change.
+
+Manual local procedure:
+
+1. Open only `frontend/.p7-operator/.env` in a trusted local editor. Do not print it,
+   source it into a shell, put the password in a command, or paste credentials into
+   chat. Do not edit `backend/.env`.
+2. In `MONGODB_URI`, replace only the username/password authority portion with the
+   dedicated operator credentials. Keep the protocol, hostname, trailing slash and
+   absence of query parameters unchanged:
+
+   ```dotenv
+   MONGODB_URI=mongodb+srv://unicon_dev_operator:<URI_ENCODED_PASSWORD>@unicon.zicxxjh.mongodb.net/
+   ```
+
+   The password placeholder is not a usable credential. Insert the actual password
+   privately, percent-encoded as a URI password component where necessary (for
+   example, a literal `@` must become `%40`). Do not encode the entire URI or
+   double-encode an already encoded password. Do not add URI options.
+
+3. Preserve `NODE_ENV=development`, `MONGODB_DATABASE_NAME=unicon_dev` and the exact
+   existing development registry/pin. Keep exactly the four operator variables;
+   do not add runtime secrets. Keep directory mode 0700 and file mode 0600, and
+   avoid editor backup copies outside the private directory.
+4. Confirm completion in chat without the URI or password. Only after confirmation
+   will the agent compare username, protocol, hostname, database, normalized options
+   and the agreed fingerprint offline, check Git exclusion and file permissions,
+   and rerun both offline plans with the network-blocking preload. Any mismatch
+   stops the work; no URI/options/pin repair is automatic.
+
+The expected pin is unchanged because credentials are excluded from target identity.
+Do not replace it or derive a new approved pin from the edited URI.
+
+### Apply invocations and authorized structural attempt
+
+These commands require successful offline revalidation of the new operator
+credential configuration and a separate explicit approval for the specific apply.
+They deliberately omit the offline-only network-blocking preload; running either
+command will connect to Atlas. Clean inherited environments prevent unrelated shell
+database/authentication settings from overriding the operator `.env`. Credentials
+remain in the private file and never appear as command arguments.
+
+The first operation below was subsequently authorized and executed once, returning
+uncertain as recorded below. **Do not rerun without separate review/authorization.**
+
+```sh
+cd /Users/vadimiskakov/Centennial/UniCon-frontend/frontend/.p7-operator
+env -i PATH="$PATH" node /Users/vadimiskakov/Centennial/UniCon-frontend/backend/dist/operator/run.js auth:indexes \
+  --environment development \
+  --expect-database unicon_dev \
+  --expect-target 'sha256:89c4a84d2d3cceda6b64d8d6248c1990eda1fe21bc84067e93f2ec63443c7d1c' \
+  --apply
+```
+
+Required confirmed outcome: `status: ready`, `code: AUTH_INDEXES_READY`, exit 0.
+Conflict/uncertain/error is a stop for inspection, not permission to repair, retry
+automatically or continue to Institution creation. Metadata creation is not an
+atomic transaction; uncertainty must not be described as rollback.
+
+Second proposed operation, **only after confirmed storage readiness and separate
+approval of Institution apply**:
+
+```sh
+cd /Users/vadimiskakov/Centennial/UniCon-frontend/frontend/.p7-operator
+env -i PATH="$PATH" node /Users/vadimiskakov/Centennial/UniCon-frontend/backend/dist/operator/run.js institutions:create \
+  --input-file /Users/vadimiskakov/Centennial/UniCon-frontend/frontend/review/p7/centennial-college.json \
+  --environment development \
+  --expect-database unicon_dev \
+  --expect-target 'sha256:89c4a84d2d3cceda6b64d8d6248c1990eda1fe21bc84067e93f2ec63443c7d1c' \
+  --apply
+```
+
+Required confirmed outcome: created/`INSTITUTION_CREATED` or
+noop/`INSTITUTION_UNCHANGED`, exit 0, with the stable affected ID. No conflict grants
+permission to update, transfer domains or drop anything. Neither prepared command
+authorizes the other. New-credential offline revalidation and repeated plans passed
+as recorded above. The structural apply was then authorized once; its uncertain
+outcome below blocks progression. Institution apply remains a later independent
+approval after confirmed storage readiness.
+
+### Authorized auth:indexes apply — uncertain; stopped
+
+The owner authorized only `auth:indexes --apply`. Immediately before execution,
+offline checks confirmed the operator username, target, registry, private file
+permissions and unchanged runtime environment. The exact structural command above
+ran once with a clean inherited environment and no offline network-blocking preload.
+
+```json
+{
+  "operationId": "74934a0a-29bc-4908-8aac-828e198527e9",
+  "command": "auth:indexes",
+  "status": "uncertain",
+  "code": "OPERATOR_UNCERTAIN",
+  "environment": "development",
+  "targetFingerprint": "sha256:89c4a84d2d3cceda6b64d8d6248c1990eda1fe21bc84067e93f2ec63443c7d1c"
+}
+```
+
+Process exit code: **75**. There was no `AUTH_INDEXES_READY` acknowledgment. The safe
+audit does not reveal the underlying cause or establish which, if any, structural
+writes took effect. Do not claim no writes or rollback. No automatic retry, repair,
+Institution apply or further database connection was performed. Preserve the
+uncertain state until separately agreed read-only diagnosis establishes the actual
+target state and any next action is reviewed.
+
+The exact safe record and exit code are retained privately in Git-ignored
+`frontend/.p7-operator/.env.auth-indexes-apply-74934a0a-29bc-4908-8aac-828e198527e9.json`.
+The main runtime `.env` remains byte-for-byte equal to its baseline. No application
+source, Atlas roles/users, DNS, email or runtime secrets changed; no commit/push.
+
+### Atlas exact-name metadata compatibility fix — local review candidate
+
+The owner separately authorized the narrow reader fix, regression coverage, full
+local checks and a subsequent read-only inspection of the independently pinned
+Atlas development target. No repeated apply or database write was authorized.
+The prior read-only diagnosis established that Atlas rejected the reader's
+`listCollections({ name: { $in: expectedCollectionNames } })` with code 8000,
+`AtlasError`, `can't get regex from filter doc not a regex`; exact-name queries
+worked with the existing operator role. No permission expansion was required.
+
+`readAuthenticationStorage` now sequentially requests `{ name: contract.name }`
+for each of the unchanged ten fixed inventory entries. Every query retains
+`nameOnly: false` and `maxTimeMS: 5000`; index inspection retains
+`includeBuildUUIDs: true` and `timeoutMS: 5000`. Collection options, index contracts,
+full read-only preflight before any DDL, topology checks, readiness/error behavior,
+operator guards, audit semantics and all timeout budgets remain unchanged.
+
+The unit mock rejects non-string metadata names, including `$in`, and checks exact
+filter/options and build-aware index command/options. Two new regressions verify
+complete inventory reads, absent collections and a late metadata failure that
+prevents DDL and maps readiness to unavailable. Existing structural conflict and
+unfinished-build cases continue to exercise full preflight.
+
+Local verification on Node 22.19.0/npm 10.9.3:
+
+- Backend lint, format check, typecheck and clean build pass.
+- All **394/394** network-blocked unit tests pass, including both new regressions.
+- All **314/314** isolated integration tests pass (44.65s Node duration), using the
+  existing run-owned local Docker replica set, pool two and 90-second deadline.
+  Runner-owned container cleanup completed successfully; no Atlas test DB was used.
+- Frontend typechecked production build passes. No application server was started.
+- `git diff --check` passes. No dependency, lockfile or runtime configuration change.
+
+After these checks, a one-shot local diagnostic imported the freshly built reader,
+topology check and pure inspector; it did not import app/server, models or apply.
+It parsed only the private operator settings, checked development/database,
+`unicon_dev_operator` and the existing registry against the independently approved
+pin above before connecting. Driver options matched the finite operator settings,
+with implicit collection/index creation disabled. An initial sandbox attempt
+failed at connection; the separately approved network execution then succeeded.
+No raw driver errors, credentials or document contents were emitted.
+
+Successful read-only diagnostic operation ID:
+`d5b0ba9c-451c-48ef-82ab-2f9e6ce55635`; process exit **0**.
+
+| Check                              | Observed result                                                                                                               |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Target                             | Approved development `unicon_dev`, unchanged independent fingerprint                                                          |
+| Topology                           | Compatible writable replica set with logical sessions                                                                         |
+| Metadata                           | All ten exact-name queries pass, without AtlasError                                                                           |
+| Existing collections               | `users`, `events`, `eventhistories`                                                                                           |
+| Compatibility                      | Existing metadata/options/indexes pass unchanged preflight                                                                    |
+| Missing collections                | `institutions`, `rateLimitStates`, `emailQuotaCounters`, `otpChallenges`, `sessions`, `emailDeliveries`, `authSecurityEvents` |
+| Complete storage readiness         | **Not ready**; missing structure remains                                                                                      |
+| Observed commands after connection | `hello`, ten `listCollections`, three build-aware `listIndexes`, `endSessions` cleanup                                        |
+| Private files                      | Operator and runtime `.env` byte digests unchanged before/after                                                               |
+
+No DDL, entity write, Institution creation, permission change, production/test Atlas
+access, DNS/Resend operation, real email, backend startup, commit or push occurred.
+Centennial College remains unregistered because `institutions` does not exist.
+This result neither changes the prior uncertain apply audit nor claims rollback
+or attributes creation of existing collections to that invocation. Metadata reads
+are observations, not an atomic snapshot or proof of future write permissions.
+
+Stop for owner review and separate commit/push/remote CI acceptance. Repeating
+`auth:indexes --apply`, Institution apply, Fake Email startup, Resend/smoke and
+Stage 1 acceptance remain separate subsequent steps. Do not begin Stage 2.
+Suggested commit: `fix(auth): inspect Atlas storage metadata by exact collection name`.
+
 ## Public DNS observations
 
 Read-only queries through the system resolver returned:
@@ -218,9 +486,9 @@ Do not create a duplicate SPF record or replace working DKIM/MX records by assum
 
 ## Offline operator plans
 
-The real target plans are **prepared templates, not executed or validated plans**:
-the private configuration and independent pin are unavailable. No real pin is
-fabricated, and no template command contains `--apply`.
+The commands below are the original preparation templates. Real-target offline
+validation subsequently passed as recorded above using the independent reviewed
+pin and private operator environment. No template command contains `--apply`.
 
 After privately preparing the minimal operator environment, choose its working
 directory and run the freshly built operator by absolute path. `--expect-target`
@@ -299,8 +567,9 @@ been rerun for this documentation/input-only preparation.
 
 - [x] Existing private configuration located and safely validated offline; historical
       key continuity and live target/permissions remain unverified.
-- Atlas target/permissions and independent operator pin reviewed.
-- Both real-target offline plans return `OPERATOR_PLAN_VALID`.
+- [x] Independent Atlas Connect target/pin reviewed and compared offline; live grants
+      and separately proposed operator permissions remain unverified/unapplied.
+- [x] Both real-target offline plans return `OPERATOR_PLAN_VALID` with exit 0.
 - Separately approved storage/Institution operations return confirmed outcomes.
 - Backend startup verifies readiness against the approved development target;
   frontend uses the fixed localhost port. No auth runtime source changes.

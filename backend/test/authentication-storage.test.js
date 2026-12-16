@@ -47,15 +47,32 @@ function fake(
             return hello;
           },
         }),
-        listCollections: () => ({
+        listCollections: (filter, options) => {
+          // Model Atlas Free's rejection of the unsupported $in metadata filter.
+          if (typeof filter?.name !== 'string') throw Error('Unsupported metadata filter');
+          assert.deepEqual(filter, { name: filter.name });
+          assert.equal(
+            inventory.some((item) => item.name === filter.name),
+            true,
+          );
+          assert.deepEqual(options, { nameOnly: false, maxTimeMS: 5000 });
+          return {
+            toArray: async () => {
+              calls.push(['collections', filter, options]);
+              return items
+                .filter((item) => item.name === filter.name && item.metadata !== undefined)
+                .map((item) => item.metadata);
+            },
+          };
+        },
+        runCursorCommand: (command, options) => ({
           toArray: async () => {
-            calls.push(['collections']);
-            return items.filter((item) => item.metadata !== undefined).map((item) => item.metadata);
-          },
-        }),
-        runCursorCommand: (command) => ({
-          toArray: async () => {
-            assert.equal(command.includeBuildUUIDs, true);
+            assert.deepEqual(command, {
+              listIndexes: command.listIndexes,
+              includeBuildUUIDs: true,
+              cursor: {},
+            });
+            assert.deepEqual(options, { timeoutMS: 5000 });
             calls.push(['indexes', command.listIndexes]);
             return row(items, command.listIndexes).indexes;
           },
@@ -67,6 +84,52 @@ function fake(
     },
   };
 }
+test('metadata reader uses only exact inventory names with full options and build-aware bounded index reads', async () => {
+  const f = fake();
+  assert.throws(() =>
+    f.connection.db.listCollections({ name: { $in: inventory.map((item) => item.name) } }),
+  );
+  assert.deepEqual(await readAuthenticationStorage(f.connection), snapshots());
+  assert.deepEqual(
+    f.calls.filter((call) => call[0] === 'collections'),
+    inventory.map((item) => [
+      'collections',
+      { name: item.name },
+      { nameOnly: false, maxTimeMS: 5000 },
+    ]),
+  );
+  assert.deepEqual(
+    f.calls.filter((call) => call[0] === 'indexes'),
+    inventory.map((item) => ['indexes', item.name]),
+  );
+});
+test('exact-name metadata reads preserve absent collections and fail closed on a late read error before DDL', async () => {
+  const items = snapshots();
+  row(items, 'institutions').metadata = undefined;
+  row(items, 'institutions').indexes = [];
+  const f = fake(items);
+  assert.deepEqual(await readAuthenticationStorage(f.connection), items);
+  assert.equal(
+    f.calls.some((call) => call[0] === 'indexes' && call[1] === 'institutions'),
+    false,
+  );
+  assert.doesNotThrow(() => inspectAuthenticationStorage(items, false));
+  rejects(items);
+  const listCollections = f.connection.db.listCollections;
+  f.connection.db.listCollections = (filter, options) => {
+    if (filter.name === 'eventhistories') throw Error('Synthetic metadata failure');
+    return listCollections(filter, options);
+  };
+  await assert.rejects(applyAuthenticationIndexes(f.connection));
+  await assert.rejects(
+    verifyAuthenticationStorage(f.connection),
+    (error) => error.errorCode === 'AUTHENTICATION_UNAVAILABLE',
+  );
+  assert.equal(
+    f.calls.some((call) => ['DDL', 'WRITE'].includes(call[0])),
+    false,
+  );
+});
 test('fixed inventory includes actual Event/EventHistory names without secondary indexes and imports no models', () => {
   const names = inventory.map((item) => item.name);
   assert.equal(names.length, 10);
@@ -242,7 +305,7 @@ test('in-progress build metadata is never ready or a structural repair opportuni
     f.calls.some((call) => ['DDL', 'WRITE'].includes(call[0])),
     false,
   );
-  assert.equal(f.calls.filter((call) => call[0] === 'collections').length, 4);
+  assert.equal(f.calls.filter((call) => call[0] === 'collections').length, 4 * inventory.length);
 });
 
 test('ordinary collections permit absent or empty validators with recognized validation settings', () => {
