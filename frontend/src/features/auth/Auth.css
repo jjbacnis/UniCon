@@ -35,7 +35,7 @@
   grid-template-columns: 1fr 1.2fr;
   gap: var(--space-16);
   align-items: center;
-  padding-block: var(--space-16);
+  padding-block: clamp(var(--space-2), calc((100dvh - 720px) / 4), var(--space-16));
 }
 .unicon-auth-layout > section {
   width: 100%;
@@ -43,6 +43,8 @@
 }
 .unicon-auth-illustration {
   width: 100%;
+  max-height: max(100px, calc(100dvh - 240px));
+  object-fit: contain;
 }
 .unicon-auth-flow h1 {
   font-size: var(--auth-heading-size);
@@ -60,7 +62,8 @@
   overflow-wrap: anywhere;
   margin-bottom: var(--space-8);
 }
-.unicon-auth-form {
+.unicon-auth-form,
+.unicon-auth-names {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
@@ -281,4 +284,36 @@
   color: var(--auth-guest-color);
   font-size: var(--auth-secondary-action-size);
   font-weight: var(--font-weight-medium);
+}
+
+/* Desktop fitting uses whitespace and form placement, never clipped content or scaled text.
+   Minimum page height still allows normal scrolling for zoom, errors and short viewports. */
+@media (min-width: 992px) {
+  .unicon-auth-page .unicon-auth-flow h1 {
+    margin-bottom: clamp(var(--space-4), calc((100dvh - 720px) / 4), var(--space-12));
+  }
+  .unicon-auth-page .unicon-auth-subtitle {
+    margin-bottom: clamp(var(--space-3), calc((100dvh - 720px) / 4), var(--space-8));
+  }
+  .unicon-auth-page .unicon-auth-form--profile {
+    display: grid;
+    grid-template-columns: 160px minmax(0, 1fr);
+    align-items: center;
+  }
+  .unicon-auth-page .unicon-auth-photo {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .unicon-auth-page .unicon-auth-identity {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .unicon-auth-page .unicon-auth-names {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .unicon-auth-page .unicon-auth-form--profile > .unicon-button,
+  .unicon-auth-page .unicon-auth-form--profile > .unicon-auth-note {
+    grid-column: 1 / -1;
+  }
 }

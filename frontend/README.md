@@ -153,3 +153,5 @@ No new dependencies. Reuse Inter, existing tokens/primitives and native Dialog. 
 ### Demo review drawer
 
 Demo navigation, identity and authentication controls are in the collapsed drawer opened by the floating **Demo** control at the bottom right. The 44px control overlays the screen and reserves no layout space; opening the drawer also overlays the product viewport without resizing it. Only the drawer contents scroll when its controls exceed the available space. The product receives the full `100dvh`, with no reserved demo header/footer. Content remains reachable through its own overflow fallback for small screens/enlarged text rather than clipping forms; this is not a global ban on future Feed/Message scrolling.
+
+Auth pages share height-responsive desktop spacing and illustration sizing. Desktop Setup places photo/name fields alongside each other; mobile/modal Setup remains one column. Standard desktop Welcome/OTP/Setup target a single screen from 1366×768, retaining the approved title/logo/button sizes. Enlarged text, error content and small viewports use normal accessible page scrolling.

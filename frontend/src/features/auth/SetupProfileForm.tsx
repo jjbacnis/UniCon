@@ -32,7 +32,7 @@ export function SetupProfileForm({
   }, [avatar]);
   return (
     <form
-      className="unicon-auth-form"
+      className="unicon-auth-form unicon-auth-form--profile"
       onSubmit={(event) => {
         event.preventDefault();
         if (firstName.trim())
@@ -81,23 +81,25 @@ export function SetupProfileForm({
         <br />
         {identity.institution}
       </p>
-      <Input
-        label="First name"
-        autoComplete="given-name"
-        placeholder="Enter your first name"
-        required
-        value={firstName}
-        disabled={pending}
-        onChange={(event) => setFirstName(event.target.value)}
-      />
-      <Input
-        label="Last name (optional)"
-        autoComplete="family-name"
-        placeholder="Enter your last name"
-        value={lastName}
-        disabled={pending}
-        onChange={(event) => setLastName(event.target.value)}
-      />
+      <div className="unicon-auth-names">
+        <Input
+          label="First name"
+          autoComplete="given-name"
+          placeholder="Enter your first name"
+          required
+          value={firstName}
+          disabled={pending}
+          onChange={(event) => setFirstName(event.target.value)}
+        />
+        <Input
+          label="Last name (optional)"
+          autoComplete="family-name"
+          placeholder="Enter your last name"
+          value={lastName}
+          disabled={pending}
+          onChange={(event) => setLastName(event.target.value)}
+        />
+      </div>
       <Button type="submit" loading={pending} disabled={!firstName.trim()}>
         Join Unicon
       </Button>

@@ -163,3 +163,9 @@ Suggested commit: `feat(frontend): add authentication and onboarding presentatio
 ### FE-04 visual review — bottom demo drawer
 
 Owner requested moving demo chrome below the product canvas, then confirmed a floating overlay. The 44px Demo control reserves no layout space. A subsequent owner review supersedes the earlier demo-only compact auth adaptation: all product geometry, responsive rules and document scrolling now match the shared production interface. Demo CSS styles review controls only. Overflow follows the shared page layout rather than a demo-specific no-scroll requirement. Earlier browser evidence describes the previous adaptation and does not verify this correction.
+
+### FE-04 visual review — shared desktop viewport fitting
+
+Owner authorized fitting Welcome, OTP and Setup into the desktop viewport, starting at 1366×768. Shared auth styles now use height-responsive whitespace and a bounded illustration; desktop Setup places the photo alongside name fields with identity/actions below. Approved desktop title/logo/button/page/footer dimensions remain unchanged. Mobile and modal Setup retain a single column, and normal scrolling remains available for enlarged text, errors and insufficient height. Demo-specific product styles remain prohibited; production auth availability and integration scope are unchanged.
+
+Verification: frontend lint/format/typecheck, 45 tests and both builds pass; Chromium confirms no desktop scroll for all three steps at 1366×768, 1440×900 and 1440×1000, with mobile/200% text overflow reachable. Existing page/modal browser scenarios pass. Screenshots and measurements are in [FE-04 review](review/fe04/README.md#shared-desktop-viewport-fitting). No commit/push performed. Suggested commit: `fix(frontend): fit auth pages to desktop viewport`.
