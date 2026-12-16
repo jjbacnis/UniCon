@@ -1,125 +1,49 @@
 /**
- * @file users.model.ts
  * Application: UniCon
  * Developer: 301468504 - Vadim Iskakov
- * Mongoose schema for users: name, unique email, hashed password (never
- * returned in responses), QR token, status (active, suspended or deleted)
- * and an admin flag. Passwords are hashed with bcrypt, and the schema
- * provides an authenticate() method used at sign in.
+ * Stores verified institutional identities; explicit DTOs own serialization and P6 owns profile mutations.
  */
-
 import mongoose = require('mongoose');
-import bcrypt = require('bcryptjs');
-import crypto = require('node:crypto');
-const { Schema } = mongoose;
-
-// Persisted fields exclude virtuals and document methods.
-interface UserFields {
-    firstName?: string;
-    lastName?: string;
-    email: string;
-    hashed_password: string;
-    qrToken: string;
-    status: 'active' | 'suspended' | 'deleted';
-    created: Date;
-    updated: Date;
-    admin: boolean;
-    sessionMutationVersion?: number;
-}
-
-interface UserMethods {
-    hashPassword(password: string): string;
-    authenticate(password: string): boolean;
-}
-
-interface UserVirtuals {
-    fullName: string;
-    password?: string;
-}
-
-// Mongoose's empty query-helper generic is retained to preserve the existing type contract.
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type
-type UserModel = mongoose.Model<UserFields, {}, UserMethods, UserVirtuals>;
-
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Same empty query-helper generic.
-const UserSchema = new Schema<UserFields, UserModel, UserMethods, {}, UserVirtuals>({
+import { normalizedEmailSchema } from './users.identity';
+import { userEmailIndex } from './users.indexes';
+const userSchema = new mongoose.Schema(
+  {
+    email: {
+      type: String,
+      required: true,
+      immutable: true,
+      validate: (value: string) => normalizedEmailSchema.safeParse(value).data === value,
+    },
+    emailVerifiedAt: { type: Date, required: true, immutable: true },
+    institutionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Institution',
+      required: true,
+      immutable: true,
+    },
     firstName: { type: String, trim: true },
     lastName: { type: String, trim: true },
-    email: {
-        type: String,
-        unique: true,
-        required: [true, 'Email is required'],
-        lowercase: true,
-        trim: true,
-        match: [/.+\@.+\..+/, 'Please fill a valid e-mail address']
-    },
-    hashed_password: {
-        type: String,
-        required: [true, 'Password is required'],
-        select: false
-    },
-    qrToken: {
-        type: String,
-        unique: true,
-        sparse: true,
-        default: () => crypto.randomUUID()
-    },
+    avatarUrl: { type: String },
+    onboardingCompletedAt: { type: Date, default: null },
     status: {
-        type: String,
-        enum: ['active', 'suspended', 'deleted'],
-        default: 'active'
+      type: String,
+      enum: ['active', 'suspended', 'deleted'],
+      default: 'active',
+      required: true,
     },
-    created: { type: Date, default: Date.now, immutable: true },
-    updated: { type: Date, default: Date.now },
-    admin: { type: Boolean, default: false },
-    sessionMutationVersion: { type: Number, default: 0, select: false, min: 0, max: Number.MAX_SAFE_INTEGER - 1, validate: Number.isSafeInteger }
-}, {
-    collection: 'users',
-    timestamps: false
-});
-
-UserSchema.virtual('fullName') // virtual attribute gets a full name and sets the first and last name when a full name is provided
-    .get(function () {
-        return [this.firstName, this.lastName].filter(Boolean).join(' ');
-    })
-    .set(function (fullName: string) {
-        const splitName = fullName.split(' ');
-        this.firstName = splitName[0] || '';
-        this.lastName = splitName[1] || '';
-    });
-
-
-UserSchema.virtual('password')
-    .set(function (password: unknown) {
-        if (typeof password !== 'string' || password.length < 6) {
-            throw new Error('Password must be at least 6 characters.');
-        }
-        this.hashed_password = bcrypt.hashSync(password, 12);
-    });
-
-UserSchema.methods.hashPassword = function (password: string): string {
-    return bcrypt.hashSync(password, 12);
-};
-
-UserSchema.methods.authenticate = function (password: string): boolean {
-    return bcrypt.compareSync(password, this.hashed_password);
-};
-
-UserSchema.pre('save', function () {
-    this.updated = new Date();
-});
-
-
-// Ensure virtual fields are serialised.
-UserSchema.set('toJSON', {
-    virtuals: true,
-    versionKey: false,
-    transform: function (doc, ret: { _id?: mongoose.Types.ObjectId; hashed_password?: string }) {
-        delete ret._id;
-        delete ret.hashed_password;
-    }
-});
-
-const User = mongoose.model<UserFields, UserModel>('Users', UserSchema);
-
+    admin: { type: Boolean, default: false, required: true },
+    sessionMutationVersion: {
+      type: Number,
+      default: 0,
+      select: false,
+      required: true,
+      min: 0,
+      max: Number.MAX_SAFE_INTEGER - 1,
+      validate: Number.isSafeInteger,
+    },
+  },
+  { collection: 'users', timestamps: true, strict: 'throw', autoCreate: false, autoIndex: false },
+);
+userSchema.index(userEmailIndex.key, { name: userEmailIndex.name, unique: userEmailIndex.unique });
+const User = mongoose.model('Users', userSchema);
 export = User;

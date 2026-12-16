@@ -35,17 +35,16 @@ function authenticationEnvironment(overrides = {}) {
 }
 
 function applicationSettings(overrides = {}) {
-  return {
-    NODE_ENV: 'test',
-    JWT_SECRET: 'synthetic-application-only-secret-of-32-bytes',
-    browser: {
-      apiOrigin: 'http://localhost:3000',
-      siteDomain: undefined,
-      origins: ['http://localhost:5173'],
-      trustedProxyCidrs: [],
-    },
-    ...overrides,
-  };
+  const NODE_ENV = overrides.NODE_ENV ?? 'test';
+  const JWT_SECRET = overrides.JWT_SECRET ?? 'synthetic-application-only-secret-of-32-bytes';
+  const { parseAuthenticationSettings } = require('../../dist/config/authentication');
+  const parsed = parseAuthenticationSettings(
+    authenticationEnvironment({ NODE_ENV }),
+    NODE_ENV,
+    JWT_SECRET,
+  );
+  const browser = overrides.browser ?? parsed.browser;
+  return { NODE_ENV, JWT_SECRET, browser, authentication: { ...parsed, browser }, ...overrides };
 }
 
 module.exports = { authenticationEnvironment, applicationSettings };

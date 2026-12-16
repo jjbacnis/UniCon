@@ -7,24 +7,29 @@
 
 import mongoose = require('mongoose');
 
-const EventHistorySchema = new mongoose.Schema({
+const EventHistorySchema = new mongoose.Schema(
+  {
     eventId: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: 'Event',
-        required: true
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Event',
+      required: true,
     },
     userId: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: 'Users',
-        required: true
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Users',
+      required: true,
     },
     action: {
-        type: String,
-        required: true
-    }
-}, {
-    timestamps: true
-});
+      type: String,
+      required: true,
+    },
+  },
+  {
+    autoCreate: false,
+    autoIndex: false,
+    timestamps: true,
+  },
+);
 
 // Reference and timestamp types are inferred separately from hydrated documents.
 const EventHistory = mongoose.model('EventHistory', EventHistorySchema);

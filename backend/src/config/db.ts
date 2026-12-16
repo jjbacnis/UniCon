@@ -10,15 +10,19 @@ import mongoose = require('mongoose');
 import type { Environment } from './environment';
 
 async function connectDatabase(
-    config: Pick<Environment, 'MONGODB_URI' | 'MONGODB_DATABASE_NAME'>
+  config: Pick<Environment, 'MONGODB_URI' | 'MONGODB_DATABASE_NAME'>,
 ): Promise<typeof mongoose> {
-    try {
-        await mongoose.connect(config.MONGODB_URI, { dbName: config.MONGODB_DATABASE_NAME });
-        console.log('MongoDB connected');
-        return mongoose;
-    } catch {
-        throw new Error('MongoDB connection failed; check database configuration and availability');
-    }
+  try {
+    await mongoose.connect(config.MONGODB_URI, {
+      dbName: config.MONGODB_DATABASE_NAME,
+      autoCreate: false,
+      autoIndex: false,
+    });
+    console.log('MongoDB connected');
+    return mongoose;
+  } catch {
+    throw new Error('MongoDB connection failed; check database configuration and availability');
+  }
 }
 
 export = connectDatabase;

@@ -7,6 +7,8 @@
  */
 
 import configDB = require('./config/db');
+import mongoose = require('mongoose');
+import { verifyAuthenticationStorage } from './shared/database/authentication-storage';
 import createApplication = require('./config/express');
 import dotenv = require('dotenv');
 import { parseEnvironment, EnvironmentError } from './config/environment';
@@ -19,29 +21,43 @@ async function start(): Promise<http.Server> {
   // Configuration is evaluated only at explicit startup, never on application import.
   dotenv.config({ quiet: true });
   const config = parseEnvironment(process.env);
-  const app = createApplication({
-    JWT_SECRET: config.JWT_SECRET,
-    NODE_ENV: config.NODE_ENV,
-    browser: config.authentication.browser
-  });
-  const port = config.PORT;
-  app.set('port', port);
   await configDB({
     MONGODB_URI: config.MONGODB_URI,
-    MONGODB_DATABASE_NAME: config.MONGODB_DATABASE_NAME
+    MONGODB_DATABASE_NAME: config.MONGODB_DATABASE_NAME,
   });
+  let app: ReturnType<typeof createApplication>;
+  try {
+    await verifyAuthenticationStorage(mongoose.connection);
+    app = createApplication({
+      JWT_SECRET: config.JWT_SECRET,
+      NODE_ENV: config.NODE_ENV,
+      authentication: config.authentication,
+    });
+  } catch (error: unknown) {
+    try {
+      await mongoose.connection.close();
+    } catch {
+      /* Startup never listens after failed readiness. */
+    }
+    throw error;
+  }
+  const port = config.PORT;
+  app.set('port', port);
   const server = http.createServer(app);
   server.listen(port);
-  server.on('error', error => onError(error, port));
+  server.on('error', (error) => onError(error, port));
   server.on('listening', () => onListening(server));
   return server;
 }
 
 if (require.main === module) {
   start().catch((err: unknown) => {
-    console.error('Server startup failed:', err instanceof EnvironmentError
-      ? err.message
-      : 'Unable to initialize database or HTTP server');
+    console.error(
+      'Server startup failed:',
+      err instanceof EnvironmentError
+        ? err.message
+        : 'Unable to initialize database or HTTP server',
+    );
     process.exit(1);
   });
 }
