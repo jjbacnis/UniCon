@@ -8,7 +8,7 @@
 import { expect, test } from 'vitest';
 import { build } from 'vite';
 
-test.each(['ui-preview.html', 'demo.html'])(
+test.each(['ui-preview.html', 'demo.html', 'test/browser/harness.html'])(
   'production build rejects the isolated %s entry',
   async (input) => {
     await expect(

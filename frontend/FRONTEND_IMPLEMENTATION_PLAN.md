@@ -12,11 +12,13 @@ sharing, Web Locks/BroadcastChannel, fail-closed coordination, TanStack Query v5
 Zod v4, Playwright development tooling, and Vitest/browser checks in CI. The
 [Stage 2 implementation plan](review/p7/AUTH_RUNTIME_PLAN.md) records the proposed
 lifecycle protocol, uncertainty handling, regression matrix and CSP handoff.
-Its durable noncredential fence is a newly proposed clarification requiring owner
-agreement with the complete refined block. Only documentation is authorized now;
-the owner separately authorized committing and pushing this plan. Implementation,
-dependency installation and runtime operations have not started. The block remains
-one implementation/review unit after agreement.
+The owner accepted the refined block, persistent noncredential metadata and
+conservative recovery, then authorized Stage 2 source/dependencies/test/CI/docs.
+Stage 2 is implemented as a local acceptance candidate; see
+[implementation and verification](review/p7/STAGE_2_RESULTS.md). Review is required
+before commit/push. Stage 3 screen integration has not started. Missing metadata
+never automatically initializes a lineage: explicit fresh-context initialization
+has a newly isolated cookie-context precondition, not inferred safety from absence.
 
 The owner accepted backend P6 at `dea21b4` (392 unit / 314 integration tests,
 all three jobs successful in CI 49817935798, owner-reported) and approved five P7

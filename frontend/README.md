@@ -1,6 +1,43 @@
 # UniCon frontend
 
-## Current scope: FE-04 Authentication & Onboarding
+## Current scope: P7 Stage 2 runtime acceptance candidate
+
+P7 Stage 2 adds native fetch/Zod wire validation, a memory-only Auth Runtime,
+Web Locks/BroadcastChannel coordination and nonpersistent TanStack Query server
+state. Existing authentication forms remain unavailable in production until
+Stage 3 wires the shared real adapter. Demo presentation/behavior remains isolated.
+The historical FE-04 description below records the preceding presentation baseline.
+
+The runtime never persists Access, refresh, OTP, identity/profile or token hashes.
+One versioned localStorage record stores only random operation IDs, revision,
+lifecycle and phase. It is not authentication evidence. Missing/corrupt/unavailable
+metadata blocks automatic restoration and never silently reinitializes. The explicit
+`initializeFreshContext()` command has a caller precondition of a newly isolated
+cookie context; it is not a recovery/reset command. Stage 3 must respect that
+precondition when presenting first-use/recovery. Legacy storage remains untouched.
+
+Healthy ready metadata permits restoration from an exact-stamp peer Access or one
+rotation. An orphan pending/uncertain mutation blocks rotations and old peer Access.
+Read-only network/503 failures preserve settled Access and can retry the read;
+they do not quarantine credentials or require OTP. Logout 204 confirms cookie
+cleanup, not necessarily Session revoke. See the accepted
+[protocol](review/p7/AUTH_RUNTIME_PLAN.md) and
+[implementation/evidence](review/p7/STAGE_2_RESULTS.md) for boundaries and limitations.
+
+Pinned additions: `@tanstack/react-query@5.108.7` (React 18/19 peers), `zod@4.6.7`,
+and development-only `@playwright/test@1.66.0` (Node >=20). Existing React/Vite/Node
+versions remain unchanged. Build production/demo first; `npm run test:browser` runs full Chromium with a
+loopback-only synthetic HTTP fixture; install it with `npx playwright install chromium`.
+The fixture intercepts every API route and has no backend proxy, Atlas or mail access.
+Trace/video/screenshots are disabled to avoid retaining in-memory credentials.
+CI now runs Vitest, both frontend builds and the browser suite. Backend isolated
+integration stays in its existing job. No remote CI result is implied by local checks.
+
+Production creates one application-owned runtime/QueryClient. StrictMode replay
+shares bootstrap; actual unmount disposes resources. Credential mutations do not
+use Query mutation caches. Private DTO writes are fenced and auth invalidation
+aborts reads/clears private state. Frontend CSP remains a Stage 5 built-artifact
+browser gate and P14 hosting gate; Stage 2 does not deploy or configure hosting.
 
 The owner authorized a fresh frontend in `feat/frontend`, superseding the earlier Part 1 parity-migration plan. The password/map UI, API wrapper, localStorage authentication and MapLibre dependency have been removed. Existing browser storage is not read, migrated or cleared by this application.
 

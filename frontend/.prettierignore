@@ -5,3 +5,5 @@ package-lock.json
 .env
 .env.*
 dist-demo/
+test-results/
+playwright-report/

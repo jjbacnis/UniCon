@@ -1,16 +1,17 @@
 # P7 Stage 2 — Auth Runtime and Refresh Coordination plan
 
-Status: general scope owner-approved; refined protocol proposed for final agreement.
+Status: refined protocol owner-approved; Stage 2 implemented pending owner review.
 Date: December 16, 2026. Baseline: `feat/frontend`, `f154106`.
 
 Stage 1 is owner-accepted for development. The owner independently confirms all
 three successful jobs in CI 49844838390. Outlook logo rendering and received-mail
 SPF/DKIM/DMARC failures remain open until production acceptance.
 
-This document specifies planned behavior, not implemented or tested behavior.
-No application code, dependencies, private environments, database, provider or
-deployment changes are authorized by this documentation update. Implementation
-will be one agreed block followed by review; no automatic commit/push.
+The owner subsequently authorized the complete refined implementation block,
+including frontend source/dependencies/tests/scoped CI and documentation. See
+[implementation evidence](STAGE_2_RESULTS.md) for actual checks and limitations.
+Private environments, infrastructure, backend policies and original designs are
+unchanged. No commit/push or Stage 3 work is authorized before review.
 
 ## Scope and existing contracts
 
@@ -37,7 +38,7 @@ browser-owned. Ordinary protected calls use Bearer. Never read a raw refresh
 credential or put credentials/OTP in logs, storage, Query data/keys/mutation
 variables, persisted state or review artifacts. A 204 has no JSON body.
 
-## Minimal durable fence: proposed addition
+## Minimal durable fence: owner-approved
 
 Web Locks orders live holders. BroadcastChannel has no durable history or common
 counter. With only those mechanisms, a reloaded tab cannot distinguish a completed
@@ -48,7 +49,7 @@ Local generation counters and wall-clock timestamps cannot solve this.
 Propose one small versioned localStorage record, scoped by frontend origin and
 validated API target. It stores only protocol metadata:
 
-`{version, lineageId, revision, lifecycleId, phase, operationId, kind, accessId}`
+`{version, lineageId, revision, lifecycleId, phase, operationId, ownerId, kind, accessId}`
 
 - IDs are random opaque protocol IDs, not User/Session IDs or token hashes.
 - revision is a safe integer allocated from the current record under one exclusive
@@ -65,13 +66,15 @@ distributed lease or localStorage mutex. localStorage is not a credential store 
 lock fallback. All record writes require Web Locks. Storage/channel/lock failure,
 invalid schema, revision exhaustion, or unexpected disappearance/change in a live
 lineage disables real auth; no silent record repair or deletion to bypass a fence.
-An absent record in a fresh context is initialized once under lock with a fresh
-lineage and restoreAllowed. External concurrent site-data clearing is outside the
-protocol; a live runtime detecting it stops. No legacy storage is read/migrated.
+An absent record blocks automatic bootstrap. Explicit initializeFreshContext can
+initialize once under lock with a fresh lineage and restoreAllowed only with the
+caller precondition of a newly isolated cookie context. Absence cannot establish
+that precondition: a reloaded tab cannot distinguish first use from lost metadata.
+External concurrent site-data clearing is outside the protocol; a live runtime
+detecting it stops. No legacy storage is read/migrated.
 
-This addition is not yet approved. Without a durable noncredential marker, the
-requested reload/crash uncertainty guarantee must be explicitly weakened. The
-implementation must not silently claim that a memory-only protocol provides it.
+The owner approved this metadata and conservative recovery policy before coding.
+No memory-only protocol is claimed to provide the reload/crash uncertainty guarantee.
 
 ## Ordering and acceptance rules
 
@@ -156,9 +159,9 @@ time and decoded JWT claims are not backend authorization evidence.
 ## Logout, identity change and page lifecycle
 
 Logout intent immediately increments local generation, blocks protected work,
-removes local Access and clears private Query state. Its early broadcast is a
-conservative invalidation hint, not an ordered server result. The shared durable
-boundary is pending written under lock. A preceding holder may finish, but local
+removes local Access and clears private Query state. The implementation keeps this
+early intent local; the shared durable boundary and notification are pending
+written under lock. A preceding holder may finish, but local
 logout intent cannot accept that result; logout then uses the browser's latest
 cookie. Waiting credential tasks re-read the record before sending.
 

@@ -1,2 +1,4 @@
 # Frontend-local generated demo output.
 dist-demo/
+test-results/
+playwright-report/

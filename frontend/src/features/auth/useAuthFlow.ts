@@ -21,7 +21,7 @@ export function useAuthFlow(
 ) {
   const [step, setStep] = useState<AuthStep>(() => {
     const saved = adapter?.currentIdentity?.();
-    return saved && !saved.complete ? 'setup' : 'email';
+    return saved && (!saved.complete || saved.sessionScope === 'onboarding') ? 'setup' : 'email';
   });
   const [email, setEmail] = useState('');
   const [challenge, setChallenge] = useState<Challenge>();
@@ -103,7 +103,7 @@ export function useAuthFlow(
       const result = await adapter.verify(challenge.challengeId, code);
       if (current !== generation.current) return;
       setIdentity(result);
-      if (result.complete) onComplete(result);
+      if (result.complete && result.sessionScope !== 'onboarding') onComplete(result);
       else setStep('setup');
     });
   }
@@ -112,7 +112,8 @@ export function useAuthFlow(
     return run('complete', async () => {
       if (!adapter) return;
       const result = await adapter.complete(profile);
-      if (current === generation.current) onComplete(result);
+      if (current === generation.current && result.complete && result.sessionScope !== 'onboarding')
+        onComplete(result);
     });
   }
   return {

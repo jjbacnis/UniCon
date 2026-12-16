@@ -15,7 +15,7 @@ export default defineConfig({
       apply: 'build',
       generateBundle() {
         const modules = Array.from(this.getModuleIds()).map((id) => id.replaceAll('\\', '/'));
-        if (modules.some((id) => /\/src\/(demo|dev)\//.test(id))) {
+        if (modules.some((id) => /\/src\/(demo|dev)\//.test(id) || /\/test\/browser\//.test(id))) {
           this.error('Production graph must not import demo or development-only modules.');
         }
       },

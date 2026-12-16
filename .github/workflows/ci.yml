@@ -64,7 +64,13 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run lint
       - run: npm run format:check
+      - run: npm test
       - run: npm run build
+      - run: npm run build:demo
+      - name: Install Chromium for isolated browser coordination
+        run: npx playwright install --with-deps chromium
+      - name: Run synthetic browser coordination checks
+        run: npm run test:browser
       - name: Verify tracked files are unchanged
         run: git diff --exit-code && git diff --cached --exit-code
 

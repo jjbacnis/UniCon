@@ -12,7 +12,16 @@ import typescript from 'typescript-eslint';
 import prettier from 'eslint-config-prettier';
 
 export default typescript.config(
-  { ignores: ['dist/**', 'dist-demo/**', 'node_modules/**', 'coverage/**'] },
+  {
+    ignores: [
+      'dist/**',
+      'dist-demo/**',
+      'node_modules/**',
+      'coverage/**',
+      'test-results/**',
+      'playwright-report/**',
+    ],
+  },
   {
     files: ['**/*.js'],
     extends: [javascript.configs.recommended],

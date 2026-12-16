@@ -1,0 +1,340 @@
+/**
+ * Application: UniCon
+ * Developer: 301468504 - Vadim Iskakov
+ * Tests runtime/Query invariants with explicitly mocked Locks and Channel; real browser proof is separate.
+ */
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { z } from 'zod';
+import { createQueryClient } from '../../../app/query-client';
+import { createTransport } from '../../../api/transport';
+import { AuthRuntime } from './auth-runtime';
+import { fenceSchema } from './browser-coordinator';
+import { createProfileApi } from '../../profile/api/profile.api';
+import {
+  accessFixture,
+  jsonResponse,
+  mockCoordination,
+  profileFixture,
+  success,
+} from './test-fixtures';
+const runtimes: AuthRuntime[] = [];
+beforeEach(mockCoordination);
+afterEach(() => {
+  for (const runtime of runtimes.splice(0)) runtime.dispose();
+  vi.restoreAllMocks();
+});
+async function setup(scope: 'full' | 'onboarding' = 'full', complete = true) {
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockImplementation((input) =>
+      Promise.resolve(
+        (typeof input === 'string'
+          ? input
+          : input instanceof URL
+            ? input.href
+            : input.url
+        ).endsWith('/auth/refresh')
+          ? success(accessFixture(scope))
+          : success(profileFixture(complete)),
+      ),
+    );
+  const runtime = new AuthRuntime(createTransport('/api', fetcher), createQueryClient());
+  runtimes.push(runtime);
+  await runtime.initializeFreshContext();
+  return { runtime, fetcher };
+}
+test('missing/corrupt metadata fails closed with no network or automatic reinitialization', async () => {
+  const fetcher = vi.fn<typeof fetch>();
+  const runtime = new AuthRuntime(createTransport('/api', fetcher), createQueryClient());
+  runtimes.push(runtime);
+  await expect(runtime.bootstrap()).rejects.toMatchObject({ code: 'COORDINATION_RECORD_MISSING' });
+  expect(localStorage.getItem(runtime.coordinator.key)).toBeNull();
+  expect(fetcher).not.toHaveBeenCalled();
+  localStorage.setItem(runtime.coordinator.key, '{}');
+  await expect(runtime.bootstrap()).rejects.toMatchObject({ code: 'COORDINATION_RECORD_INVALID' });
+});
+test('bootstrap single-flight stores only server DTOs and metadata; reload uses a peer without rotation', async () => {
+  const { runtime, fetcher } = await setup();
+  await Promise.all([runtime.bootstrap(), runtime.bootstrap(), runtime.bootstrap()]);
+  expect(runtime.getSnapshot().status).toBe('full');
+  expect(
+    fetcher.mock.calls.filter(([path]) =>
+      (typeof path === 'string' ? path : path instanceof URL ? path.href : path.url).endsWith(
+        '/auth/refresh',
+      ),
+    ),
+  ).toHaveLength(1);
+  const peer = new AuthRuntime(createTransport('/api', fetcher), createQueryClient());
+  runtimes.push(peer);
+  await peer.bootstrap();
+  expect(peer.getSnapshot().status).toBe('full');
+  expect(
+    fetcher.mock.calls.filter(([path]) =>
+      (typeof path === 'string' ? path : path instanceof URL ? path.href : path.url).endsWith(
+        '/auth/refresh',
+      ),
+    ),
+  ).toHaveLength(1);
+  const stored = localStorage.getItem(runtime.coordinator.key);
+  expect(fenceSchema.safeParse(JSON.parse(stored ?? '{}') as unknown).success).toBe(true);
+  for (const value of [
+    stored,
+    JSON.stringify(
+      runtime.queries
+        .getQueryCache()
+        .getAll()
+        .map((query) => query.state.data),
+    ),
+    JSON.stringify(runtime.getSnapshot()),
+  ])
+    expect(value).not.toContain('synthetic-memory-access');
+  expect(runtime.queries.getMutationCache().getAll()).toHaveLength(0);
+});
+test('read network/503 failure retains ready Access and retries read without OTP/rotation', async () => {
+  const { runtime, fetcher } = await setup();
+  let readsFail = true;
+  fetcher.mockImplementation((input) =>
+    Promise.resolve(
+      (typeof input === 'string' ? input : input instanceof URL ? input.href : input.url).endsWith(
+        '/auth/refresh',
+      )
+        ? success(accessFixture())
+        : readsFail
+          ? jsonResponse(
+              { success: false, code: 'AUTHENTICATION_UNAVAILABLE', message: 'Unavailable' },
+              503,
+            )
+          : success(profileFixture()),
+    ),
+  );
+  await expect(runtime.bootstrap()).rejects.toMatchObject({ status: 503 });
+  expect(runtime.coordinator.read().phase).toBe('ready');
+  expect(runtime.getSnapshot().status).toBe('temporarilyUnavailable');
+  readsFail = false;
+  await runtime.bootstrap();
+  expect(runtime.getSnapshot().status).toBe('full');
+  expect(
+    fetcher.mock.calls.filter(([path]) =>
+      (typeof path === 'string' ? path : path instanceof URL ? path.href : path.url).endsWith(
+        '/auth/refresh',
+      ),
+    ),
+  ).toHaveLength(1);
+});
+test('ambiguous refresh cannot be retried or recovered from old peer Access', async () => {
+  const { runtime, fetcher } = await setup();
+  await runtime.bootstrap();
+  fetcher.mockRejectedValue(new TypeError('network contains sensitive details'));
+  await expect(runtime.refresh()).rejects.toMatchObject({ kind: 'network' });
+  expect(runtime.coordinator.read().phase).toBe('uncertain');
+  expect(runtime.getSelf()).toBeUndefined();
+  const count = fetcher.mock.calls.length;
+  await expect(runtime.bootstrap()).rejects.toMatchObject({ code: 'CREDENTIAL_OUTCOME_UNCERTAIN' });
+  expect(fetcher).toHaveBeenCalledTimes(count);
+  const reload = new AuthRuntime(createTransport('/api', fetcher), createQueryClient());
+  runtimes.push(reload);
+  await expect(reload.bootstrap()).rejects.toMatchObject({ code: 'CREDENTIAL_OUTCOME_UNCERTAIN' });
+  await expect(reload.logout()).rejects.toMatchObject({ code: 'ISOLATED_CONTEXT_REQUIRED' });
+});
+test('orphan pending and metadata write failure cannot dispatch a credential request', async () => {
+  const { runtime, fetcher } = await setup();
+  await runtime.coordinator.lock(() =>
+    runtime.coordinator.begin(runtime.coordinator.read(), 'refresh'),
+  );
+  await expect(runtime.bootstrap()).rejects.toMatchObject({
+    code: 'ORPHANED_CREDENTIAL_OPERATION',
+  });
+  expect(runtime.coordinator.read().phase).toBe('uncertain');
+  expect(fetcher).not.toHaveBeenCalled();
+  expect(() => runtime.coordinator.initializeIsolatedContext()).toThrow();
+});
+test('complete profile with onboarding Session elevates with exact empty JSON and full-only success', async () => {
+  const { runtime, fetcher } = await setup('onboarding');
+  await runtime.bootstrap();
+  expect(runtime.getSnapshot()).toMatchObject({ status: 'onboarding', profileComplete: true });
+  fetcher.mockImplementation((input) =>
+    Promise.resolve(
+      (typeof input === 'string' ? input : input instanceof URL ? input.href : input.url).endsWith(
+        '/complete-onboarding',
+      )
+        ? success(accessFixture())
+        : success(profileFixture()),
+    ),
+  );
+  await runtime.complete({ firstName: 'Must not overwrite' });
+  const options = fetcher.mock.calls.find(([path]) =>
+    (typeof path === 'string' ? path : path instanceof URL ? path.href : path.url).endsWith(
+      '/complete-onboarding',
+    ),
+  )?.[1];
+  expect(options?.body).toBe('{}');
+  expect(new Headers(options?.headers).get('Authorization')).toBe('Bearer synthetic-memory-access');
+  expect(runtime.getSnapshot().status).toBe('full');
+});
+test('full scope with incomplete profile fails closed and does not publish profile', async () => {
+  const { runtime } = await setup('full', false);
+  await expect(runtime.bootstrap()).rejects.toMatchObject({ code: 'INCONSISTENT_PROFILE_SCOPE' });
+  expect(runtime.getSnapshot().status).toBe('temporarilyUnavailable');
+  expect(runtime.getSelf()).toBeUndefined();
+});
+test('logout 204 confirms cleanup only and suppresses reload restoration', async () => {
+  const { runtime, fetcher } = await setup();
+  await runtime.bootstrap();
+  fetcher.mockResolvedValue(new Response(null, { status: 204 }));
+  await runtime.logout();
+  expect(runtime.getSnapshot()).toMatchObject({ status: 'guest', logout: 'cleanupAcknowledged' });
+  expect(runtime.queries.getQueryCache().getAll()).toHaveLength(0);
+  const count = fetcher.mock.calls.length;
+  const reload = new AuthRuntime(createTransport('/api', fetcher), createQueryClient());
+  runtimes.push(reload);
+  await reload.bootstrap();
+  expect(reload.getSnapshot()).toMatchObject({ status: 'guest', logout: 'localAbsent' });
+  expect(fetcher).toHaveBeenCalledTimes(count);
+});
+test('late private result cannot repopulate Query after logout', async () => {
+  const { runtime, fetcher } = await setup();
+  await runtime.bootstrap();
+  let finish: (response: Response) => void = () => {};
+  fetcher.mockImplementation((input) =>
+    (typeof input === 'string' ? input : input instanceof URL ? input.href : input.url).endsWith(
+      '/private',
+    )
+      ? new Promise<Response>((resolve) => {
+          finish = resolve;
+        })
+      : Promise.resolve(new Response(null, { status: 204 })),
+  );
+  const reading = runtime.cacheRead('private', '/private', z.object({ value: z.string() }));
+  await vi.waitFor(() =>
+    expect(
+      fetcher.mock.calls.some(([path]) =>
+        (typeof path === 'string' ? path : path instanceof URL ? path.href : path.url).endsWith(
+          '/private',
+        ),
+      ),
+    ).toBe(true),
+  );
+  await runtime.logout();
+  const rejected = expect(reading).rejects.toMatchObject({ kind: 'stale' });
+  finish(jsonResponse({ value: 'private' }));
+  await rejected;
+  expect(runtime.queries.getQueryCache().getAll()).toHaveLength(0);
+});
+test.each(['SESSION_REVOKED', 'SESSION_EXPIRED', 'ACCOUNT_UNAVAILABLE'])(
+  'current %s ends local authorization without generic 401 refresh loop',
+  async (code) => {
+    const { runtime, fetcher } = await setup();
+    await runtime.bootstrap();
+    fetcher.mockResolvedValue(jsonResponse({ success: false, code, message: 'Denied' }, 401));
+    await expect(runtime.read('/users/me', z.unknown())).rejects.toMatchObject({ code });
+    expect(runtime.getSnapshot()).toMatchObject({
+      status: 'guest',
+      logout: code === 'SESSION_REVOKED' ? 'confirmedRevoked' : 'localAbsent',
+    });
+    expect(runtime.coordinator.read().phase).toBe('signedOut');
+  },
+);
+test('delayed expired response reuses a completed same-lifecycle refresh instead of rotating again', async () => {
+  const { runtime, fetcher } = await setup();
+  await runtime.bootstrap();
+  let finish: (response: Response) => void = () => {};
+  let delayed = true;
+  fetcher.mockImplementation((input) => {
+    if (typeof input === 'string' && input.endsWith('/delayed')) {
+      if (delayed) {
+        delayed = false;
+        return new Promise<Response>((resolve) => {
+          finish = resolve;
+        });
+      }
+      return Promise.resolve(jsonResponse({ value: 'current' }));
+    }
+    return Promise.resolve(
+      typeof input === 'string' && input.endsWith('/auth/refresh')
+        ? success(accessFixture())
+        : success(profileFixture()),
+    );
+  });
+  const reading = runtime.read('/delayed', z.object({ value: z.string() }));
+  await vi.waitFor(() =>
+    expect(
+      fetcher.mock.calls.some(([input]) => typeof input === 'string' && input.endsWith('/delayed')),
+    ).toBe(true),
+  );
+  await runtime.refresh();
+  finish(jsonResponse({ success: false, code: 'ACCESS_TOKEN_EXPIRED', message: 'Expired' }, 401));
+  expect(await reading).toEqual({ value: 'current' });
+  expect(
+    fetcher.mock.calls.filter(
+      ([input]) => typeof input === 'string' && input.endsWith('/auth/refresh'),
+    ),
+  ).toHaveLength(2);
+});
+test('ordinary Bearer mutation is never replayed on expired Access or network failure', async () => {
+  const { runtime, fetcher } = await setup();
+  await runtime.bootstrap();
+  fetcher.mockImplementation((input) =>
+    Promise.resolve(
+      typeof input === 'string' && input.endsWith('/users/me')
+        ? success(profileFixture())
+        : jsonResponse({ success: false, code: 'ACCESS_TOKEN_EXPIRED', message: 'Expired' }, 401),
+    ),
+  );
+  await expect(
+    runtime.write('/mutation', z.unknown(), { method: 'PATCH', json: { bio: 'synthetic' } }),
+  ).rejects.toMatchObject({ code: 'ACCESS_TOKEN_EXPIRED' });
+  expect(
+    fetcher.mock.calls.filter(
+      ([input]) => typeof input === 'string' && input.endsWith('/mutation'),
+    ),
+  ).toHaveLength(1);
+  expect(runtime.coordinator.read().phase).toBe('ready');
+});
+test('metadata read failure and channel decode failure invalidate local state without a credential request', async () => {
+  const { runtime, fetcher } = await setup();
+  await runtime.bootstrap();
+  const count = fetcher.mock.calls.length;
+  vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+    throw new DOMException('Denied', 'SecurityError');
+  });
+  await expect(runtime.bootstrap()).rejects.toMatchObject({
+    code: 'COORDINATION_STORAGE_UNAVAILABLE',
+  });
+  expect(runtime.getSelf()).toBeUndefined();
+  expect(runtime.queries.getQueryCache().getAll()).toHaveLength(0);
+  expect(fetcher).toHaveBeenCalledTimes(count);
+});
+test('profile API preserves the canonical DTO cache shape used by the shared auth adapter', async () => {
+  const { runtime } = await setup();
+  await runtime.bootstrap();
+  const result = await createProfileApi(runtime).read();
+  expect(runtime.getSelf()?.id).toBe(result.data.id);
+  expect(runtime.getSelf()).not.toHaveProperty('data');
+});
+test('verify queued before a logout boundary cannot create a new Session after that boundary', async () => {
+  const { runtime, fetcher } = await setup();
+  await runtime.bootstrap();
+  let release = () => {},
+    entered = false;
+  const barrier = runtime.coordinator.lock(
+    () =>
+      new Promise<void>((resolve) => {
+        release = resolve;
+        entered = true;
+      }),
+  );
+  await vi.waitFor(() => expect(entered).toBe(true));
+  const logout = runtime.logout();
+  const verify = runtime.verify('c'.repeat(43), '012345');
+  const rejected = expect(verify).rejects.toMatchObject({ kind: 'stale' });
+  fetcher.mockImplementation(() => Promise.resolve(new Response(null, { status: 204 })));
+  release();
+  await barrier;
+  await logout;
+  await rejected;
+  expect(
+    fetcher.mock.calls.some(
+      ([input]) => typeof input === 'string' && input.endsWith('/auth/verify-code'),
+    ),
+  ).toBe(false);
+});

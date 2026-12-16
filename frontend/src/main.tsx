@@ -1,7 +1,7 @@
 /**
  * Application: UniCon
  * Developer: 301468504 - Vadim Iskakov
- * Mounts the React application without authentication or network side effects.
+ * Mounts the staged production composition with memory-only authentication runtime.
  */
 
 import { StrictMode } from 'react';

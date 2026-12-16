@@ -13,6 +13,7 @@ export type VerifiedIdentity = {
   lastName?: string;
   avatarUrl?: string;
   complete: boolean;
+  sessionScope?: 'onboarding' | 'full';
 };
 export type Challenge = { challengeId: string; expiresAt: number; resendAvailableAt: number };
 export type AuthProblem = {

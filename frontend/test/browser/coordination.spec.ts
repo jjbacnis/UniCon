@@ -1,0 +1,683 @@
+/**
+ * Application: UniCon
+ * Developer: 301468504 - Vadim Iskakov
+ * Exercises real Locks, Channel, storage, cookies and lifecycle fences across isolated browser pages.
+ */
+import { test, expect, type BrowserContext, type Page } from '@playwright/test';
+import { z } from 'zod';
+const origin = 'http://localhost:4176';
+const callsSchema = z.object({
+  calls: z.array(
+    z.object({
+      path: z.string(),
+      method: z.string(),
+      body: z.string(),
+      marker: z.string().nullable(),
+      contentType: z.string().nullable(),
+      hasBearer: z.boolean(),
+    }),
+  ),
+  peak: z.number(),
+  sequence: z.number(),
+  revoked: z.boolean(),
+});
+async function fixture(context: BrowserContext) {
+  const response = await context.request.get(`${origin}/__fixture/create`);
+  const { id } = z.object({ id: z.string() }).parse(await response.json());
+  await context.addCookies([{ name: 'fixture', value: id, url: origin }]);
+  await context.route('**/*', (route) =>
+    new URL(route.request().url()).origin === origin ? route.continue() : route.abort(),
+  );
+  return id;
+}
+async function open(context: BrowserContext) {
+  const page = await context.newPage();
+  await page.goto('/test/browser/harness.html');
+  await page.waitForFunction(() => !!window.authTest);
+  return page;
+}
+async function invoke(
+  page: Page,
+  command: 'initializeFreshContext' | 'bootstrap' | 'refresh' | 'logout' | 'selfRevoke',
+) {
+  return page.evaluate(async (command) => {
+    try {
+      await window.authTest.runtime[command]();
+      return 'ok';
+    } catch (error) {
+      return error instanceof Error ? error.message : 'failed';
+    }
+  }, command);
+}
+async function configure(context: BrowserContext, id: string, data: Record<string, unknown>) {
+  await context.request.post(`${origin}/__fixture/configure?id=${id}`, { data });
+}
+async function status(context: BrowserContext, id: string) {
+  return callsSchema.parse(
+    await (await context.request.get(`${origin}/__fixture/status?id=${id}`)).json(),
+  );
+}
+async function release(context: BrowserContext, id: string) {
+  await context.request.get(`${origin}/__fixture/release?id=${id}`);
+}
+const state = (page: Page) => page.evaluate(() => window.authTest.runtime.getSnapshot());
+
+test('missing metadata is explicitly blocked, never interpreted as a clean cookie context', async ({
+  context,
+}) => {
+  const id = await fixture(context),
+    page = await open(context);
+  expect(await invoke(page, 'bootstrap')).toBe('COORDINATION_RECORD_MISSING');
+  expect((await status(context, id)).calls).toHaveLength(0);
+  expect(await page.evaluate(() => localStorage.length)).toBe(0);
+});
+test('three simultaneous tabs use one rotation, real HttpOnly cookie and shared memory Access', async ({
+  context,
+}) => {
+  const id = await fixture(context),
+    pages = await Promise.all([open(context), open(context), open(context)]);
+  const first = pages[0];
+  if (!first) throw new Error('Missing page');
+  expect(await invoke(first, 'initializeFreshContext')).toBe('ok');
+  expect(await Promise.all(pages.map((page) => invoke(page, 'bootstrap')))).toEqual([
+    'ok',
+    'ok',
+    'ok',
+  ]);
+  for (const page of pages) expect((await state(page)).status).toBe('full');
+  const result = await status(context, id);
+  expect(result.calls.filter((call) => call.path === '/auth/refresh')).toHaveLength(1);
+  expect(result.peak).toBe(1);
+  expect(
+    (await context.cookies()).find((cookie) => cookie.name === 'synthetic-refresh')?.httpOnly,
+  ).toBe(true);
+  expect(await first.evaluate(() => document.cookie.includes('synthetic-refresh'))).toBe(false);
+  const stored = await first.evaluate(() =>
+    localStorage.getItem(window.authTest.runtime.coordinator.key),
+  );
+  expect(stored).not.toMatch(/synthetic-|campus|accessToken|refreshToken|email|profile|tokenHash/);
+});
+test('reload handshakes with current peer; delayed unsolicited Access cannot authorize', async ({
+  context,
+}) => {
+  const id = await fixture(context),
+    a = await open(context);
+  await invoke(a, 'initializeFreshContext');
+  await invoke(a, 'bootstrap');
+  const b = await open(context);
+  expect(await invoke(b, 'bootstrap')).toBe('ok');
+  await b.reload();
+  await b.waitForFunction(() => !!window.authTest);
+  expect(await invoke(b, 'bootstrap')).toBe('ok');
+  expect((await status(context, id)).sequence).toBe(1);
+  await b.evaluate(() => {
+    const channel = new BroadcastChannel(window.authTest.runtime.coordinator.channelName);
+    const stamp = window.authTest.runtime.coordinator.read();
+    channel.postMessage({
+      version: 1,
+      sender: crypto.randomUUID(),
+      messageId: crypto.randomUUID(),
+      type: 'reply',
+      stamp,
+      nonce: crypto.randomUUID(),
+      target: window.authTest.runtime.coordinator.instanceId,
+      access: { accessToken: 'unsolicited', expiresIn: 900, scope: 'full' },
+      remainingMs: 900000,
+    });
+    channel.close();
+  });
+  expect((await state(b)).status).toBe('full');
+  expect((await status(context, id)).sequence).toBe(1);
+});
+test('logout tombstone rejects delayed old messages and survives reload without claiming revoke', async ({
+  context,
+}) => {
+  const id = await fixture(context),
+    a = await open(context);
+  await invoke(a, 'initializeFreshContext');
+  await invoke(a, 'bootstrap');
+  const b = await open(context);
+  await invoke(b, 'bootstrap');
+  const old = await b.evaluate(() => window.authTest.runtime.coordinator.read());
+  await configure(context, id, { behavior: { '/auth/logout': 'cleanupOnly' } });
+  await invoke(a, 'logout');
+  expect(await state(a)).toMatchObject({ status: 'guest', logout: 'cleanupAcknowledged' });
+  expect((await status(context, id)).revoked).toBe(false);
+  await b.evaluate((stamp) => {
+    const channel = new BroadcastChannel(window.authTest.runtime.coordinator.channelName);
+    for (let i = 0; i < 3; i++)
+      channel.postMessage({
+        version: 1,
+        type: 'changed',
+        sender: crypto.randomUUID(),
+        messageId: crypto.randomUUID(),
+        stamp,
+      });
+    channel.close();
+  }, old);
+  await b.reload();
+  await b.waitForFunction(() => !!window.authTest);
+  expect(await invoke(b, 'bootstrap')).toBe('ok');
+  expect((await state(b)).status).toBe('guest');
+  expect((await status(context, id)).sequence).toBe(1);
+});
+test('refresh versus logout is serialized and a late refresh cannot undo local logout intent', async ({
+  context,
+}) => {
+  const id = await fixture(context),
+    a = await open(context);
+  await invoke(a, 'initializeFreshContext');
+  await invoke(a, 'bootstrap');
+  await configure(context, id, { behavior: { '/auth/refresh': 'hold' } });
+  const refreshing = invoke(a, 'refresh');
+  await expect
+    .poll(
+      async () =>
+        (await status(context, id)).calls.filter((call) => call.path === '/auth/refresh').length,
+    )
+    .toBe(2);
+  const loggingOut = invoke(a, 'logout');
+  await release(context, id);
+  await Promise.all([refreshing, loggingOut]);
+  expect(await state(a)).toMatchObject({ status: 'guest', logout: 'cleanupAcknowledged' });
+  expect((await status(context, id)).peak).toBe(1);
+});
+test('verify versus queued refresh shares the new identity and rejects old private reads', async ({
+  context,
+}) => {
+  const id = await fixture(context),
+    a = await open(context);
+  await invoke(a, 'initializeFreshContext');
+  await invoke(a, 'bootstrap');
+  const b = await open(context);
+  await invoke(b, 'bootstrap');
+  await configure(context, id, {
+    identity: 'e'.repeat(24),
+    behavior: { '/auth/verify-code': 'hold' },
+  });
+  const verifying = a.evaluate(async () => {
+    try {
+      await window.authTest.runtime.verify('c'.repeat(43), '012345');
+      return 'ok';
+    } catch (error) {
+      return {
+        error: error instanceof Error ? error.message : 'failed',
+        state: window.authTest.runtime.getSnapshot(),
+      };
+    }
+  });
+  await expect
+    .poll(async () =>
+      (await status(context, id)).calls.some((call) => call.path === '/auth/verify-code'),
+    )
+    .toBe(true);
+  const refreshing = invoke(b, 'bootstrap');
+  await release(context, id);
+  const verified = await verifying;
+  expect(verified).toBe('ok');
+  expect(await refreshing).toBe('ok');
+  expect((await state(a)).userId).toBe('e'.repeat(24));
+  expect((await state(b)).userId).toBe('e'.repeat(24));
+  expect((await status(context, id)).peak).toBe(1);
+  expect(
+    (await status(context, id)).calls.filter((call) => call.path === '/auth/refresh'),
+  ).toHaveLength(1);
+});
+test('already-completed profile elevates restricted Session with exact JSON {}', async ({
+  context,
+}) => {
+  const id = await fixture(context);
+  await configure(context, id, { scope: 'onboarding', complete: true });
+  const a = await open(context);
+  await invoke(a, 'initializeFreshContext');
+  await invoke(a, 'bootstrap');
+  expect(await state(a)).toMatchObject({ status: 'onboarding', profileComplete: true });
+  const b = await open(context);
+  await invoke(b, 'bootstrap');
+  await a.evaluate(async () => window.authTest.runtime.complete({ firstName: 'Do not overwrite' }));
+  expect((await state(a)).status).toBe('full');
+  await invoke(b, 'bootstrap');
+  expect((await state(b)).status).toBe('full');
+  const call = (await status(context, id)).calls.find(
+    (call) => call.path === '/users/me/complete-onboarding',
+  );
+  expect(call).toMatchObject({
+    body: '{}',
+    hasBearer: true,
+    marker: 'web',
+    contentType: 'application/json',
+  });
+});
+test('elevation versus queued refresh never replays old epoch credentials', async ({ context }) => {
+  const id = await fixture(context);
+  await configure(context, id, { scope: 'onboarding', complete: false });
+  const a = await open(context);
+  await invoke(a, 'initializeFreshContext');
+  await invoke(a, 'bootstrap');
+  const b = await open(context);
+  await invoke(b, 'bootstrap');
+  await configure(context, id, { behavior: { '/users/me/complete-onboarding': 'hold' } });
+  const completing = a.evaluate(async () =>
+    window.authTest.runtime.complete({ firstName: 'Synthetic' }),
+  );
+  await expect
+    .poll(async () =>
+      (await status(context, id)).calls.some(
+        (call) => call.path === '/users/me/complete-onboarding',
+      ),
+    )
+    .toBe(true);
+  const refreshing = invoke(b, 'bootstrap');
+  await release(context, id);
+  await completing;
+  await refreshing;
+  expect((await state(b)).status).toBe('full');
+  expect((await status(context, id)).peak).toBe(1);
+});
+for (const mode of ['lost', 'malformed', 'unavailable', 'conflict'])
+  test(`ambiguous/conflict ${mode} blocks stale peers, reload and blind rotation`, async ({
+    context,
+  }) => {
+    const id = await fixture(context),
+      a = await open(context);
+    await invoke(a, 'initializeFreshContext');
+    await invoke(a, 'bootstrap');
+    const b = await open(context);
+    await invoke(b, 'bootstrap');
+    await configure(context, id, { behavior: { '/auth/refresh': mode } });
+    expect(await invoke(a, 'refresh')).not.toBe('ok');
+    const before = (await status(context, id)).calls.length;
+    expect(await invoke(b, 'bootstrap')).toBe('CREDENTIAL_OUTCOME_UNCERTAIN');
+    await b.reload();
+    await b.waitForFunction(() => !!window.authTest);
+    expect(await invoke(b, 'bootstrap')).toBe('CREDENTIAL_OUTCOME_UNCERTAIN');
+    expect(await invoke(b, 'logout')).toBe('ISOLATED_CONTEXT_REQUIRED');
+    expect((await status(context, id)).calls).toHaveLength(before);
+  });
+test('lost holder after request dispatch leaves durable uncertainty; late cookie is not evidence of safe recovery', async ({
+  context,
+}) => {
+  const id = await fixture(context),
+    a = await open(context);
+  await invoke(a, 'initializeFreshContext');
+  await invoke(a, 'bootstrap');
+  const b = await open(context);
+  await invoke(b, 'bootstrap');
+  await configure(context, id, { behavior: { '/auth/refresh': 'hold' } });
+  const refreshing = invoke(a, 'refresh').catch(() => 'closed');
+  await expect
+    .poll(
+      async () =>
+        (await status(context, id)).calls.filter((call) => call.path === '/auth/refresh').length,
+    )
+    .toBe(2);
+  await a.close();
+  await refreshing;
+  expect(await invoke(b, 'bootstrap')).toBe('ORPHANED_CREDENTIAL_OPERATION');
+  await release(context, id);
+  expect(await invoke(b, 'logout')).toBe('ISOLATED_CONTEXT_REQUIRED');
+});
+test('hung live holder cannot be bypassed by lock timeout or a second mutation', async ({
+  context,
+}) => {
+  const id = await fixture(context),
+    a = await open(context);
+  await invoke(a, 'initializeFreshContext');
+  await invoke(a, 'bootstrap');
+  const b = await open(context);
+  await invoke(b, 'bootstrap');
+  await configure(context, id, { behavior: { '/auth/refresh': 'hold' } });
+  const refreshing = invoke(a, 'refresh');
+  await expect
+    .poll(
+      async () =>
+        (await status(context, id)).calls.filter((call) => call.path === '/auth/refresh').length,
+    )
+    .toBe(2);
+  expect(await invoke(b, 'logout')).toBe('COORDINATION_LOCK_TIMEOUT');
+  expect((await status(context, id)).calls.some((call) => call.path === '/auth/logout')).toBe(
+    false,
+  );
+  await release(context, id);
+  await refreshing;
+});
+test('read outage does not quarantine settled credentials or require another OTP', async ({
+  context,
+}) => {
+  const id = await fixture(context),
+    a = await open(context);
+  await invoke(a, 'initializeFreshContext');
+  await configure(context, id, { behavior: { '/users/me': 'unavailable' } });
+  expect(await invoke(a, 'bootstrap')).toBe('AUTHENTICATION_UNAVAILABLE');
+  expect(await a.evaluate(() => window.authTest.runtime.coordinator.read().phase)).toBe('ready');
+  await configure(context, id, { behavior: {} });
+  expect(await invoke(a, 'bootstrap')).toBe('ok');
+  expect((await state(a)).status).toBe('full');
+  expect((await status(context, id)).sequence).toBe(1);
+});
+test('same-runtime settled uncertainty allows explicit cleanup; no revoke claim or automatic sign-in', async ({
+  context,
+}) => {
+  const id = await fixture(context),
+    a = await open(context);
+  await invoke(a, 'initializeFreshContext');
+  await invoke(a, 'bootstrap');
+  await configure(context, id, { behavior: { '/auth/refresh': 'lost' } });
+  await invoke(a, 'refresh');
+  expect(await invoke(a, 'logout')).toBe('ok');
+  expect(await state(a)).toMatchObject({ status: 'guest', logout: 'cleanupAcknowledged' });
+});
+test('late private response cannot repopulate cache after logout', async ({ context }) => {
+  const id = await fixture(context),
+    a = await open(context);
+  await invoke(a, 'initializeFreshContext');
+  await invoke(a, 'bootstrap');
+  const reading = a.evaluate(async () => {
+    try {
+      await window.authTest.privateRead();
+      return 'accepted';
+    } catch (error) {
+      return error instanceof Error ? error.message : 'failed';
+    }
+  });
+  await expect
+    .poll(async () => (await status(context, id)).calls.some((call) => call.path === '/private'))
+    .toBe(true);
+  await invoke(a, 'logout');
+  await release(context, id);
+  expect(await reading).toBe('STALE_AUTH_RESULT');
+  expect(
+    await a.evaluate(() => window.authTest.runtime.queries.getQueryCache().getAll().length),
+  ).toBe(0);
+});
+test('deleted, malformed or inaccessible metadata never reinitializes or sends credentials', async ({
+  context,
+}) => {
+  const id = await fixture(context),
+    a = await open(context);
+  await invoke(a, 'initializeFreshContext');
+  await invoke(a, 'bootstrap');
+  await a.evaluate(() => localStorage.removeItem(window.authTest.runtime.coordinator.key));
+  const count = (await status(context, id)).calls.length;
+  expect(await invoke(a, 'bootstrap')).toBe('COORDINATION_RECORD_MISSING');
+  await a.evaluate(() => localStorage.setItem(window.authTest.runtime.coordinator.key, '{}'));
+  expect(await invoke(a, 'bootstrap')).toBe('COORDINATION_RECORD_INVALID');
+  expect((await status(context, id)).calls).toHaveLength(count);
+});
+test('page lifecycle reconciliation rejects suspended old state (synthetic lifecycle events)', async ({
+  context,
+}) => {
+  const id = await fixture(context),
+    a = await open(context);
+  await invoke(a, 'initializeFreshContext');
+  await invoke(a, 'bootstrap');
+  const b = await open(context);
+  await invoke(b, 'bootstrap');
+  await b.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')));
+  await invoke(a, 'logout');
+  await b.evaluate(() =>
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })),
+  );
+  await expect.poll(async () => (await state(b)).status).toBe('guest');
+  expect((await status(context, id)).sequence).toBe(1);
+});
+test('expired Access read refreshes once; unsupported APIs fail closed with guest navigation intact', async ({
+  context,
+}) => {
+  const id = await fixture(context),
+    a = await open(context);
+  await invoke(a, 'initializeFreshContext');
+  await invoke(a, 'bootstrap');
+  await configure(context, id, { behavior: { '/users/me': 'expiredOnce' } });
+  expect(await a.evaluate(async () => (await window.authTest.profileApi.read()).data.id)).toBe(
+    'a'.repeat(24),
+  );
+  expect((await status(context, id)).sequence).toBe(2);
+  const unsupported = await context.newPage();
+  await unsupported.addInitScript(() => {
+    Object.defineProperty(navigator, 'locks', { value: undefined });
+  });
+  await unsupported.goto('/feed');
+  expect(await unsupported.getByRole('heading', { name: 'Home', exact: true }).count()).toBe(1);
+});
+test('actual Back/Forward Cache restore reconciles the retained runtime before private work', async ({
+  context,
+}) => {
+  const id = await fixture(context);
+  await context.unrouteAll();
+  const a = await open(context);
+  await invoke(a, 'initializeFreshContext');
+  await invoke(a, 'bootstrap');
+  const cdp = await context.newCDPSession(a);
+  await cdp.send('Page.enable');
+  const reasons: string[] = [];
+  cdp.on('Page.backForwardCacheNotUsed', (event) => {
+    reasons.push(...event.notRestoredExplanations.map((reason) => reason.reason));
+  });
+  await a.goto('/test/browser/away.html');
+  // Playwright goBack assumes network navigation; raw history/CDP observes actual restoration.
+  await a.evaluate(() => history.back());
+  await expect
+    .poll(async () => {
+      const result = await cdp.send('Runtime.evaluate', {
+        expression: 'window.authTest?.restoredFromBFCache === true',
+        returnByValue: true,
+      });
+      return { restored: result.result.value === true, reasons };
+    })
+    .toEqual({ restored: true, reasons: [] });
+  await expect
+    .poll(async () => {
+      const result = await cdp.send('Runtime.evaluate', {
+        expression: 'window.authTest?.runtime.getSnapshot().status',
+        returnByValue: true,
+      });
+      return result.result.value as unknown;
+    })
+    .toBe('full');
+  expect((await status(context, id)).sequence).toBe(1);
+});
+test('conflict recovery releases the Web Lock during its bounded wait', async ({ context }) => {
+  const id = await fixture(context),
+    a = await open(context);
+  await invoke(a, 'initializeFreshContext');
+  await invoke(a, 'bootstrap');
+  const b = await open(context);
+  await invoke(b, 'bootstrap');
+  await configure(context, id, { behavior: { '/auth/refresh': 'conflict' } });
+  const refreshing = invoke(a, 'refresh');
+  await expect
+    .poll(async () => b.evaluate(() => window.authTest.runtime.coordinator.read().phase))
+    .toBe('uncertain');
+  expect(
+    await b.evaluate(async () =>
+      window.authTest.runtime.coordinator.lock(
+        () => window.authTest.runtime.coordinator.read().phase,
+      ),
+    ),
+  ).toBe('uncertain');
+  expect(await refreshing).toBe('REFRESH_CONFLICT');
+});
+test('confirmed current revoke and uncertain logout remain distinct from cleanup acknowledgement', async ({
+  context,
+}) => {
+  const id = await fixture(context),
+    a = await open(context);
+  await invoke(a, 'initializeFreshContext');
+  await invoke(a, 'bootstrap');
+  await configure(context, id, { behavior: { '/auth/logout': 'unavailable' } });
+  expect(await invoke(a, 'logout')).toBe('AUTHENTICATION_UNAVAILABLE');
+  expect(await state(a)).toMatchObject({ status: 'temporarilyUnavailable', logout: 'uncertain' });
+  await configure(context, id, { behavior: {} });
+  await invoke(a, 'logout');
+  await a.evaluate(async () => window.authTest.runtime.verify('c'.repeat(43), '012345'));
+  expect(await invoke(a, 'selfRevoke')).toBe('ok');
+  expect(await state(a)).toMatchObject({ status: 'guest', logout: 'confirmedRevoked' });
+});
+test('metadata write denial and BroadcastChannel absence fail closed before a mutation', async ({
+  context,
+}) => {
+  const id = await fixture(context),
+    a = await open(context);
+  await invoke(a, 'initializeFreshContext');
+  await invoke(a, 'bootstrap');
+  await a.evaluate(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException('Denied', 'SecurityError');
+    };
+  });
+  const count = (await status(context, id)).calls.length;
+  expect(await invoke(a, 'refresh')).toBe('COORDINATION_STORAGE_UNAVAILABLE');
+  expect((await status(context, id)).calls).toHaveLength(count);
+  const b = await context.newPage();
+  await b.addInitScript(() => {
+    Object.defineProperty(window, 'BroadcastChannel', { value: undefined });
+  });
+  await b.goto('/feed');
+  await expect(b.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
+});
+for (const fault of ['nonce', 'target', 'revision', 'lineage', 'accessId', 'duplicate'])
+  test(`real BroadcastChannel rejects correlated reply fault: ${fault}`, async ({ context }) => {
+    await fixture(context);
+    const a = await open(context);
+    await invoke(a, 'initializeFreshContext');
+    await invoke(a, 'bootstrap');
+    const accepted = await a.evaluate(async (fault) => {
+      const coordinator = window.authTest.runtime.coordinator,
+        stamp = coordinator.read();
+      const peer = new BroadcastChannel(coordinator.channelName);
+      peer.onmessage = (event: MessageEvent<unknown>) => {
+        const request = event.data;
+        if (
+          typeof request !== 'object' ||
+          request === null ||
+          !('type' in request) ||
+          request.type !== 'request' ||
+          !('nonce' in request)
+        )
+          return;
+        const reply = {
+          version: 1,
+          type: 'reply',
+          sender: crypto.randomUUID(),
+          messageId: crypto.randomUUID(),
+          stamp: {
+            ...stamp,
+            ...(fault === 'revision' ? { revision: stamp.revision + 1 } : {}),
+            ...(fault === 'lineage' ? { lineageId: crypto.randomUUID() } : {}),
+            ...(fault === 'accessId' ? { accessId: crypto.randomUUID() } : {}),
+          },
+          nonce: fault === 'nonce' || fault === 'duplicate' ? crypto.randomUUID() : request.nonce,
+          target: fault === 'target' ? crypto.randomUUID() : coordinator.instanceId,
+          access: { accessToken: 'synthetic-untrusted-peer', expiresIn: 900, scope: 'full' },
+          remainingMs: 5000,
+        };
+        peer.postMessage(reply);
+        if (fault === 'duplicate') {
+          reply.nonce = request.nonce;
+          peer.postMessage(reply);
+        }
+      };
+      try {
+        return !!(await coordinator.lock(() => coordinator.peer(stamp)));
+      } finally {
+        peer.close();
+      }
+    }, fault);
+    expect(accepted).toBe(false);
+  });
+test('actual simultaneous expiry reads across tabs share one replacement Access', async ({
+  context,
+}) => {
+  const id = await fixture(context),
+    a = await open(context);
+  await invoke(a, 'initializeFreshContext');
+  await invoke(a, 'bootstrap');
+  const b = await open(context);
+  await invoke(b, 'bootstrap');
+  // One backend expired classification plus a concurrent explicit refresh exercises the queued loser.
+  await configure(context, id, { behavior: { '/users/me': 'expiredOnce' } });
+  const results = await Promise.all([
+    a.evaluate(async () => (await window.authTest.profileApi.read()).data.id),
+    invoke(b, 'refresh'),
+  ]);
+  expect(results).toEqual(['a'.repeat(24), 'ok']);
+  expect((await status(context, id)).sequence).toBe(2);
+});
+for (const width of [375, 768, 1440])
+  test(`built demo keeps the shared auth flow and responsive layout at ${width}px`, async ({
+    context,
+  }) => {
+    const id = await fixture(context),
+      page = await context.newPage();
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto('/demo.html#/guest/auth');
+    await page.getByLabel('Student email').fill('browser@campus.example.test');
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    for (const [index, digit] of [...'012345'].entries())
+      await page.getByLabel(`Digit ${index + 1}`, { exact: true }).fill(digit);
+    await page.getByRole('button', { name: 'Verify', exact: true }).click();
+    await page.getByLabel('First name', { exact: true }).fill('Browser');
+    await page.getByRole('button', { name: 'Join Unicon', exact: true }).click();
+    await expect(page).toHaveURL(/#\/student\/feed$/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    expect((await status(context, id)).calls).toHaveLength(0);
+    expect(
+      await page.evaluate(() =>
+        [...Array(localStorage.length).keys()].some((index) =>
+          localStorage.key(index)?.startsWith('unicon.auth.v1:'),
+        ),
+      ),
+    ).toBe(false);
+  });
+test('built production keeps real auth screens unavailable and never falls back to demo', async ({
+  context,
+}) => {
+  const id = await fixture(context),
+    page = await context.newPage();
+  await page.goto('/auth');
+  await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeDisabled();
+  await expect(page.getByRole('status')).toContainText('not available');
+  await page.getByRole('link', { name: 'Continue as a guest' }).click();
+  await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
+  expect((await status(context, id)).calls).toHaveLength(0);
+});
+
+test('failure to persist ready after cookie installation quarantines the mutation without replay', async ({
+  context,
+}) => {
+  const id = await fixture(context),
+    a = await open(context);
+  await invoke(a, 'initializeFreshContext');
+  await invoke(a, 'bootstrap');
+  await a.evaluate(() => {
+    const original = Storage.prototype.setItem.bind(localStorage);
+    Storage.prototype.setItem = (key: string, value: string) => {
+      const record: unknown = JSON.parse(value);
+      if (
+        key === window.authTest.runtime.coordinator.key &&
+        typeof record === 'object' &&
+        record !== null &&
+        'phase' in record &&
+        record.phase === 'ready'
+      )
+        throw new DOMException('Denied', 'SecurityError');
+      original(key, value);
+    };
+  });
+  expect(await invoke(a, 'refresh')).toBe('COORDINATION_STORAGE_UNAVAILABLE');
+  expect(await a.evaluate(() => window.authTest.runtime.coordinator.read().phase)).toBe(
+    'uncertain',
+  );
+  expect((await status(context, id)).sequence).toBe(2);
+  expect(
+    (await context.cookies()).find((cookie) => cookie.name === 'synthetic-refresh')?.value,
+  ).toBe('2');
+  expect(await a.evaluate(() => document.cookie.includes('synthetic-refresh'))).toBe(false);
+  await a.reload();
+  await a.waitForFunction(() => !!window.authTest);
+  expect(await invoke(a, 'bootstrap')).toBe('CREDENTIAL_OUTCOME_UNCERTAIN');
+  expect((await status(context, id)).sequence).toBe(2);
+});

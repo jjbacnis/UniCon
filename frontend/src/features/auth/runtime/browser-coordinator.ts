@@ -1,0 +1,327 @@
+/**
+ * Application: UniCon
+ * Developer: 301468504 - Vadim Iskakov
+ * Serializes browser credential operations and shares Access only through correlated memory replies.
+ */
+import { z } from 'zod';
+import { ApiError, coordinationFailure, staleFailure } from '../../../api/api-error';
+import { accessSchema, type Access } from '../api/auth.contracts';
+
+const uuid = z.uuid();
+export const fenceSchema = z
+  .strictObject({
+    version: z.literal(1),
+    lineageId: uuid,
+    revision: z
+      .number()
+      .int()
+      .min(0)
+      .max(Number.MAX_SAFE_INTEGER - 1),
+    lifecycleId: uuid,
+    phase: z.enum(['restoreAllowed', 'pending', 'ready', 'uncertain', 'signedOut']),
+    operationId: uuid,
+    ownerId: uuid,
+    kind: z.enum([
+      'initialize',
+      'refresh',
+      'verify',
+      'complete',
+      'logout',
+      'selfRevoke',
+      'invalidate',
+    ]),
+    accessId: uuid.nullable(),
+  })
+  .refine((record) => (record.phase === 'ready') === (record.accessId !== null));
+export type Fence = z.infer<typeof fenceSchema>;
+export type CredentialKind = 'refresh' | 'verify' | 'complete' | 'logout' | 'selfRevoke';
+const stampSchema = fenceSchema;
+const common = { version: z.literal(1), sender: uuid, messageId: uuid, stamp: stampSchema };
+const messageSchema = z.discriminatedUnion('type', [
+  z.strictObject({ ...common, type: z.literal('changed') }),
+  z.strictObject({ ...common, type: z.literal('request'), nonce: uuid }),
+  z.strictObject({
+    ...common,
+    type: z.literal('reply'),
+    nonce: uuid,
+    target: uuid,
+    access: accessSchema,
+    remainingMs: z.number().positive().max(900000),
+  }),
+]);
+export type MemoryAccess = { access: Access; fence: Fence; deadline: number };
+export const sameFence = (left: Fence, right: Fence) =>
+  left.lineageId === right.lineageId &&
+  left.revision === right.revision &&
+  left.lifecycleId === right.lifecycleId &&
+  left.phase === right.phase &&
+  left.operationId === right.operationId &&
+  left.accessId === right.accessId;
+
+export class BrowserCoordinator {
+  readonly instanceId = typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : '';
+  readonly key: string;
+  readonly channelName: string;
+  private channel: BroadcastChannel | undefined;
+  private lineage: string | undefined;
+  private sharing = true;
+  private disposed = false;
+  private holding = false;
+  private channelFailed = false;
+  private lastRevision = -1;
+  private seen = new Set<string>();
+  private pendingReply:
+    | { nonce: string; fence: Fence; start: number; accept: (access: MemoryAccess) => void }
+    | undefined;
+  private getMemory: () => MemoryAccess | undefined = () => undefined;
+  private onChange: () => void = () => {};
+  constructor(base: string) {
+    this.key = `unicon.auth.v1:${new URL(base, window.location.origin).href}`;
+    this.channelName = this.key;
+  }
+  start(getMemory: () => MemoryAccess | undefined, onChange: () => void) {
+    if (this.disposed) throw coordinationFailure('COORDINATOR_CLOSED');
+    this.getMemory = getMemory;
+    this.onChange = onChange;
+    if (this.channel) return;
+    if (!this.instanceId || !navigator.locks || typeof BroadcastChannel === 'undefined')
+      throw coordinationFailure('COORDINATION_UNSUPPORTED');
+    try {
+      this.channel = new BroadcastChannel(this.channelName);
+      this.channel.onmessage = (event: MessageEvent<unknown>) => this.receive(event.data);
+      this.channel.onmessageerror = () => {
+        this.channelFailed = true;
+        this.onChange();
+      };
+      window.addEventListener('storage', this.storageChanged);
+    } catch {
+      throw coordinationFailure('COORDINATION_UNAVAILABLE');
+    }
+  }
+  private storageChanged = (event: StorageEvent) => {
+    if (event.key === this.key || event.key === null) this.onChange();
+  };
+  read(): Fence {
+    if (this.channelFailed) throw coordinationFailure('COORDINATION_CHANNEL_UNAVAILABLE');
+    try {
+      const raw = localStorage.getItem(this.key);
+      if (raw === null) throw coordinationFailure('COORDINATION_RECORD_MISSING');
+      if (raw.length > 2048) throw coordinationFailure('COORDINATION_RECORD_INVALID');
+      const record = fenceSchema.safeParse(JSON.parse(raw) as unknown);
+      if (!record.success) throw coordinationFailure('COORDINATION_RECORD_INVALID');
+      if (this.lineage && this.lineage !== record.data.lineageId)
+        throw coordinationFailure('COORDINATION_LINEAGE_CHANGED');
+      if (record.data.revision < this.lastRevision)
+        throw coordinationFailure('COORDINATION_REVISION_ROLLBACK');
+      this.lineage = record.data.lineageId;
+      this.lastRevision = record.data.revision;
+      return record.data;
+    } catch (error) {
+      if (error instanceof ApiError) throw error;
+      throw coordinationFailure('COORDINATION_STORAGE_UNAVAILABLE');
+    }
+  }
+  async lock<T>(work: () => Promise<T> | T): Promise<T> {
+    if (!this.channel || this.disposed || !navigator.locks)
+      throw coordinationFailure('COORDINATION_UNSUPPORTED');
+    const waiting = new AbortController();
+    const timer = window.setTimeout(() => waiting.abort(), 3000);
+    try {
+      return await navigator.locks.request(
+        this.key,
+        { mode: 'exclusive', signal: waiting.signal },
+        async () => {
+          window.clearTimeout(timer);
+          this.holding = true;
+          try {
+            return await work();
+          } finally {
+            this.holding = false;
+          }
+        },
+      );
+    } catch (error) {
+      if (waiting.signal.aborted) throw coordinationFailure('COORDINATION_LOCK_TIMEOUT');
+      throw error;
+    } finally {
+      window.clearTimeout(timer);
+    }
+  }
+  // Caller holds the lock. This is an explicit precondition, not a claim inferred from missing data.
+  initializeIsolatedContext(): Fence {
+    try {
+      if (localStorage.getItem(this.key) !== null || this.lineage)
+        throw coordinationFailure('COORDINATION_ALREADY_INITIALIZED');
+    } catch (error) {
+      if (error instanceof ApiError) throw error;
+      throw coordinationFailure('COORDINATION_STORAGE_UNAVAILABLE');
+    }
+    const record: Fence = {
+      version: 1,
+      lineageId: crypto.randomUUID(),
+      revision: 0,
+      lifecycleId: crypto.randomUUID(),
+      phase: 'restoreAllowed',
+      operationId: crypto.randomUUID(),
+      ownerId: this.instanceId,
+      kind: 'initialize',
+      accessId: null,
+    };
+    this.write(record);
+    this.lineage = record.lineageId;
+    return record;
+  }
+  private write(record: Fence) {
+    if (!this.holding || this.disposed) throw coordinationFailure('COORDINATION_LOCK_REQUIRED');
+    try {
+      localStorage.setItem(this.key, JSON.stringify(fenceSchema.parse(record)));
+    } catch {
+      throw coordinationFailure('COORDINATION_STORAGE_UNAVAILABLE');
+    }
+    this.send({
+      version: 1,
+      type: 'changed',
+      sender: this.instanceId,
+      messageId: crypto.randomUUID(),
+      stamp: record,
+    });
+  }
+  begin(record: Fence, kind: CredentialKind): Fence {
+    this.assert(record);
+    if (record.revision >= Number.MAX_SAFE_INTEGER - 2)
+      throw coordinationFailure('COORDINATION_REVISION_EXHAUSTED');
+    const pending: Fence = {
+      ...record,
+      revision: record.revision + 1,
+      operationId: crypto.randomUUID(),
+      ownerId: this.instanceId,
+      kind,
+      phase: 'pending',
+      accessId: null,
+      lifecycleId: kind === 'refresh' ? record.lifecycleId : crypto.randomUUID(),
+    };
+    this.write(pending);
+    return pending;
+  }
+  finish(record: Fence, phase: 'ready' | 'uncertain' | 'signedOut' | 'restoreAllowed'): Fence {
+    this.assert(record);
+    const result: Fence = {
+      ...record,
+      phase,
+      accessId: phase === 'ready' ? crypto.randomUUID() : null,
+      lifecycleId:
+        phase === 'uncertain' || phase === 'signedOut' ? crypto.randomUUID() : record.lifecycleId,
+    };
+    this.write(result);
+    return result;
+  }
+  assert(record: Fence) {
+    if (!sameFence(this.read(), record)) throw staleFailure();
+  }
+  async peer(record: Fence): Promise<MemoryAccess | undefined> {
+    if (record.phase !== 'ready') return undefined;
+    const nonce = crypto.randomUUID();
+    try {
+      return await new Promise<MemoryAccess | undefined>((resolve) => {
+        const timer = window.setTimeout(() => resolve(undefined), 250);
+        this.pendingReply = {
+          nonce,
+          fence: record,
+          start: performance.now(),
+          accept: (access) => {
+            window.clearTimeout(timer);
+            resolve(access);
+          },
+        };
+        this.send({
+          version: 1,
+          type: 'request',
+          sender: this.instanceId,
+          messageId: crypto.randomUUID(),
+          stamp: record,
+          nonce,
+        });
+      });
+    } finally {
+      this.pendingReply = undefined;
+    }
+  }
+  private send(message: z.infer<typeof messageSchema>) {
+    try {
+      if (!this.channel) throw new Error();
+      this.channel.postMessage(message);
+    } catch {
+      this.channelFailed = true;
+      throw coordinationFailure('COORDINATION_CHANNEL_UNAVAILABLE');
+    }
+  }
+  private receive(raw: unknown) {
+    const parsed = messageSchema.safeParse(raw);
+    if (!parsed.success) return;
+    const message = parsed.data;
+    if (message.sender === this.instanceId || this.seen.has(message.messageId)) return;
+    this.seen.add(message.messageId);
+    if (this.seen.size > 128) {
+      const first = this.seen.values().next().value;
+      if (first) this.seen.delete(first);
+    }
+    try {
+      const record = this.read();
+      if (message.type === 'changed') {
+        this.onChange();
+        return;
+      }
+      if (!sameFence(record, message.stamp) || record.phase !== 'ready') return;
+      if (message.type === 'request') {
+        const memory = this.getMemory();
+        if (!this.sharing || !memory || !sameFence(memory.fence, record)) return;
+        const remainingMs = memory.deadline - performance.now();
+        if (remainingMs <= 1000) return;
+        this.send({
+          version: 1,
+          type: 'reply',
+          sender: this.instanceId,
+          messageId: crypto.randomUUID(),
+          stamp: record,
+          nonce: message.nonce,
+          target: message.sender,
+          access: memory.access,
+          remainingMs,
+        });
+      } else {
+        const pending = this.pendingReply;
+        if (
+          !pending ||
+          message.target !== this.instanceId ||
+          message.nonce !== pending.nonce ||
+          !sameFence(pending.fence, record)
+        )
+          return;
+        // Subtract the entire handshake duration, so transit cannot restart the sender lifetime.
+        const remaining =
+          Math.min(message.remainingMs, message.access.expiresIn * 1000) -
+          (performance.now() - pending.start) -
+          1000;
+        if (remaining > 0)
+          pending.accept({
+            access: message.access,
+            fence: record,
+            deadline: performance.now() + remaining,
+          });
+      }
+    } catch {
+      this.onChange();
+    }
+  }
+  setSharing(enabled: boolean) {
+    this.sharing = enabled;
+  }
+  dispose() {
+    this.disposed = true;
+    this.channel?.close();
+    this.channel = undefined;
+    this.pendingReply = undefined;
+    this.seen.clear();
+    window.removeEventListener('storage', this.storageChanged);
+  }
+}
