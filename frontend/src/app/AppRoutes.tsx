@@ -12,12 +12,13 @@ import { UnavailablePage } from '../pages/UnavailablePage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 import { appPath } from './navigation';
 import type { ShellVariant } from './navigation';
+import { AuthPage } from '../features/auth/AuthPage';
+import type { AuthAdapter, VerifiedIdentity } from '../features/auth/auth.types';
 import { RouteNavigationEffects } from './RouteNavigationEffects';
 
 type RoutePreview = { path: string; title: string; studentOnly?: boolean; reserved?: boolean };
 
 const pageRoutes: RoutePreview[] = [
-  { path: 'auth', title: 'Join Unicon' },
   { path: 'profile', title: 'Profile', studentOnly: true },
   { path: 'notifications', title: 'Notifications', studentOnly: true },
   { path: 'settings', title: 'Settings and Privacy', studentOnly: true },
@@ -71,7 +72,11 @@ function FeedPlaceholder({ basePath }: { basePath: string }) {
 export function AppRoutes({
   variant = 'guest',
   basePath = '',
+  authAdapter,
+  onAuthComplete = () => {},
 }: {
+  authAdapter?: AuthAdapter;
+  onAuthComplete?: (identity: VerifiedIdentity) => void;
   variant?: ShellVariant;
   basePath?: string;
 }) {
@@ -80,6 +85,12 @@ export function AppRoutes({
     <>
       <RouteNavigationEffects />
       <Routes>
+        <Route
+          path="auth"
+          element={
+            <AuthPage basePath={basePath} adapter={authAdapter} onComplete={onAuthComplete} />
+          }
+        />
         <Route element={<ApplicationLayout variant={variant} basePath={basePath} />}>
           <Route index element={<Navigate to={appPath(basePath, 'feed')} replace />} />
           <Route path="feed" element={<FeedPlaceholder basePath={basePath} />} />

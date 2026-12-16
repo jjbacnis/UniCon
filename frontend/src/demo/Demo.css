@@ -35,3 +35,128 @@
   font-weight: var(--font-weight-bold);
   text-decoration-thickness: 2px;
 }
+
+.unicon-demo-auth-controls {
+  padding: var(--space-3) var(--space-6);
+  border-bottom: 1px solid var(--color-border);
+}
+.unicon-demo-auth-controls button,
+.unicon-demo-auth-controls select {
+  font: inherit;
+  margin: var(--space-2);
+  padding: var(--space-2);
+  background: var(--color-background);
+  color: var(--color-primary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--space-2);
+}
+.unicon-demo-identity {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* The product viewport stays stable when the bottom review drawer opens. */
+.unicon-demo {
+  --demo-tab-height: 44px;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.unicon-demo__screen {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.unicon-demo__toolbar {
+  height: var(--demo-tab-height);
+  position: fixed;
+  right: var(--space-4);
+  bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
+  z-index: 10;
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-input);
+}
+.unicon-demo__toolbar > summary {
+  min-height: var(--demo-tab-height);
+  padding: var(--space-2) var(--space-4);
+  list-style: none;
+  cursor: pointer;
+  color: var(--color-primary);
+  font-weight: 600;
+}
+.unicon-demo__toolbar > summary::-webkit-details-marker {
+  display: none;
+}
+.unicon-demo__toolbar-content {
+  position: fixed;
+  bottom: calc(var(--demo-tab-height) + var(--space-6) + env(safe-area-inset-bottom));
+  right: var(--space-4);
+  width: min(720px, calc(100% - var(--space-8)));
+  max-height: min(50dvh, 420px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-input);
+}
+.unicon-demo__screen .unicon-auth-page {
+  min-height: 100dvh;
+}
+.unicon-demo__screen .unicon-auth-layout {
+  padding-block: var(--space-8);
+}
+.unicon-demo__screen .unicon-auth-illustration {
+  max-height: 55dvh;
+  object-fit: contain;
+}
+
+/* Compact viewport adaptation keeps primary controls at their approved 60px height. */
+@media (max-height: 850px), (max-width: 575.98px) {
+  .unicon-demo__screen .unicon-auth-page {
+    padding: var(--space-4);
+  }
+  .unicon-demo__screen .unicon-auth-page header img {
+    width: 160px;
+  }
+  .unicon-demo__screen .unicon-auth-layout {
+    padding-block: var(--space-2);
+    gap: var(--space-4);
+  }
+  .unicon-demo__screen .unicon-auth-flow h1 {
+    font-size: 2rem;
+    margin-bottom: var(--space-4);
+  }
+  .unicon-demo__screen .unicon-auth-form {
+    gap: var(--space-2);
+  }
+  .unicon-demo__screen .unicon-auth-photo .unicon-avatar {
+    width: 64px;
+    height: 64px;
+  }
+  .unicon-demo__screen .unicon-auth-photo__label {
+    padding: var(--space-1);
+  }
+  .unicon-demo__screen .unicon-auth-form .unicon-input {
+    min-height: 48px;
+    padding: var(--space-2);
+  }
+  .unicon-demo__screen .unicon-auth-identity,
+  .unicon-demo__screen .unicon-auth-note {
+    font-size: 0.75rem;
+  }
+  .unicon-demo__screen .unicon-auth-guest {
+    margin-top: var(--space-2);
+    padding: var(--space-1);
+  }
+}
+@media (max-width: 575.98px) {
+  .unicon-demo__screen .unicon-auth-illustration {
+    display: none;
+  }
+  .unicon-demo__screen .unicon-auth-layout {
+    justify-content: center;
+  }
+}

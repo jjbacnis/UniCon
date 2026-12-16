@@ -5,12 +5,15 @@
  */
 
 import { BrowserRouter } from 'react-router';
+import { AuthEntry } from './features/auth/AuthEntry';
 import { AppRoutes } from './app/AppRoutes';
 
 export default function App() {
   return (
     <BrowserRouter>
-      <AppRoutes />
+      <AuthEntry adapter={undefined} onComplete={() => {}}>
+        <AppRoutes />
+      </AuthEntry>
     </BrowserRouter>
   );
 }

@@ -1,0 +1,111 @@
+/**
+ * Application: UniCon
+ * Developer: 301468504 - Vadim Iskakov
+ * Authentication presentation shared by page and modal; credentials remain outside UI.
+ */
+
+import { useEffect, useRef } from 'react';
+import icon from '../../assets/branding/icon.svg';
+import { FormMessage } from '../../components/ui/FormMessage';
+import { EmailForm } from './EmailForm';
+import { OtpForm } from './OtpForm';
+import { SetupProfileForm } from './SetupProfileForm';
+import { useAuthFlow } from './useAuthFlow';
+import type { AuthAdapter, VerifiedIdentity } from './auth.types';
+export function AuthFlow({
+  adapter,
+  modal = false,
+  onComplete,
+}: {
+  adapter: AuthAdapter | undefined;
+  modal?: boolean;
+  onComplete: (identity: VerifiedIdentity) => void;
+}) {
+  const flow = useAuthFlow(adapter, onComplete);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true });
+  }, [flow.step]);
+  const title =
+    flow.step === 'email' ? (
+      modal ? (
+        'Join Unicon'
+      ) : (
+        <>
+          Be part of what happens <span>next</span>
+        </>
+      )
+    ) : flow.step === 'verification' ? (
+      'Check your email'
+    ) : (
+      'Let’s get to know you'
+    );
+  return (
+    <div
+      data-step={flow.step}
+      className={`unicon-auth-flow${modal ? ' unicon-auth-flow--modal' : ''}`}
+    >
+      {modal && flow.step !== 'setup' && <img className="unicon-auth-mark" src={icon} alt="" />}
+      <h1 ref={heading} tabIndex={-1}>
+        {title}
+      </h1>
+      {modal && flow.step === 'email' && (
+        <p className="unicon-auth-subtitle">
+          Be part of what happens <span>next</span>
+        </p>
+      )}
+      {!adapter && (
+        <p role="status">Authentication is not available yet. Please continue as a guest.</p>
+      )}
+      {flow.problem && (
+        <div role="alert">
+          <FormMessage id="auth-error" error>
+            {flow.problem.message}
+          </FormMessage>
+        </div>
+      )}
+      {flow.step === 'email' && (
+        <EmailForm
+          email={flow.email}
+          onEmail={flow.setEmail}
+          onSubmit={() => {
+            void flow.request();
+          }}
+          available={!!adapter && (flow.problem?.retryAt ?? 0) <= flow.now}
+          pending={!!flow.pending}
+        />
+      )}
+      {flow.step === 'verification' && flow.challenge && (
+        <>
+          <p className="unicon-auth-subtitle">
+            Enter the 6-digit code sent to
+            <br />
+            <strong>{flow.email}</strong>
+          </p>
+          <OtpForm
+            challenge={flow.challenge}
+            now={flow.now}
+            problem={flow.problem}
+            pending={flow.pending}
+            onVerify={(code) => {
+              void flow.verify(code);
+            }}
+            onResend={() => {
+              void flow.resend();
+            }}
+            onChangeEmail={flow.changeEmail}
+          />
+        </>
+      )}
+      {flow.step === 'setup' && flow.identity && (
+        <SetupProfileForm
+          identity={flow.identity}
+          pending={!!flow.pending}
+          onSubmit={(profile) => {
+            void flow.complete(profile);
+          }}
+        />
+      )}
+    </div>
+  );
+}

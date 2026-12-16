@@ -20,7 +20,11 @@ export default typescript.config(
   },
   {
     // Playwright callbacks execute in the page while the review runner uses Node.
-    files: ['test/browser-review.js', 'test/shell-browser-review.js'],
+    files: [
+      'test/browser-review.js',
+      'test/shell-browser-review.js',
+      'test/auth-browser-review.js',
+    ],
     languageOptions: { globals: globals.browser },
   },
   {

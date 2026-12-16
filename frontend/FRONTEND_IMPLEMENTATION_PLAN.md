@@ -2,7 +2,7 @@
 
 ## Decision and ownership
 
-Owner-approved direction: start a new frontend from scratch in `feat/frontend`. This supersedes the previous frontend parity migration, legacy-entry preservation, map-replacement prerequisite and branch-creation instructions. FE-01 was accepted at `1abc3c3`; FE-02 was technically accepted at `4ee865f`; FE-03 is authorized and implemented pending owner review. Later steps require scoped review; this roadmap does not authorize all modules at once.
+Owner-approved direction: start a new frontend from scratch in `feat/frontend`. This supersedes the previous frontend parity migration, legacy-entry preservation, map-replacement prerequisite and branch-creation instructions. FE-01 was accepted at `1abc3c3`; FE-02 was technically accepted at `4ee865f`; FE-03 was fully accepted at `46e6dc4`; FE-04 is implemented pending owner review. Later steps require scoped review; this roadmap does not authorize all modules at once.
 
 Build an interactive presentation frontend that can become the production frontend through accepted API integration. Backend develops independently. Do not modify backend, root CI or design originals in this workstream without separate coordination. No automatic branch switches, commits, pushes, PR publication or deployment.
 
@@ -14,8 +14,8 @@ Read `../AGENTS.md`, `README.md`, product/architecture/academic requirements, `.
 | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | FE-01 — Technical Foundation             | Fresh React/strict TypeScript/Vite app; ESLint/Prettier/Vitest/Testing Library; no product screens                                 | Owner-accepted at `1abc3c3`. Quality checks recorded below                                                       |
 | FE-02 — Design System                    | Brand assets, tokens, typography, semantic UI primitives, accessible dialogs and common states                                     | Technically accepted at `4ee865f`; visual values remain refinable                                                |
-| FE-03 — Application Shell & Routing      | React Router, Bootstrap grid/utilities with custom UI, responsive guest/student layouts; separate demo composition                 | Implemented; awaiting owner review. Shared shell/routes and isolated demo build                                  |
-| FE-04 — Authentication & Onboarding      | Shared email/OTP/setup forms for full-page and modal presentation, explicit local demo scenarios                                   | FE-03; six-digit keyboard/paste, countdown/error states, mandatory first name, optional last name/photo          |
+| FE-03 — Application Shell & Routing      | React Router, Bootstrap grid/utilities with custom UI, responsive guest/student layouts; separate demo composition                 | Owner-accepted at `46e6dc4`; shared shell/routes and isolated demo build                                         |
+| FE-04 — Authentication & Onboarding      | Shared email/OTP/setup forms for full-page and modal presentation, explicit local demo scenarios                                   | Implemented pending review; six-digit keyboard/paste, isolated demo flow and production unavailability           |
 | FE-05 — Feed & Events                    | Guest-safe content, Event cards/details/create/edit/cancel/history, Hosted/Joined and approved participation presentation          | FE-04; prioritize the academic Event journey; unresolved lifecycle/feed semantics reviewed before implementation |
 | FE-06 — Profile & Social                 | Own/other/empty/private/blocked presentation, profile editing and approved relationship interactions                               | FE-05; synthetic demo only until actual privacy/social policies are accepted                                     |
 | FE-07 — Messages & Notifications         | Interactive conversation and notification presentation with explicit delivery/read states                                          | Core Event journey first; demo state is never evidence of server persistence or real-time delivery               |
@@ -144,3 +144,22 @@ Suggested owner commit: `feat(frontend): establish application shell and isolate
 Owner approved the FE-03 architecture at `218a527` and requested a scoped HashRouter skip-link fix. `ApplicationLayout` retains a native accessible anchor, prevents its default fragment navigation, then focuses the existing main ref and scrolls it into view. Neither composition changes URL/hash/history on activation; no other routing/layout architecture changed.
 
 Added three BrowserRouter/HashRouter Guest/Student keyboard regressions. Local lint, format check, typecheck, 27/27 tests, both builds and `git diff --check` pass. Built-demo Chromium review checks Enter activation, actual scroll/focus and unchanged URL/history/variant in all nine existing scenarios; production also preserves its query string. Updated JSON evidence records these checks; existing screenshots are unchanged. FE-04 has not started; no commit/push performed. Suggested commit: `fix(frontend): preserve hash routes when skipping to content`.
+
+## FE-04 — Authentication & Onboarding checkpoint
+
+FE-03 is fully owner-accepted at `46e6dc4`, including the HashRouter-safe skip link. FE-04 is implemented as one reviewable change, pending owner review; no commit/push performed.
+
+- Shared email/OTP/profile forms, one small controller, standalone AuthPage layout and native guest modal. References: `design/auth/` and `design/guest/`; Inter/palette/primary 60px and 24px radius retained. Additional geometry is provisional in auth CSS.
+- OTP six-digit string/paste/keyboard navigation, leading zeroes, absolute expiry/resend deadlines and separate lock/rate-limit states. Demo preserves code/expiry/attempts on resend, challenge single-use, active request reuse and post-proof account neutrality.
+- Mandatory first name, optional last name/avatar, established read-only identity; incomplete demo onboarding resumes. File preview has separate form/session URL ownership and no upload. Provisional avatar limits are not a P6 contract.
+- Only `src/demo/` implements synthetic identities, scenario/time controls and auth adapter. No fake JWT/cookie/browser credentials, network/email or production fallback. Production clearly marks auth unavailable and allows guest continuation.
+- Modal success replaces `/guest` with `/student`, preserving remaining URL/router state and mounted underlying page; page success goes to Student Feed. No protected-action replay. Synchronous pending fence and stale-response generation protect resets/close; adapter reset invalidates pending demo work.
+- No dependencies or root CI changes. Real auth/session restoration, P6 completion/avatar upload and accepted production API integration remain FE-10. Current OpenAPI annotations are not evidence of activated/accepted endpoints.
+
+Verification: frontend lint/format/typecheck, 41 tests, production/demo builds and `git diff --check`; built-browser review for 375/768/1440px page/modal flows, keyboard/focus, prefix/query/history/DOM retention, avatar lifetime and production isolation. See [FE-04 evidence](review/fe04/README.md). No backend/database checks or production readiness are implied. Academic/production gates remain unchanged; FE-05 is not started.
+
+Suggested commit: `feat(frontend): add authentication and onboarding presentation`.
+
+### FE-04 visual review — bottom demo drawer
+
+Owner requested moving demo chrome below the product canvas. Demo controls now live in a collapsed bottom drawer; opening it overlays upward with independent scrolling and does not resize the product. Owner subsequently confirmed a floating overlay instead: the 44px Demo control reserves no layout space and the product receives the full 100dvh. Compact demo auth spacing keeps Welcome/Setup within normal desktop/mobile heights; accessibility overflow is retained for smaller/enlarged content. Built Chromium checks: no body/product scroll for Welcome/Setup at 1440x1000, 1366x768 and 375x812; stable screen bounds while opening/closing controls. Production UI/composition is unchanged.

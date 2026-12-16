@@ -9,7 +9,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 const { chromium } = await import(process.argv[2] ?? 'playwright');
-const directory = new URL('../review/fe03/', import.meta.url);
+const directory = new URL(process.argv[3] ?? '../review/fe03/', import.meta.url);
 await mkdir(directory, { recursive: true });
 const browser = await chromium.launch({ headless: true });
 const results = [];
@@ -28,6 +28,7 @@ try {
         if (new URL(request.url()).pathname.startsWith('/api/')) apiRequests.push(request.url());
         if (new URL(request.url()).pathname.startsWith('/src/')) sourceRequests.push(request.url());
       });
+      // The product now scrolls inside its stable demo viewport.
       const variant = scenario === 'guest' ? 'guest' : 'student';
       const path = scenario === 'messages' ? 'messages/sample-conversation' : 'feed';
       const target = `http://127.0.0.1:4174/demo.html#/${variant}/${path}`;
@@ -65,22 +66,31 @@ try {
       });
       const beforeSkipUrl = page.url();
       const beforeSkipHistory = await page.evaluate(() => history.length);
-      await page.evaluate(() => window.scrollTo(0, 0));
-      const targetScroll = await page
-        .getByRole('main')
-        .evaluate((element) =>
-          Math.min(
-            element.getBoundingClientRect().top + scrollY,
-            Math.max(0, document.documentElement.scrollHeight - innerHeight),
-          ),
+      await page.locator('.unicon-demo__screen').evaluate((node) => {
+        node.scrollTop = 0;
+      });
+      const targetScroll = await page.getByRole('main').evaluate((element) => {
+        const screen = element.closest('.unicon-demo__screen');
+        return Math.min(
+          element.getBoundingClientRect().top -
+            screen.getBoundingClientRect().top +
+            screen.scrollTop,
+          Math.max(0, screen.scrollHeight - screen.clientHeight),
         );
+      });
       await page.getByRole('link', { name: 'Skip to content' }).focus();
       await page.keyboard.press('Enter');
       await page.waitForFunction(() => document.activeElement === document.querySelector('main'));
       assert.equal(page.url(), beforeSkipUrl);
       assert.equal(await page.evaluate(() => history.length), beforeSkipHistory);
-      assert.ok(Math.abs((await page.evaluate(() => scrollY)) - targetScroll) <= 2);
+      assert.ok(
+        Math.abs(
+          (await page.locator('.unicon-demo__screen').evaluate((node) => node.scrollTop)) -
+            targetScroll,
+        ) <= 2,
+      );
       assert.equal(await active.getAttribute('aria-current'), 'page');
+      await page.locator('.unicon-demo__toolbar > summary').click();
       assert.equal(
         await page
           .getByRole('navigation', { name: 'Demo presentation' })
@@ -88,6 +98,7 @@ try {
           .getAttribute('aria-current'),
         'page',
       );
+      await page.locator('.unicon-demo__toolbar > summary').click();
       await page.reload();
       await heading.waitFor();
       if (width < 768) {
@@ -123,21 +134,21 @@ try {
         await page.goBack();
         await heading.waitFor();
       } else {
-        await nav
-          .getByRole('link', { name: variant === 'guest' ? 'Join Unicon' : 'Profile', exact: true })
-          .click();
-        await page
-          .getByRole('heading', { name: variant === 'guest' ? 'Join Unicon' : 'Profile', level: 1 })
-          .waitFor();
+        if (variant === 'guest') {
+          await nav.getByRole('link', { name: 'Join Unicon', exact: true }).click();
+          await page.getByRole('dialog', { name: 'Join Unicon', exact: true }).waitFor();
+          await page.keyboard.press('Escape');
+        }
+        const destination = variant === 'guest' ? 'About Unicon' : 'Profile';
+        await page.getByRole('link', { name: destination, exact: true }).click();
+        await page.getByRole('heading', { name: destination, level: 1 }).waitFor();
         await page.waitForFunction(
           () => document.activeElement === document.querySelector('main h1'),
         );
         await page.goBack();
         await heading.waitFor();
         await page.goForward();
-        await page
-          .getByRole('heading', { name: variant === 'guest' ? 'Join Unicon' : 'Profile', level: 1 })
-          .waitFor();
+        await page.getByRole('heading', { name: destination, level: 1 }).waitFor();
         await page.goBack();
         await heading.waitFor();
       }

@@ -4,6 +4,7 @@
  * Shares actual navigation markup across sidebar, bottom navigation and mobile dialog.
  */
 
+import { useAuthEntry } from '../../features/auth/AuthEntry';
 import { NavLink } from 'react-router';
 import type { NavigationItem } from '../../app/navigation';
 
@@ -16,6 +17,7 @@ export function NavigationLinks({
   compact?: boolean;
   onNavigate?: () => void;
 }) {
+  const openAuth = useAuthEntry();
   return (
     <>
       {items.map(({ label, to, icon: Icon }) => (
@@ -23,7 +25,20 @@ export function NavigationLinks({
           key={to}
           to={to}
           title={label}
-          onClick={onNavigate}
+          onClick={(event) => {
+            onNavigate?.();
+            if (
+              label === 'Join Unicon' &&
+              openAuth &&
+              !event.metaKey &&
+              !event.ctrlKey &&
+              !event.shiftKey &&
+              !event.altKey
+            ) {
+              event.preventDefault();
+              window.requestAnimationFrame(openAuth);
+            }
+          }}
           className={({ isActive }) =>
             `unicon-nav-link${isActive ? ' unicon-nav-link--active' : ''}${compact ? ' unicon-nav-link--compact' : ''}`
           }
