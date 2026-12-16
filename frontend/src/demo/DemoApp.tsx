@@ -4,7 +4,7 @@
  * Isolated memory-only demo authentication; no credentials or network requests.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { HashRouter, Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { AppRoutes } from '../app/AppRoutes';
 import { AuthEntry } from '../features/auth/AuthEntry';
@@ -15,17 +15,6 @@ import { DemoAuthControls } from './auth/DemoAuthControls';
 import './Demo.css';
 function DemoComposition() {
   const location = useLocation();
-  const screenRef = useRef<HTMLDivElement>(null);
-  const routeState: unknown = location.state;
-  const preservePage = !!(
-    routeState &&
-    typeof routeState === 'object' &&
-    'preserveAuthPage' in routeState &&
-    routeState.preserveAuthPage === true
-  );
-  useEffect(() => {
-    if (!preservePage) screenRef.current?.scrollTo({ top: 0, behavior: 'instant' });
-  }, [location.pathname, location.search, preservePage]);
   const navigate = useNavigate();
   const student = location.pathname.startsWith('/student');
   const basePath = student ? '/student' : '/guest';
@@ -61,7 +50,7 @@ function DemoComposition() {
   }
   return (
     <div className="unicon-demo">
-      <div ref={screenRef} className="unicon-demo__screen">
+      <div className="unicon-demo__screen">
         <AuthEntry key={resetKey} adapter={auth.adapter} onComplete={complete}>
           <Routes>
             <Route

@@ -36,3 +36,9 @@ node test/shell-browser-review.js /absolute/path/to/playwright/index.mjs /tmp/un
 ## Logo visual correction
 
 [Enlarged original/corrected SVG comparison](logo-rendering.png) documents removal of mask anti-aliasing seams in the frontend logo. Verified in Chromium at enlarged and actual demo header sizes. The design original and owner-provided `image.png` / `image copy.png` reference screenshots are unchanged. Earlier full-screen evidence predates this scoped asset correction.
+
+## Shared presentation correction
+
+Demo-only compact auth styles and the nested product scroll container were removed at the owner's request. Product dimensions, responsive visibility and document scrolling now use the same shared styles as production. The floating Demo controls remain isolated. Existing screenshots/JSON above predate this correction and are historical evidence; they are not current geometry verification.
+
+Correction verification: lint, format check, strict typechecking, 45 component/boundary tests and both builds pass. Chromium comparison of Welcome and Guest Feed at 1440×1000, 1366×768, 768×1000 and 375×812 confirms matching element geometry/computed product styles and stable geometry when the Demo drawer opens. Welcome comparison removes only the production-only unavailable-auth message from the measured DOM to compare equivalent content. Nine Guest/Student/Messages browser scenarios pass with document scrolling, skip-link route preservation and 200% text checks. Fresh diagnostic output is in `/private/tmp/unicon-style-parity-results.json` and `/private/tmp/unicon-shared-shell/`; historical screenshots above remain unchanged.

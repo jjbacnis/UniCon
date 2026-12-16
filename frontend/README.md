@@ -85,7 +85,7 @@ Only new dependency: `react-router@7.18.7`, declarative mode. Its React >=18 and
 | `npm run preview:demo`                                       | Serve built `dist-demo` on `http://127.0.0.1:4174`; open `/demo.html#/guest/feed` |
 | `PORT=4175 npm run preview -- --host 127.0.0.1 --strictPort` | Serve production bundle locally on port 4175                                      |
 
-The default Vite dev server also exposes the separate development entries; it must not be treated as a public production server. Neither isolated entry is part of the production bundle. `dist-demo/` is ignored by frontend-local Git/ESLint/Prettier rules. The demo build intentionally uses Vite production compilation with a visible Demo banner; `import.meta.env.DEV` is not used as authentication or as a demo-build gate.
+The default Vite dev server also exposes the separate development entries; it must not be treated as a public production server. Neither isolated entry is part of the production bundle. Demo reuses all product styles and responsive rules unchanged, with normal document scrolling; its CSS styles only the floating review controls. `dist-demo/` is ignored by frontend-local Git/ESLint/Prettier rules. The demo build intentionally uses Vite production compilation with a visible Demo banner; `import.meta.env.DEV` is not used as authentication or as a demo-build gate.
 
 Production uses BrowserRouter. Future static hosting needs SPA fallback to `index.html` for direct routes; Vite preview supplies this for local smoke checks. Demo uses HashRouter under `demo.html`, so nested routes need no server rewrite. Build output was tested through HTTP from `dist-demo`, not via a dev server or `file://`.
 

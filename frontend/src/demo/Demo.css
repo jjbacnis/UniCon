@@ -55,18 +55,9 @@
   gap: var(--space-2);
 }
 
-/* The product viewport stays stable when the bottom review drawer opens. */
+/* Demo chrome overlays the shared product without changing its layout or document scrolling. */
 .unicon-demo {
   --demo-tab-height: 44px;
-  height: 100dvh;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-.unicon-demo__screen {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
 }
 .unicon-demo__toolbar {
   height: var(--demo-tab-height);
@@ -100,58 +91,4 @@
   background: var(--color-background);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-input);
-}
-.unicon-demo__screen .unicon-auth-page {
-  min-height: 100dvh;
-}
-.unicon-demo__screen .unicon-auth-layout {
-  padding-block: var(--space-8);
-}
-.unicon-demo__screen .unicon-auth-illustration {
-  max-height: 55dvh;
-  object-fit: contain;
-}
-
-/* Compact viewport adaptation keeps primary controls at their approved 60px height. */
-@media (max-height: 850px), (max-width: 575.98px) {
-  .unicon-demo__screen .unicon-auth-page header img {
-    width: 160px;
-  }
-  .unicon-demo__screen .unicon-auth-layout {
-    padding-block: var(--space-2);
-    gap: var(--space-4);
-  }
-  .unicon-demo__screen .unicon-auth-flow h1 {
-    margin-bottom: var(--space-4);
-  }
-  .unicon-demo__screen .unicon-auth-form {
-    gap: var(--space-2);
-  }
-  .unicon-demo__screen .unicon-auth-photo .unicon-avatar {
-    width: 64px;
-    height: 64px;
-  }
-  .unicon-demo__screen .unicon-auth-photo__label {
-    padding: var(--space-1);
-  }
-  .unicon-demo__screen .unicon-auth-form .unicon-input {
-    min-height: 48px;
-    padding: var(--space-2);
-  }
-  .unicon-demo__screen .unicon-auth-identity,
-  .unicon-demo__screen .unicon-auth-note {
-    font-size: 0.75rem;
-  }
-  .unicon-demo__screen .unicon-auth-guest {
-    margin-top: var(--space-2);
-    padding: var(--space-1);
-  }
-}
-@media (max-width: 575.98px) {
-  .unicon-demo__screen .unicon-auth-illustration {
-    display: none;
-  }
-  .unicon-demo__screen .unicon-auth-layout {
-    justify-content: center;
-  }
 }

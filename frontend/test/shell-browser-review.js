@@ -28,7 +28,7 @@ try {
         if (new URL(request.url()).pathname.startsWith('/api/')) apiRequests.push(request.url());
         if (new URL(request.url()).pathname.startsWith('/src/')) sourceRequests.push(request.url());
       });
-      // The product now scrolls inside its stable demo viewport.
+      // Demo uses the same document scrolling as production.
       const variant = scenario === 'guest' ? 'guest' : 'student';
       const path = scenario === 'messages' ? 'messages/sample-conversation' : 'feed';
       const target = `http://127.0.0.1:4174/demo.html#/${variant}/${path}`;
@@ -66,29 +66,21 @@ try {
       });
       const beforeSkipUrl = page.url();
       const beforeSkipHistory = await page.evaluate(() => history.length);
-      await page.locator('.unicon-demo__screen').evaluate((node) => {
-        node.scrollTop = 0;
-      });
-      const targetScroll = await page.getByRole('main').evaluate((element) => {
-        const screen = element.closest('.unicon-demo__screen');
-        return Math.min(
-          element.getBoundingClientRect().top -
-            screen.getBoundingClientRect().top +
-            screen.scrollTop,
-          Math.max(0, screen.scrollHeight - screen.clientHeight),
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+      const targetScroll = await page
+        .getByRole('main')
+        .evaluate((element) =>
+          Math.min(
+            element.getBoundingClientRect().top + window.scrollY,
+            Math.max(0, document.documentElement.scrollHeight - window.innerHeight),
+          ),
         );
-      });
       await page.getByRole('link', { name: 'Skip to content' }).focus();
       await page.keyboard.press('Enter');
       await page.waitForFunction(() => document.activeElement === document.querySelector('main'));
       assert.equal(page.url(), beforeSkipUrl);
       assert.equal(await page.evaluate(() => history.length), beforeSkipHistory);
-      assert.ok(
-        Math.abs(
-          (await page.locator('.unicon-demo__screen').evaluate((node) => node.scrollTop)) -
-            targetScroll,
-        ) <= 2,
-      );
+      assert.ok(Math.abs((await page.evaluate(() => window.scrollY)) - targetScroll) <= 2);
       assert.equal(await active.getAttribute('aria-current'), 'page');
       await page.locator('.unicon-demo__toolbar > summary').click();
       assert.equal(
