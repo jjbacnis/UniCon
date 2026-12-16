@@ -1,8 +1,8 @@
 "openapi": "3.1.0"
 "info":
-  "title": "UniCon P5 authentication contracts"
-  "version": "0.2.0"
-  "description": "Mounted P5 backend contracts through 06G.1 Step 2B. Institutional OTP, current User/Session authorization, refresh/logout and Session management are active. P6 profile/completion and P7 frontend integration remain deferred. No Institution Admin HTTP API or production-readiness claim. Examples contain no credentials or real personal data."
+  "title": "UniCon authentication and onboarding contracts"
+  "version": "0.3.0"
+  "description": "Mounted P5 backend contracts plus P6 6B onboarding completion. Institutional OTP, current User/Session authorization, refresh/logout and Session management are active. P6C profile management and P7 frontend integration remain deferred. No Institution Admin HTTP API or production-readiness claim. Examples contain no credentials or real personal data."
 "x-cutover":
   "status": "06G.1 Step 2B mounted with real password-free Users provisioning; password register/login/signin and legacy PUT/DELETE self are removed. No compatibility layer or database migration."
   "readiness": "Server validates configuration/connects, verifies fixed aggregate storage read-only, then listens. Every runtime model/connection disables implicit DDL. Guarded auth:indexes and institutions:create remain separately authorized operator actions, never startup provisioning."
@@ -13,136 +13,8 @@
   "delivery": "Fake only outside production with real OTP proof. Verification Security email requires confirmed intent plus completed/closed HTTP response and process-shared cap four; existing refresh compromise delivery remains awaited best effort. No eventual-delivery guarantee."
   "reference": "AUTH_CUTOVER.md, OTP_REQUESTS.md, OTP_VERIFICATION.md, REFRESH_ROTATION.md, LOGOUT.md and SESSION_MANAGEMENT.md retain detailed transaction/time/commit/error invariants."
 "x-deferred-paths":
-  "POST /api/users/me/complete-onboarding": "P6; same-Session credential-epoch elevation."
-  "PATCH /api/users/me": "P6; legacy PUT/DELETE self are removed."
+  "PATCH /api/users/me": "P6C; legacy PUT/DELETE self are removed."
 x-p6-contracts:
-  POST /api/users/me/complete-onboarding:
-    operationId: "completeOnboarding"
-    x-implementation-status: "contract-only-unmounted"
-    description: "Restricted Bearer AND current same-Session refresh cookie; exact Origin and X-UniCon-Client: web. Same-Session epoch elevation only after confirmed commit; response uses existing AccessResponse and sets refresh cookie. No replay/recovery; no cookie on any error. See PROFILE_ONBOARDING.md for precedence and concurrency."
-    security:
-      - accessBearer: []
-        refreshCookie: []
-    requestBody:
-      required: true
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/CompleteOnboardingBody"
-    responses:
-      "200":
-        description: "Planned P6 success. No runtime mount in 6A."
-        content:
-          application/json:
-            schema:
-              allOf:
-                - $ref: "#/components/schemas/AccessResponse"
-                - properties:
-                    data:
-                      properties:
-                        scope:
-                          const: "full"
-        headers:
-          Set-Cookie:
-            description: "P5 host-only HttpOnly SameSite=Strict refresh cookie; Secure in production; effective full Session deadline. Never emitted on errors."
-            schema:
-              type: "string"
-      "400":
-        description: "Safe catalog error; cookies unchanged."
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/Error"
-        x-error-codes:
-          - "VALIDATION_ERROR"
-          - "INVALID_JSON"
-          - "REQUEST_ABORTED"
-      "401":
-        description: "Safe catalog error; cookies unchanged."
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/Error"
-        x-error-codes:
-          - "AUTHENTICATION_REQUIRED"
-          - "ACCESS_TOKEN_MALFORMED"
-          - "ACCESS_TOKEN_INVALID"
-          - "ACCESS_TOKEN_EXPIRED"
-          - "ACCOUNT_UNAVAILABLE"
-          - "SESSION_EXPIRED"
-          - "SESSION_REVOKED"
-          - "REFRESH_TOKEN_INVALID"
-      "403":
-        description: "Safe catalog error; cookies unchanged."
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/Error"
-        x-error-codes:
-          - "ACCOUNT_INACTIVE"
-          - "AUTH_ORIGIN_FORBIDDEN"
-          - "AUTH_CLIENT_REQUIRED"
-      "409":
-        description: "Safe catalog error; cookies unchanged."
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/Error"
-        x-error-codes:
-          - "REFRESH_CONFLICT"
-      "413":
-        description: "Safe catalog error; cookies unchanged."
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/Error"
-        x-error-codes:
-          - "PAYLOAD_TOO_LARGE"
-      "415":
-        description: "Safe catalog error; cookies unchanged."
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/Error"
-        x-error-codes:
-          - "UNSUPPORTED_MEDIA_TYPE"
-          - "UNSUPPORTED_BODY_ENCODING"
-      "429":
-        description: "Shared refresh admission denied; no cookie mutation."
-        headers:
-          Retry-After:
-            schema:
-              type: "integer"
-              minimum: 1
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/Error"
-        x-error-codes:
-          - "RATE_LIMIT_EXCEEDED"
-      "500":
-        description: "Safe catalog error; cookies unchanged."
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/Error"
-        x-error-codes:
-          - "INTERNAL_ERROR"
-      "503":
-        description: "Safe catalog error; cookies unchanged."
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/Error"
-        x-error-codes:
-          - "AUTHENTICATION_UNAVAILABLE"
-    x-transport:
-      bodyLimitBytes: 8192
-      contentType: "application/json"
-      cacheControl: "private, no-store"
-      emptyParamsAndQuery: true
-      scope: "onboarding"
-      browserGuard: true
   PATCH /api/users/me:
     operationId: "patchSelfProfile"
     x-implementation-status: "contract-only-unmounted"
@@ -668,6 +540,282 @@ x-p6-contracts:
           "$ref": "#/components/responses/Error500"
         "503":
           "$ref": "#/components/responses/Error503"
+  /api/users/me/complete-onboarding:
+    post:
+      operationId: "completeOnboarding"
+      x-implementation-status: "implemented-mounted"
+      description: "Restricted Bearer AND MAC-authenticated current same-Session/epoch refresh cookie. Shares P5 refresh IP/Session admission. User-fenced atomic first-profile completion and same-Session full epoch elevation; already-completed profiles are never rewritten. Current proofs/deadlines/verifier cutoff are enforced at the guarded write. Existing commit gate and current-state Access issuance precede any response/cookie. Consumed proof outside grace is invalid without compromise effects. No replay/recovery; errors never change cookies. See PROFILE_ONBOARDING.md."
+      security:
+        - accessBearer: []
+          refreshCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompleteOnboardingBody"
+      responses:
+        "200":
+          description: "Confirmed same-Session elevation; full AccessResponse and new refresh cookie."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/AccessResponse"
+                  - properties:
+                      data:
+                        properties:
+                          scope:
+                            const: "full"
+          headers:
+            Set-Cookie:
+              description: "P5 host-only HttpOnly SameSite=Strict refresh cookie; Secure in production; effective full Session deadline. Never emitted on errors."
+              schema:
+                type: "string"
+            Cache-Control:
+              schema:
+                type: "string"
+                const: "private, no-store"
+            X-Request-ID:
+              schema:
+                type: "string"
+                format: "uuid"
+        "400":
+          description: "Safe catalog error; cookies unchanged."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Error"
+                  - properties:
+                      code:
+                        enum:
+                          - "VALIDATION_ERROR"
+                          - "INVALID_JSON"
+                          - "REQUEST_ABORTED"
+          x-error-codes:
+            - "VALIDATION_ERROR"
+            - "INVALID_JSON"
+            - "REQUEST_ABORTED"
+          headers:
+            Cache-Control:
+              schema:
+                type: "string"
+                const: "private, no-store"
+            X-Request-ID:
+              schema:
+                type: "string"
+                format: "uuid"
+        "401":
+          description: "Safe catalog error; cookies unchanged."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Error"
+                  - properties:
+                      code:
+                        enum:
+                          - "AUTHENTICATION_REQUIRED"
+                          - "ACCESS_TOKEN_MALFORMED"
+                          - "ACCESS_TOKEN_INVALID"
+                          - "ACCESS_TOKEN_EXPIRED"
+                          - "ACCOUNT_UNAVAILABLE"
+                          - "SESSION_EXPIRED"
+                          - "SESSION_REVOKED"
+                          - "REFRESH_TOKEN_INVALID"
+          x-error-codes:
+            - "AUTHENTICATION_REQUIRED"
+            - "ACCESS_TOKEN_MALFORMED"
+            - "ACCESS_TOKEN_INVALID"
+            - "ACCESS_TOKEN_EXPIRED"
+            - "ACCOUNT_UNAVAILABLE"
+            - "SESSION_EXPIRED"
+            - "SESSION_REVOKED"
+            - "REFRESH_TOKEN_INVALID"
+          headers:
+            Cache-Control:
+              schema:
+                type: "string"
+                const: "private, no-store"
+            X-Request-ID:
+              schema:
+                type: "string"
+                format: "uuid"
+        "403":
+          description: "Safe catalog error; cookies unchanged."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Error"
+                  - properties:
+                      code:
+                        enum:
+                          - "ACCOUNT_INACTIVE"
+                          - "AUTH_ORIGIN_FORBIDDEN"
+                          - "AUTH_CLIENT_REQUIRED"
+          x-error-codes:
+            - "ACCOUNT_INACTIVE"
+            - "AUTH_ORIGIN_FORBIDDEN"
+            - "AUTH_CLIENT_REQUIRED"
+          headers:
+            Cache-Control:
+              schema:
+                type: "string"
+                const: "private, no-store"
+            X-Request-ID:
+              schema:
+                type: "string"
+                format: "uuid"
+        "409":
+          description: "Safe catalog error; cookies unchanged."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Error"
+                  - properties:
+                      code:
+                        enum:
+                          - "REFRESH_CONFLICT"
+          x-error-codes:
+            - "REFRESH_CONFLICT"
+          headers:
+            Cache-Control:
+              schema:
+                type: "string"
+                const: "private, no-store"
+            X-Request-ID:
+              schema:
+                type: "string"
+                format: "uuid"
+        "413":
+          description: "Safe catalog error; cookies unchanged."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Error"
+                  - properties:
+                      code:
+                        enum:
+                          - "PAYLOAD_TOO_LARGE"
+          x-error-codes:
+            - "PAYLOAD_TOO_LARGE"
+          headers:
+            Cache-Control:
+              schema:
+                type: "string"
+                const: "private, no-store"
+            X-Request-ID:
+              schema:
+                type: "string"
+                format: "uuid"
+        "415":
+          description: "Safe catalog error; cookies unchanged."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Error"
+                  - properties:
+                      code:
+                        enum:
+                          - "UNSUPPORTED_MEDIA_TYPE"
+                          - "UNSUPPORTED_BODY_ENCODING"
+          x-error-codes:
+            - "UNSUPPORTED_MEDIA_TYPE"
+            - "UNSUPPORTED_BODY_ENCODING"
+          headers:
+            Cache-Control:
+              schema:
+                type: "string"
+                const: "private, no-store"
+            X-Request-ID:
+              schema:
+                type: "string"
+                format: "uuid"
+        "429":
+          description: "Shared refresh admission denied; no cookie mutation."
+          headers:
+            Retry-After:
+              schema:
+                type: "integer"
+                minimum: 1
+            Cache-Control:
+              schema:
+                type: "string"
+                const: "private, no-store"
+            X-Request-ID:
+              schema:
+                type: "string"
+                format: "uuid"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Error"
+                  - properties:
+                      code:
+                        enum:
+                          - "RATE_LIMIT_EXCEEDED"
+          x-error-codes:
+            - "RATE_LIMIT_EXCEEDED"
+        "500":
+          description: "Safe catalog error; cookies unchanged."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Error"
+                  - properties:
+                      code:
+                        enum:
+                          - "INTERNAL_ERROR"
+          x-error-codes:
+            - "INTERNAL_ERROR"
+          headers:
+            Cache-Control:
+              schema:
+                type: "string"
+                const: "private, no-store"
+            X-Request-ID:
+              schema:
+                type: "string"
+                format: "uuid"
+        "503":
+          description: "Safe catalog error; cookies unchanged."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Error"
+                  - properties:
+                      code:
+                        enum:
+                          - "AUTHENTICATION_UNAVAILABLE"
+          x-error-codes:
+            - "AUTHENTICATION_UNAVAILABLE"
+          headers:
+            Cache-Control:
+              schema:
+                type: "string"
+                const: "private, no-store"
+            X-Request-ID:
+              schema:
+                type: "string"
+                format: "uuid"
+      x-transport:
+        bodyLimitBytes: 8192
+        contentType: "application/json"
+        cacheControl: "private, no-store"
+        emptyParamsAndQuery: true
+        scope: "onboarding"
+        browserGuard: true
+      summary: "completeOnboarding"
+      tags:
+        - "Users"
   "/api/sessions":
     "get":
       "operationId": "listSessions"

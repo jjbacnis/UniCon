@@ -329,3 +329,40 @@ test('full mounted Access uses current MongoDB roles/status and preserves Event 
     200,
   );
 });
+
+test('real OTP identity restores restricted Session, completes it, and fresh OTP resumes the same completed User', async () => {
+  await reset();
+  const first = await login();
+  const userBefore = await collection('users').findOne({});
+  const sessionBefore = await collection('sessions').findOne({});
+  const restored = await call('/api/auth/refresh', { cookie: first.cookie });
+  assert.equal(restored.status, 200);
+  assert.equal(restored.body.data.scope, 'onboarding');
+  const restoredCookie = String(restored.headers['set-cookie']).split(';')[0];
+  const completed = await call('/api/users/me/complete-onboarding', {
+    token: restored.body.data.accessToken,
+    cookie: restoredCookie,
+    body: { firstName: 'Synthetic Resume' },
+  });
+  assert.equal(completed.status, 200, JSON.stringify(completed.body));
+  assert.equal(completed.body.data.scope, 'full');
+  const sessionAfter = await collection('sessions').findOne({ _id: sessionBefore._id });
+  assert.equal(sessionAfter.credentialVersion, sessionBefore.credentialVersion + 1);
+  assert.equal(sessionAfter.currentGeneration, 0);
+  assert.deepEqual(sessionAfter.recentConsumptions, []);
+  assert.deepEqual(sessionAfter.managementAllowedAt, sessionBefore.managementAllowedAt);
+  assert.equal(await collection('sessions').countDocuments(), 1);
+  assert.equal(await collection('authSecurityEvents').countDocuments(), 0);
+  const fullCookie = String(completed.headers['set-cookie']).split(';')[0];
+  assert.equal((await call('/api/auth/logout', { cookie: fullCookie })).status, 204);
+  const saved = await collection('users').findOne({ _id: userBefore._id });
+  // A second real OTP delivery observes the unchanged provider-HTTP burst of one.
+  await new Promise((resolve) => setTimeout(resolve, 1100));
+  const resumed = await login();
+  assert.equal(resumed.reply.body.data.scope, 'full');
+  assert.equal(await collection('users').countDocuments(), 1);
+  const current = await collection('users').findOne({ _id: userBefore._id });
+  assert.equal(current.firstName, 'Synthetic Resume');
+  assert.deepEqual(current.onboardingCompletedAt, saved.onboardingCompletedAt);
+  assert.deepEqual(current.updatedAt, saved.updatedAt);
+});

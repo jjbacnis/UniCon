@@ -1,5 +1,7 @@
 # UniCon
 
+Current 6B checkpoint (pending owner/remote CI review): POST /api/users/me/complete-onboarding is mounted with atomic first-profile completion and same-Session full credential elevation using P5 guards/admission/commit-gated issuance. 6A is owner-accepted at 069153d, all three CI 49804999859 jobs successful (owner-reported). GET self retains its exact P5 DTO; PATCH/extended profile/privacy management remain 6C. No frontend change or production activation. See [Profile and Onboarding](docs/PROFILE_ONBOARDING.md). Earlier 6A/unmounted summaries below are historical.
+
 P5 is finally owner-accepted 17/17 at `71cafe7`, with all three jobs successful in [CI 49801613573](https://github.com/jjbacnis/UniCon/actions/runs/49801613573) (owner-reported). P6 6A prepares unmounted profile schemas/DTO/contracts only; completion and PATCH remain unavailable until 6B/6C. See [Profile and Onboarding contracts](docs/PROFILE_ONBOARDING.md). Historical P5 candidate statuses below are superseded by this acceptance.
 
 COMP229 Group Project: MERN stack backend for student campus and event map app (Part 1).

@@ -28,6 +28,7 @@ test('OpenAPI operations exactly match the composed P5 routers and every local r
   const mounted = [
     ...mountedOperations(auth.authRouter, '/api/auth'),
     ...mountedOperations(auth.sessionRouter, '/api/sessions'),
+    ...mountedOperations(auth.onboardingRouter, '/api/users'),
     ...mountedOperations(createUsersRouter(auth.authenticate), '/api/users'),
   ];
   const published = Object.entries(document.paths).flatMap(([path, methods]) =>
@@ -58,7 +59,6 @@ test('OpenAPI operations exactly match the composed P5 routers and every local r
     ['PUT', '/api/users/me'],
     ['DELETE', '/api/users/me'],
     ['POST', '/api/institutions'],
-    ['POST', '/api/users/me/complete-onboarding'],
     ['PATCH', '/api/users/me'],
   ])
     assert.ok(!mounted.includes(`${method} ${path}`));
@@ -91,7 +91,7 @@ test('actual P5 transport rejection and cookie-optional logout responses satisfy
       const body =
         path === '/api/sessions/{id}' && method === 'patch'
           ? '{"name":"Synthetic"}'
-          : /request-code|resend-code|verify-code/.test(path)
+          : /request-code|resend-code|verify-code|complete-onboarding/.test(path)
             ? '{}'
             : undefined;
       const reply = await dispatch(app, {

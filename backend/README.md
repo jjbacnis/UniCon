@@ -1,5 +1,7 @@
 # UniCon backend (current Part 1)
 
+Current 6B checkpoint (pending owner/remote CI review): POST /api/users/me/complete-onboarding is mounted with atomic first-profile completion and same-Session full credential elevation using P5 guards/admission/commit-gated issuance. 6A is owner-accepted at 069153d, all three CI 49804999859 jobs successful (owner-reported). GET self retains its exact P5 DTO; PATCH/extended profile/privacy management remain 6C. No frontend change or production activation. See [Profile and Onboarding](../docs/PROFILE_ONBOARDING.md). Earlier 6A/unmounted summaries below are historical.
+
 P5 is finally owner-accepted 17/17 at `71cafe7`, all three jobs successful in [CI 49801613573](https://github.com/jjbacnis/UniCon/actions/runs/49801613573) (owner-reported). P6 6A adds unmounted `users.profile.validation.ts` and `users.profile.dto.ts`, with schemas/DTO/unit tests and planned contracts under OpenAPI `x-p6-contracts`. Existing mounted routes/User model/SelfUserDTO remain unchanged. Completion/PATCH and persisted extensions are 6B/6C; no new runtime dependency/index/provisioning. See [exact fields, PATCH semantics, errors and concurrency](../docs/PROFILE_ONBOARDING.md). Historical pending P5 summaries below are superseded by final acceptance.
 
 CommonJS Express API backed by MongoDB/Mongoose. Sessions 02A-02E complete the initial TypeScript migration for all backend application code, retaining CommonJS output. Tests remain JavaScript and import compiled modules. Current behavior is still Part 1, not the planned Part 2 API. Read [root instructions](../AGENTS.md), [Architecture](../docs/ARCHITECTURE.md) and [academic gaps](../docs/ACADEMIC_REQUIREMENTS.md) before changes.
@@ -181,7 +183,8 @@ Base /api. Errors are success:false/code/message. P5 success envelopes are succe
 | POST /api/auth/request-code, /resend-code, /verify-code | Trusted browser context, strict JSON; account-neutral pre-proof flow, independent IP admission and existing transactional inner limits |
 | POST /api/auth/refresh | Trusted browser context, physically absent body, refresh cookie; successor cookie/AccessResponse only after full successful issuance |
 | POST /api/auth/logout | Trusted browser context, physically absent body; idempotent credential-proven cleanup, safe confirmed outcome before clearing |
-| GET /api/users/me | Current onboarding or full Access; explicit SelfUserDTO with identity/Institution/onboarding summary |
+| GET /api/users/me | Current onboarding or full Access; explicit P5 SelfUserDTO with identity/Institution/onboarding summary |
+| POST /api/users/me/complete-onboarding | Restricted Bearer + matching current refresh cookie; strict browser/JSON guards; atomic same-Session full epoch elevation and existing AccessResponse/new cookie |
 | GET /api/users | Current full Access and DB administrator permission; separate AdminUserDTO, no pagination |
 | GET /api/sessions | Current Access, read-only consistent snapshot; no refresh-cookie read or activity write |
 | PATCH /api/sessions/:id | Current Access, validated name, management permission for another Session |
@@ -191,7 +194,7 @@ Base /api. Errors are success:false/code/message. P5 success envelopes are succe
 | POST /api/events, PATCH /api/events/:id | Current full Access; existing owner-only commands, cancellation and separate audit writes |
 | GET /api/events/:id/history | Current full Access + current DB admin; existing EventHistoryDTO |
 
-Password register/login/signin, legacy PUT/DELETE self, all self mutation routes and Event DELETE are unavailable (404). PATCH self and complete-onboarding are P6. No Institution HTTP API exists. Ordinary protected resources use Bearer, not refresh-cookie authentication.
+Password register/login/signin, legacy PUT/DELETE self, PATCH self and Event DELETE are unavailable (404). Completion is mounted in 6B; PATCH/extended GET self remain 6C. No Institution HTTP API exists. Ordinary protected resources use Bearer, not refresh-cookie authentication.
 
 SelfUserDTO contains id, email, emailVerifiedAt, institution(id/name/shortName/slug), optional firstName/lastName/avatarUrl, onboardingCompletedAt and onboardingState. It excludes admin/status/internal state. AdminUserDTO separately contains id/email/optional names/computed fullName/status/admin. Both validate narrow lean persisted facts rather than applying Mongoose hydration defaults to malformed data. Event DTOs/visibility/ownership are unchanged; public reads never infer personalized access from an optional token.
 

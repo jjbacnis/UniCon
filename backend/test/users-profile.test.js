@@ -235,8 +235,8 @@ test('P6 self DTO has an explicit recursive allowlist and matches its deferred O
   const validate = validator.compile({ ...schema, components: document.components });
   assert.equal(validate({ success: true, data: dto }), true, JSON.stringify(validate.errors));
   assert.equal(validate({ success: true, data: { ...dto, admin: true } }), false);
-  const completion = document['x-p6-contracts']['POST /api/users/me/complete-onboarding'];
-  assert.equal(completion['x-implementation-status'], 'contract-only-unmounted');
+  const completion = document.paths['/api/users/me/complete-onboarding'].post;
+  assert.equal(completion['x-implementation-status'], 'implemented-mounted');
   const completionResponse = completion.responses['200'].content['application/json'].schema;
   assert.equal(
     dereference(completionResponse.allOf[0]),

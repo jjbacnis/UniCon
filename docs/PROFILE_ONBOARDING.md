@@ -1,6 +1,6 @@
 # P6 Profile and Onboarding contracts
 
-Status: 6A review candidate. Schemas, a separate self-profile DTO and OpenAPI components/extensions exist; completion/PATCH, model persistence and scope transition are NOT implemented or mounted. P5 is owner-accepted 17/17 at 71cafe7, all three jobs successful in CI run [49801613573](https://github.com/jjbacnis/UniCon/actions/runs/49801613573) (owner-reported). 6B implements completion; 6C implements profile management. No frontend, provisioning, migration, deployment or photo storage work is included.
+Status: 6A is owner-accepted at 069153d, all three jobs successful in [CI 49804999859](https://github.com/jjbacnis/UniCon/actions/runs/49804999859) (owner-reported). 6B implements mounted completion, atomic first-profile persistence and same-Session epoch elevation; it is pending owner/remote CI review. PATCH and extended GET self remain unmounted/deferred to 6C. P5 is owner-accepted 17/17 at 71cafe7, all three jobs successful in CI run [49801613573](https://github.com/jjbacnis/UniCon/actions/runs/49801613573) (owner-reported). The sections below are implemented by 6B where marked completion, and remain contracts for 6C where marked profile management. No frontend, provisioning, migration, deployment or photo storage work is included.
 
 ## Reviewed boundaries
 
@@ -44,9 +44,9 @@ Defaults apply when constructing a new optional profile extension or reading a P
 
 ## Request and response contracts
 
-All routes use private, no-store before guards. Error shape remains {success:false,code,message}; never raw validation issues/values. Empty params/query and strict JSON object bodies; unknown keys rejected at every level. Planned body limit: 8192 bytes, no URL-encoded body. CORS/preflight remains before parsing/authorization; a route-owned bounded JSON parser is necessary because Users mounts before broad resource parsers. No changes to P5 parser order or mounted schemas in 6A.
+All routes use private, no-store before guards. Error shape remains {success:false,code,message}; never raw validation issues/values. Empty params/query and strict JSON object bodies; unknown keys rejected at every level. Completion uses an 8192-byte body limit; PATCH retains that planned limit for 6C. No URL-encoded body. CORS/preflight remains before parsing/authorization; a route-owned bounded JSON parser is necessary because Users mounts before broad resource parsers. Completion mounts before the existing read-only Users router/broad resource parsers. Existing P5 parsers and GET self remain unchanged.
 
-### POST /api/users/me/complete-onboarding (6B)
+### POST /api/users/me/complete-onboarding (6B mounted)
 
 Input: {firstName?, lastName?}. Valid restricted Bearer AND a current MAC-authenticated refresh cookie for exactly that User/Session/epoch are required. Never accept refresh in JSON or issue tokens from Bearer alone. Exact trusted Origin plus X-UniCon-Client: web, JSON media type and duplicate-cookie rejection reuse P5 guards. No development bypass.
 
@@ -72,7 +72,7 @@ Example: {education:{program:null},privacy:{fields:{bio:"onlyMe"}}} preserves se
 
 ## Errors and precedence
 
-OpenAPI x-p6-contracts records planned operations separately from mounted paths. Runtime errors reuse existing fixed catalog entries; no new error code or envelope.
+OpenAPI paths now includes mounted completion with the full-only AccessResponse constraint; x-p6-contracts retains only planned PATCH. Runtime errors reuse existing fixed catalog entries; no new error code or envelope.
 
 | Condition | Result |
 | --- | --- |
@@ -92,7 +92,7 @@ OpenAPI x-p6-contracts records planned operations separately from mounted paths.
 
 After browser/parser/shape/crypto checks and admission, transaction-local current account/Session authority precedes state-dependent first-completion validation and writes. Verify matching credential MAC before target-driven writes. Recheck verifier cutoff, JWT deadline, ownership/scope/epoch and refresh commitment under the User fence; request middleware snapshots alone are insufficient. Known admitted rejections commit rate spending as typed outcomes; storage/integrity uncertainty rolls back inner work. No error clears an auth cookie. PATCH does not add refresh-admission dependencies. A closed response never installs credentials; committed state is retained.
 
-## Transaction and concurrency contract (implemented in 6B/6C, not proven by 6A)
+## Transaction and concurrency contract (completion implemented in 6B; PATCH remains 6C)
 
 Reuse createCredentialCommit, issueCommittedAccess, current Session/account validators, User fence and bounded coordinator. No generic repository/DI layer or new signer/finalize/recovery API. Composition injects the narrow completion coordinator into Users HTTP; Users profile domain does not import Auth/Sessions services.
 
@@ -113,12 +113,24 @@ Elevation sets scope full, increments credentialVersion exactly once, installs g
 | Unknown commit | Retry only same commit; unresolved outcome emits no credentials, never replay work or claim rollback. |
 | Confirmed commit, failed issuance/response lost | Retain completed User/elevated Session, no token recovery. Fresh OTP restores access; no duplicate account, slot eviction or cooldown reset. |
 
-P6B initializes complete optional groups when absent on first completion; it validates already-completed profiles and never rewrites them during another Session's elevation. P6C merges each PATCH into current persisted values under the User fence, validates the resulting complete groups/profile and changes only supplied leaves plus DB-timed updatedAt when business values change. Required identity facts never receive fallback defaults.
+6B initializes complete optional groups when absent on first completion; it validates already-completed profiles and never rewrites them during another Session's elevation. 6C will merge each PATCH into current persisted values under the User fence, validates the resulting complete groups/profile and changes only supplied leaves plus DB-timed updatedAt when business values change. Required identity facts never receive fallback defaults.
 
 ## Verification and delivery
 
 6A unit coverage checks first-completion versus already-completed input, immutable-field rejection, partial/null semantics, text/calendar/type bounds, DB-date birthday comparison, private defaults, malformed persisted values, recursive DTO allowlists, unchanged mounted P5 DTO, deferred OpenAPI shapes/catalog status parity and route absence. These are contract tests, not transaction/race evidence.
 
-6B must add real guarded replica-set cases for every completion race/failure above and mounted HTTP Bearer+cookie/origin/parsing/cookie/error behavior, with synthetic users/Fake Email. 6C adds persisted partial merge/noop/clearing/privacy/current-authority races and mounted GET/PATCH DTO parity. Reuse existing suites/fixtures, never a new load campaign. Keep integration pool two/deadline 90s unless separately measured/reviewed. Each stage runs backend unit/lint/format/typecheck/build and both builds, with appropriately scoped guarded integration at 6B/6C; startup/import/route regressions remain required. No real DB/email/operator apply or frontend source changes. Stop after 6A owner review; do not start 6B automatically.
+6B must add real guarded replica-set cases for every completion race/failure above and mounted HTTP Bearer+cookie/origin/parsing/cookie/error behavior, with synthetic users/Fake Email. 6C adds persisted partial merge/noop/clearing/privacy/current-authority races and mounted GET/PATCH DTO parity. Reuse existing suites/fixtures, never a new load campaign. Keep integration pool two/deadline 90s unless separately measured/reviewed. Each stage runs backend unit/lint/format/typecheck/build and both builds, with appropriately scoped guarded integration at 6B/6C; startup/import/route regressions remain required. No real DB/email/operator apply or frontend source changes. 6A is accepted and 6B was separately authorized. Stop for 6B review; do not start 6C automatically.
 
 6A local results: 381/381 network-blocked backend unit tests passed, including eight new profile-contract scenarios and existing startup/import/route regressions. The final full-scope response constraint was verified by all 11 targeted P6/OpenAPI cases. Backend lint/format/typecheck/clean build, frontend build and git diff checks passed; existing frontend large-chunk advisory remains. No DB integration/actual DB-backed startup, remote CI or transactional elevation acceptance is claimed for 6A.
+
+## 6B implementation and evidence
+
+`users.onboarding.ts` reads narrow canonical persisted facts and completes only an incomplete User using a fixed pipeline allowlist and `$literal` data. The existing User model describes the optional embedded extensions without hydration initialization, new collections or indexes. `sessions.onboarding.service.ts` verifies raw JWT/MAC and matching sid/epoch, establishes the Session owner binding before target-driven writes, shares unchanged refresh admission and uses the existing User fence/credential commit/Access issuance primitives. `users.onboarding.http.ts` receives this coordinator from application composition; the domain helper has no Auth/Sessions dependency. No new signer/recovery API or retry semantics.
+
+Write-time predicates enforce expected current scope/epoch/generation/key/commitment/version, unrevoked state, original Session deadlines, JWT iat/exp and inclusive retired-verifier cutoff at `$$NOW`, after the profile write. A lost predicate throws the existing retryable storage outcome and aborts all inner work. The bounded retry reclassifies from current facts; no rejection can commit a partially written profile. Known pre-business denials commit admitted spending. Strict fenced identity validation precedes ordinary account-policy denial: malformed active admin/unknown status facts are storage uncertainty and roll back the fence; valid suspended/deleted states retain their documented rejection codes. Current-epoch consumed proof outside grace is invalid only on completion; ordinary P5 refresh containment remains unchanged. No completion alert/email.
+
+Real run-owned replica-set tests cover same/different-Session completion, both refresh/fence orderings, revoke/logout/fenced suspension, current authority after retries, inclusive grace/key cutoff, JWT/onboarding expiry and clock rollback after a profile write, hard-20/cooldown/history preservation, literal Mongo data, numeric bounds, corrupt persisted facts, shared rate debt and email-independent readiness. Fault injection wraps actual native transactions: unknown commit retries only commit, with zero successor MACs while unresolved; post-commit failures retain state without recovery. Mounted HTTP tests validate actual success/errors/OpenAPI, unchanged GET self and full refresh/logout. The real OTP cutover suite additionally proves restricted restoration, completion and fresh-OTP reuse of the completed identity. PATCH races remain 6C.
+
+Verification totals are recorded in the 6B entry of IMPLEMENTATION_PLAN.md. No actual development/production DB, operator apply, real email, load campaign, frontend source, dependencies, rate-policy or CI change; no commit/push.
+
+Final 6B local gates: 388/388 backend unit and 298/298 full guarded replica-set integration tests; backend lint/format/typecheck/clean build, frontend build and git diff --check pass. Full integration took 31.29s Node duration under the existing 90s/pool-two guards. Startup/import/real disposable app-worker regressions remain passing. Frontend has its existing large-chunk advisory. Acknowledgment faults are injected around real commits; no actual network outage, browser/P7 or production acceptance is claimed. 6B owner/remote CI review is pending.
