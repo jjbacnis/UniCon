@@ -33,7 +33,15 @@ const session = () => {
     },
   };
 };
-function resolverFixture(row = null, indexes = true) {
+function resolverFixture(
+  row = null,
+  indexes = true,
+  institution = {
+    _id: institutionId,
+    emailDomains: ['college.invalid'],
+    registrationEnabled: true,
+  },
+) {
   const seen = [];
   let inserts = 0;
   const connection = {
@@ -48,7 +56,7 @@ function resolverFixture(row = null, indexes = true) {
         }),
         findOne: async (filter, options) => {
           seen.push({ collection, filter, options });
-          return row;
+          return collection === 'institutions' ? institution : row;
         },
       }),
     },
@@ -325,4 +333,77 @@ test('only actual structured matching email duplicates are converted to whole-at
     );
     assert.equal(caller.inTransaction(), false);
   }
+});
+
+test('existing identity checks exact current Institution facts read-only in the same transaction and accepts disabled registration', async () => {
+  const owner = {
+    _id: new mongoose.Types.ObjectId(),
+    email: proof.email,
+    institutionId,
+    emailVerifiedAt: now,
+  };
+  for (const enabled of [true, false]) {
+    const fixture = resolverFixture(owner, true, {
+      _id: institutionId,
+      emailDomains: ['staff.invalid', 'college.invalid'],
+      registrationEnabled: enabled,
+    });
+    const caller = session();
+    assert.deepEqual(
+      await withTransactionAttempt(caller, () =>
+        fixture.resolver.resolveInTransaction(caller, proof),
+      ),
+      { kind: 'existing', userId: owner._id.toHexString() },
+    );
+    assert.equal(fixture.seen.length, 2);
+    assert.equal(fixture.seen[1].collection, 'institutions');
+    assert.deepEqual(fixture.seen[1].filter, { _id: institutionId });
+    assert.deepEqual(fixture.seen[1].options.projection, {
+      _id: 1,
+      emailDomains: 1,
+      registrationEnabled: 1,
+    });
+    assert.equal(fixture.seen[1].options.session, caller);
+    assert.equal(fixture.inserted(), 0);
+  }
+});
+test('existing identity rejects missing/mismatched/malformed Institution facts and domain suffixes without provisioning', async () => {
+  const owner = {
+    _id: new mongoose.Types.ObjectId(),
+    email: proof.email,
+    institutionId,
+    emailVerifiedAt: now,
+  };
+  const valid = {
+    _id: institutionId,
+    emailDomains: ['college.invalid'],
+    registrationEnabled: false,
+  };
+  for (const institution of [
+    null,
+    { ...valid, _id: new mongoose.Types.ObjectId() },
+    { ...valid, emailDomains: [] },
+    { ...valid, emailDomains: ['other.invalid'] },
+    { ...valid, emailDomains: ['COLLEGE.INVALID'] },
+    { ...valid, emailDomains: ['college.invalid', 'college.invalid'] },
+    { ...valid, registrationEnabled: undefined },
+    { ...valid, registrationEnabled: 'false' },
+  ]) {
+    const fixture = resolverFixture(owner, true, institution),
+      caller = session();
+    await assert.rejects(
+      withTransactionAttempt(caller, () => fixture.resolver.resolveInTransaction(caller, proof)),
+      code('AUTHENTICATION_UNAVAILABLE'),
+    );
+    assert.equal(fixture.inserted(), 0);
+  }
+  const subdomain = { ...owner, email: 'owner@sub.college.invalid' };
+  const fixture = resolverFixture(subdomain, true, valid),
+    caller = session();
+  await assert.rejects(
+    withTransactionAttempt(caller, () =>
+      fixture.resolver.resolveInTransaction(caller, { ...proof, email: subdomain.email }),
+    ),
+    code('AUTHENTICATION_UNAVAILABLE'),
+  );
 });

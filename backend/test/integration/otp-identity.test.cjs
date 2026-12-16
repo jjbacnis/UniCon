@@ -100,6 +100,7 @@ async function existing(values = {}) {
     status: 'active',
     admin: false,
     onboardingCompletedAt: null,
+    sessionMutationVersion: 0,
   });
   Object.assign(owner, values);
   await users().insertOne(owner);
@@ -139,9 +140,15 @@ test('resolver prepares without insertion; SessionService alone proves first reg
   const service = resolver({
     insertUser: async (draft, session) => {
       inserts++;
+      assert.equal(draft.sessionMutationVersion, 0);
       assert.equal(session.inTransaction(), true);
       assert.equal(await users().countDocuments({}, { session }), 0);
       await native(draft, session);
+      assert.equal(
+        (await users().findOne({ _id: new mongoose.Types.ObjectId(draft.userId) }, { session }))
+          .sessionMutationVersion,
+        0,
+      );
     },
   });
   const result = await creation.withCreation(async (context) => {
@@ -169,6 +176,7 @@ test('resolver prepares without insertion; SessionService alone proves first reg
   const owner = await users().findOne({});
   assert.equal(owner.email, proof().email);
   assert.equal(owner.admin, false);
+  assert.equal(owner.sessionMutationVersion, 1);
   assert.equal(owner.onboardingCompletedAt, null);
   assert.equal(owner.hashed_password, undefined);
   const after = await institutions().findOne({ _id: institutionId });
@@ -506,6 +514,7 @@ test('real unique-email collision retries the whole attempt and resolves the com
     status: 'active',
     admin: false,
     onboardingCompletedAt: null,
+    sessionMutationVersion: 0,
   });
   const native = syntheticOtpProvisioner(mongoose.connection);
   const service = resolver({
@@ -672,5 +681,113 @@ test('registration fence verifies actual MongoDB time; backwards proof/read/writ
       (await institutions().findOne({ _id: institutionId })).registrationMutationVersion,
       0,
     );
+  }
+});
+
+test('existing identities reject missing/current-domain/malformed Institution facts before any User fence or Session write', async () => {
+  for (const mode of [
+    'missing',
+    'domain',
+    'suffix',
+    'duplicate',
+    'noncanonical',
+    'empty',
+    'missingFlag',
+    'badFlag',
+  ]) {
+    await reset();
+    const owner = await existing(mode === 'suffix' ? { email: 'owner@sub.college.invalid' } : {});
+    if (mode === 'missing') await institutions().deleteOne({ _id: institutionId });
+    else if (mode === 'missingFlag')
+      await institutions().updateOne(
+        { _id: institutionId },
+        { $unset: { registrationEnabled: '' } },
+      );
+    else
+      await institutions().updateOne(
+        { _id: institutionId },
+        {
+          $set: {
+            ...(mode === 'domain' ? { emailDomains: ['other.invalid'] } : {}),
+            ...(mode === 'duplicate'
+              ? { emailDomains: ['college.invalid', 'college.invalid'] }
+              : {}),
+            ...(mode === 'noncanonical' ? { emailDomains: ['COLLEGE.INVALID'] } : {}),
+            ...(mode === 'empty' ? { emailDomains: [] } : {}),
+            ...(mode === 'badFlag' ? { registrationEnabled: 'false' } : {}),
+          },
+        },
+      );
+    const before = await institutions().findOne({ _id: institutionId });
+    let provisioned = 0;
+    await assert.rejects(
+      register(
+        resolver({
+          insertUser: async () => {
+            provisioned++;
+          },
+        }),
+        proof(owner.email),
+      ),
+      code('AUTHENTICATION_UNAVAILABLE'),
+    );
+    assert.equal(provisioned, 0);
+    assert.equal(await sessions().countDocuments(), 0);
+    assert.deepEqual(await users().findOne({ _id: owner._id }), owner);
+    assert.deepEqual(await institutions().findOne({ _id: institutionId }), before);
+  }
+});
+test('existing Institution check uses only identity facts and does not write an exhausted registration fence', async (context) => {
+  await reset();
+  await existing();
+  await institutions().updateOne(
+    { _id: institutionId },
+    {
+      $set: {
+        registrationEnabled: false,
+        registrationMutationVersion: Number.MAX_SAFE_INTEGER - 1,
+      },
+    },
+  );
+  const before = await institutions().findOne({ _id: institutionId });
+  const native = mongoose.mongo.Collection.prototype.findOne;
+  let reads = 0;
+  const hook = context.mock.method(
+    mongoose.mongo.Collection.prototype,
+    'findOne',
+    function (filter, options) {
+      if (this.collectionName === 'institutions' && options?.session) {
+        reads++;
+        assert.deepEqual(options.projection, { _id: 1, emailDomains: 1, registrationEnabled: 1 });
+        assert.equal(options.session.inTransaction(), true);
+      }
+      return native.call(this, filter, options);
+    },
+  );
+  try {
+    assert.equal((await register()).created.isNewAccount, false);
+  } finally {
+    hook.mock.restore();
+  }
+  assert.equal(reads, 1);
+  assert.deepEqual(await institutions().findOne({ _id: institutionId }), before);
+});
+test('new identity requires an explicitly persisted zero sessionMutationVersion before the first User fence', async () => {
+  for (const version of [undefined, null, -1, 1, 0.5, '0']) {
+    await reset();
+    const before = await institutions().findOne({ _id: institutionId });
+    const service = resolver({
+      insertUser: async (draft, session) => {
+        assert.equal(draft.sessionMutationVersion, 0);
+        const owner = syntheticOtpUser(draft);
+        if (version === undefined) delete owner.sessionMutationVersion;
+        else owner.sessionMutationVersion = version;
+        await users().insertOne(owner, { session });
+      },
+    });
+    await assert.rejects(register(service), code('AUTHENTICATION_UNAVAILABLE'));
+    assert.equal(await users().countDocuments(), 0);
+    assert.equal(await sessions().countDocuments(), 0);
+    assert.deepEqual(await institutions().findOne({ _id: institutionId }), before);
   }
 });

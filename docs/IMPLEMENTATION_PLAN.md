@@ -844,6 +844,12 @@ Local acceptance: 386/386 database-free tests and 206/206 full guarded isolated 
 
 Only package formatting lists changed; dependencies/lockfiles/CI remain unchanged. No provisioning command, real email, production DB or deployment. Stop after Step 1; do not start the remaining three steps or commit/push. Suggested commit: `feat(auth): prepare transactional OTP identities with institution registration fence`.
 
+#### 06F.2 Step 1 post-review acceptance amendment — awaiting review
+
+Owner reviewed 3c93533 and reports all three remote CI jobs successful (run ID not supplied), accepting the base architecture, Institution fence, attempt guard, unique-email retry and synthetic provisioning, subject to these two closure fixes. Existing identities now read current Institution _id/emailDomains/registrationEnabled in the same transaction and validate existence, exact domain ownership/canonical required facts; false remains allowed. No Institution write fence/version read is acquired for existing login. NewOtpUser draft, synthetic provider and insertion readback explicitly require sessionMutationVersion:0; the first User fence persists version one. Missing/null/nonzero/malformed initial values abort provisioning and roll back the Institution increment.
+
+Regression tests verify exact projections/same session, disabled/exhausted registration fence remains untouched, missing/malformed/lost domain ownership including suffix rejection fails before User fence/Session writes, and both persisted version stages zero→one. All previous regressions remain green. Local acceptance: 388/388 unit and 209/209 full guarded integration scenarios; backend lint/format/typecheck/build, frontend lint/format/build and git diff --check pass, with the existing Vite chunk advisory. No new remote CI claim for this amendment. Transaction architecture, User model and other accepted primitives are unchanged. No Step 2, public route, provisioning, real email or commit/push. Suggested commit: `fix(auth): validate existing institutions and initialize user session version`.
+
 ### 06G.1 - Reviewed backend cutover and legacy removal
 
 - Objective: switch root composition to already-tested P5 services and remove legacy capabilities together.

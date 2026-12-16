@@ -9,7 +9,8 @@ import { z } from 'zod';
 import { ApplicationError } from '../../shared/errors';
 import { captureTransactionAttempt } from '../../shared/database/transaction-attempt';
 import { RateLimitStorageError } from '../../shared/rate-limit/mongo-rate-limit.store';
-import { normalizedEmailSchema } from './users.identity';
+import { normalizedEmailSchema, getEmailDomain } from './users.identity';
+import { createInstitutionSchema } from '../institutions/institutions.validation';
 import { lockInstitutionForRegistration } from '../institutions/institutions.registration-fence';
 const unavailable = () => new ApplicationError('AUTHENTICATION_UNAVAILABLE');
 const inputSchema = z.strictObject({
@@ -29,16 +30,24 @@ const identitySchema = z.strictObject({
   institutionId: z.instanceof(Types.ObjectId),
   emailVerifiedAt: z.date(),
 });
+const institutionProjection = Object.freeze({ _id: 1, emailDomains: 1, registrationEnabled: 1 });
+const institutionSchema = z.strictObject({
+  _id: z.instanceof(Types.ObjectId),
+  emailDomains: createInstitutionSchema.shape.emailDomains,
+  registrationEnabled: z.boolean(),
+});
 const provisionProjection = Object.freeze({
   ...identityProjection,
   status: 1,
   admin: 1,
   onboardingCompletedAt: 1,
+  sessionMutationVersion: 1,
 });
 const provisionSchema = identitySchema.extend({
   status: z.literal('active'),
   admin: z.literal(false),
   onboardingCompletedAt: z.null(),
+  sessionMutationVersion: z.literal(0),
 });
 export interface NewOtpUser {
   readonly userId: string;
@@ -48,6 +57,7 @@ export interface NewOtpUser {
   readonly status: 'active';
   readonly admin: false;
   readonly onboardingCompletedAt: null;
+  readonly sessionMutationVersion: 0;
 }
 export type OtpIdentityResolution =
   | { readonly kind: 'existing'; readonly userId: string }
@@ -129,6 +139,23 @@ export function createOtpIdentityResolver(options: {
         facts.data.emailVerifiedAt.getTime() > verifiedAtMs
       )
         throw unavailable();
+      // Existing login revalidates current identity ownership read-only; disabled registration is allowed.
+      const institution = await db()
+        .collection('institutions')
+        .findOne(
+          { _id: facts.data.institutionId },
+          { session, projection: institutionProjection, maxTimeMS: 5000 },
+        );
+      requireAttempt(session);
+      const currentInstitution = institutionSchema.safeParse(institution);
+      if (
+        !currentInstitution.success ||
+        currentInstitution.data._id.toHexString() !== institutionId ||
+        JSON.stringify(currentInstitution.data.emailDomains) !==
+          JSON.stringify(institution?.emailDomains) ||
+        !currentInstitution.data.emailDomains.includes(getEmailDomain(email))
+      )
+        throw unavailable();
       return Object.freeze({ kind: 'existing', userId: facts.data._id.toHexString() });
     }
     const userId = new Types.ObjectId().toHexString();
@@ -158,6 +185,7 @@ export function createOtpIdentityResolver(options: {
             status: 'active' as const,
             admin: false as const,
             onboardingCompletedAt: null,
+            sessionMutationVersion: 0 as const,
           }),
           session,
         );

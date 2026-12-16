@@ -13,6 +13,7 @@ function syntheticOtpUser(draft) {
     status: draft.status,
     admin: draft.admin,
     onboardingCompletedAt: draft.onboardingCompletedAt,
+    sessionMutationVersion: draft.sessionMutationVersion,
   };
 }
 function syntheticOtpProvisioner(connection) {
