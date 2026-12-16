@@ -422,7 +422,7 @@ Owner-selected rates below are configurable typed initial policies, not controll
 | failed verification/email | Exact rolling sliding window 60 minutes | At most 15 committed failures, across challenges/restarts |
 | OTP sending/email | Exact rolling sliding window 60 minutes | At most 10 logical sending-attempt reservations, failures/unknowns included |
 | refresh/session | GCRA 6/minute | B=2 selected |
-| refresh/IP | GCRA 120/minute | B=20 selected |
+| refresh/IP | GCRA 300/minute | B=20 retained; 06G.2 C owner-approved tuning from initial 120/minute |
 | challenge | Atomic failure/resend counters + cooldown timestamps | Five failures; 60-second resend; three resends; five-minute lock cooldown |
 | all outbound mail | Atomic quota counters | 30/hour, 90/day, 2700/month across OTP + security |
 
@@ -563,7 +563,7 @@ Approval is an architectural target, not an assertion of implementation or permi
 | D02 | **Approved** | Centennial College / Centennial / centennial-college, exact my.centennialcollege.ca and centennialcollege.ca, registrationEnabled=true. Official institutional-use evidence retained/rechecked; no enrollment/employee/role proof. Controlled deliverability smoke before production activation | 06B.1 / 06B.1.1; P14 activation |
 | D03 | **Approved** | Bounded ASCII email, surrounding trim, whole-email lowercase, no dot/plus rewrite, reject ambiguous Unicode/control input, exact domains. Unique email is not unique person | 06B.1 |
 | D04 | **Approved** | registrationEnabled blocks only new User creation; existing active/incomplete Users retain sign-in/onboarding. No account existence/status disclosure before successful OTP. Domain retirement/reassignment deferred | 06B.1, 06F.1-06F.2 |
-| D05 | **Approved as initial configurable policies** | GCRA request email 5/hour B2; request IP 30/10min B10; resend IP 30/10min B10; verify IP 100/10min B20; refresh Session 6/min B2; refresh IP 120/min B20. Not strict rolling quotas; tune via load/NAT/traffic evidence | 06A.1 constants, 06B.2 |
+| D05 | **Approved as initial configurable policies** | GCRA request email 5/hour B2; request IP 30/10min B10; resend IP 30/10min B10; verify IP 100/10min B20; refresh Session 6/min B2; refresh IP initially 120/min B20, tuned to owner-approved 300/min B20 in 06G.2 C after local measurements. Not strict rolling quotas; tune via load/NAT/traffic evidence | 06A.1 constants, 06B.2 |
 | D06 | **Approved** | Cheap syntax/browser checks then independent outer IP admission; transactional inner limits + operation reservations commit/rollback together. Atomic predicates, consistent server time, bounded conflict/duplicate retries, safe TTL, explicit spent IP budget and fail-closed storage behavior | 06B.2; endpoint integration later |
 | D07 | **Approved** | Deterministic HMAC OTP, versioned ring/domain separation/rejection sampling/random challenge ID/constant-time comparison. Same active-challenge code across resend/key rotation; old key retained through live challenge horizon. 06C.1 fixes cleanup at max(expiry, lock cooldown) + 24 hours; no individual challenge history or OTP lifetime change | 06C.1 |
 | D08 | **Approved** | Durable send reservation, bounded idempotent adapter retry and explicit outcomes outside transaction. OTP failure preserves challenge/counters/cooldown; security-email failure never undoes login or duplicates Session. No worker/queue/eventual crash-delivery guarantee | 06C.2 |

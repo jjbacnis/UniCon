@@ -135,7 +135,11 @@ function request(label) {
 }
 export default function () {
   unexpected.add(0);
-  if (!state) state = { ...input.fixtures[execution.vu.idInTest - 1] };
+  if (!state) {
+    state = { ...input.fixtures[execution.vu.idInTest - 1] };
+    if (configuration.staggerStart)
+      sleep(((execution.vu.idInTest - 1) * configuration.pacingMs) / configuration.vus / 1000);
+  }
   const start = Date.now();
   if (configuration.operation === 'smoke') {
     request('event_read');

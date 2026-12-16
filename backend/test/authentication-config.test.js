@@ -25,7 +25,7 @@ function input(overrides = {}) {
 const settings = (overrides) => parseEnvironment(input(overrides)).authentication;
 const reject = (overrides) => assert.throws(() => settings(overrides), EnvironmentError);
 
-test('settings are independent immutable instances with exact initial policies and narrow fields', () => {
+test('settings are independent immutable instances with exact approved baseline policies and narrow fields', () => {
   const first = settings();
   const second = settings({ JWT_AUDIENCE: 'another:audience' });
   assert.notEqual(first, second);
@@ -59,7 +59,8 @@ test('settings are independent immutable instances with exact initial policies a
     otpMonthly: 2160,
   });
   assert.deepEqual(p.gcra.requestCodeEmail, { requests: 5, periodSeconds: 3600, burst: 2 });
-  assert.deepEqual(p.gcra.refreshIp, { requests: 120, periodSeconds: 60, burst: 20 });
+  assert.deepEqual(p.gcra.refreshSession, { requests: 6, periodSeconds: 60, burst: 2 });
+  assert.deepEqual(p.gcra.refreshIp, { requests: 300, periodSeconds: 60, burst: 20 });
   for (const object of [
     first,
     first.access,

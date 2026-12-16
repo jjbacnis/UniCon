@@ -1,6 +1,6 @@
-# P5 local load characterization — B checkpoint
+# P5 local load characterization and final-policy acceptance
 
-Status: the approved eight capacity selections and four complementary default read profiles are complete. B implementation/measurement is ready for review; owner/remote CI acceptance and C remain outstanding. Overload failures remain failures in the evidence. This is not final B/C acceptance, P5 closure or production capacity evidence. Part A/e362ac4 was accepted by the owner with green remote CI; runner optimization remains deferred.
+Status: B/31de59f is finally owner-accepted, with all three jobs successful in [CI run 49798444561](https://github.com/jjbacnis/UniCon/actions/runs/49798444561). C implements only the subsequently approved Refresh IP 300/60s burst 20 default and targeted verification below. Final C/P5 owner and remote CI acceptance remain required; P6 and production activation have not started.
 
 ## Method and measured default-policy results
 
@@ -124,7 +124,7 @@ All eight capacity selections completed their storage verification with confirme
 
 No more experiments are justified for the current decision. The workload demonstrates shared-key contention, retry-driven tail and additional User contention, but not an absolute saturation plateau, an SLO, real-user capacity or hosting readiness. Single runs, closed-loop pacing, synchronized starts, limited durations and warmup exclusion constrain extrapolation. No collector/runtime/test-runner optimization, pool/deadline/security change or additional traffic override was applied.
 
-## Proposals for C — not implemented
+## B proposals for C (historical; now approved)
 
 Recommend one small candidate adjustment: **refreshIp 300 requests/60s, burst 20**, retaining **refreshSession 6 requests/60s, burst two**. The IP steady rate would rise from two to five admissions/s for a shared NAT, while burst concurrency remains unchanged. Five/s is a conservative engineering candidate below the observed ten/s no-error paced baseline, not a statistically validated safe rate or a fix for arbitrary synchronized traffic. Current default-policy initial-burst evidence already shows why increasing burst is unattractive: admitted p99 reached 1.69s. Capacity settings 60,000/60s and Session 60/60s are experimental only and are explicitly rejected as production defaults.
 
@@ -146,4 +146,39 @@ C starts only after the owner agrees the final baseline. Then implement only app
 
 Harness unit guards cover offline selection, exact capacity binding, immutable security settings, executable pin rejection, fixed metric names/private-data exclusion and published-manifest consistency. Local gates pass: 372/372 network-blocked unit tests, 276/276 full guarded integration scenarios, backend lint/format/typecheck/clean build and frontend lint/format/build. Final integration Node duration was 27.02s within the unchanged 90s runner deadline. Frontend lint excludes only the pre-existing untracked dist-demo directory; the known Vite large-chunk advisory remains. git diff --check passes. No remote CI run for these uncommitted changes is claimed. Existing correctness/security tests are reused, not duplicated by a second race suite. Frontend source/root CI/dependencies/lockfiles, integration runner and runtime remain unchanged. Commit/push are not performed.
 
-B/C changes require successful remote CI acceptance. Final baseline policy agreement, approved implementation and retest remain C; real hosting/provider/deployment characterization remains P14. No C implementation or production operation has been performed.
+B/C changes require successful remote CI acceptance. Final baseline policy agreement, approved implementation and retest remain C; real hosting/provider/deployment characterization remains P14. At the B checkpoint no C implementation or production operation had been performed; the following section supersedes its pending-C status.
+
+## 06G.2 C final-policy verification
+
+The owner finally accepted B/31de59f and approved exactly Refresh IP **300 requests/60s, burst 20**; Refresh Session remains **6 requests/60s, burst two**, with every other policy/security invariant unchanged. The only application-source diff is the Refresh IP numeric default 120→300 in authentication-policies.ts. Existing settings contract assertions now pin the approved default and retained Session policy. No limiter/coordinator/store/index/key/readiness/runtime algorithm is modified; shared-key optimization remains deferred.
+
+Only two final-policy runs were executed, serially on fresh disposable targets with Fake Email and no capacity override. The full B campaign was not repeated. Commands from backend:
+
+```sh
+node load/run.cjs final-refresh-paced --k6 /tmp/unicon-k6-v2.4.0
+node load/run.cjs default-refresh-burst --k6 /tmp/unicon-k6-v2.4.0
+```
+
+The paced manifest spreads 44 initial Session starts evenly across 11s: four nominal offered RPS, 11s per-Session pacing, 15s warmup, 60s nominal measurement. Its optional staggerStart field changes only load arrivals; old manifests omit it and retain original digests/behavior. Profile overrides are rejected for this exact final-policy selection. The final [numeric evidence](../backend/load/results/final-policy.json) captures the complete effective baseline policies, policy-source SHA-256, harness source digest, actual durations/resources, counts/retries and storage/cleanup outcomes. No IDs, URLs or credentials enter it; B evidence remains unchanged historical data.
+
+| Final-policy traffic/outcome | Measured samples | Actual denominator | Actual RPS | p50 / p95 / p99 ms |
+| --- | --- | --- | --- | --- |
+| Paced admitted | 240 | 64.998s | 3.692 | 48.31 / 63.24 / 71.38 |
+| Shared-IP initial burst admitted | 25 | 10.002s | 2.499 window-only | 343.52 / 793.38 / 1081.82 |
+| Same burst, 429 rate-denied | 175 | 10.002s | 17.496 window-only | 451.77 / 654.14 / 875.04 |
+
+Both runs had **zero 503**, conflict, transport, delivery or other unexpected outcomes. Paced traffic had zero 429. Its actual denominator includes the five-second graceful idle/drain tail after the nominal measurement window: 79.998s total minus 15s warmup. Burst requests form one initial wave, not sustained traffic for ten seconds; its short-window RPS must not be extrapolated to capacity. More than 20 total burst admissions are compatible with refill during nonzero request resolution, not a larger configured burst.
+
+Paced work: 300 total confirmed responses including warmup, exactly 300 persisted generation increments, 600 logical transactions/attempts/commits, zero work or commit retries/errors/write conflicts. Burst work: 25 confirmed responses/increments, 225 logical transactions, 808 work attempts, 583 work retries/write conflicts, 50 commits and 758 aborts (583 conflicts plus 175 rate-denied transactions). There were zero commit retries/errors. These results separate deliberately rejected traffic from storage/admission uncertainty without weakening failure thresholds.
+
+All 44 paced and 200 burst Sessions passed schema, stable-field, bounded-ring and hard-20 checks; no unexpected email/security effects occurred. Both cleanups were confirmed. Observed app CPU deltas were 6,141.421ms/1,227.924ms; peak app RSS 122.3/142.8MiB and MongoDB RSS approximately 365.5/372.7MiB respectively. Pool failures were zero; maximum observed checkout waits 2/30ms. Sampling can miss the brief burst's CPU peak; no host-capacity guarantee follows. Arrival shape/runtime noise differ from B's synchronized profiles, so the lower measured tails do not demonstrate a runtime optimization or universal improvement.
+
+### Persisted compatibility and acceptance boundary
+
+The existing policy-continuity regression is strengthened for the exact old/new policies, rather than duplicated. It proves same key ID, exhausted old burst, unchanged complete bucket and binding after replacement-key denial and new-policy rejection at initial time and cleanupAt−1ms, and successful atomic expired-state replacement at cleanupAt on the same document ID with one version increment. The signature changes, the stable non-TTL binding does not, and a stale old-policy writer is rejected without changing the new state. The test does not delete any bucket/binding or depend on TTL removing it.
+
+Consequently the numerical change is **not transparently compatible with active old-signature state**: it intentionally fails 503 until the persisted cleanup horizon. [Activation restrictions](RATE_LIMITING.md#06g2-c-policy-transition-and-activation-boundary) require coordinated writers, stable key/namespace/IDs and DB-time horizon handling; no deletion/reset, migration bypass, actual production access or rollout is authorized. Explicit configured policy overrides still override code defaults and require review for any later deployment.
+
+C local correctness/security checks, exact final-policy admitted/rejected behavior, storage compatibility and both application builds are prepared for final remote CI acceptance. Local acceptance does not erase B overload failures, establish public-production readiness or complete the academic frontend journey. P6 remains blocked on the owner's final P5 acceptance; P7/P13/P14 deferred boundaries from the acceptance matrix remain unchanged.
+
+Final local checks: 373/373 network-blocked unit tests and 276/276 full guarded integration scenarios pass (26.35s integration Node duration); backend lint/format/typecheck/clean builds, frontend lint/format/build and git diff --check pass. Unit/default-policy evidence guards and OpenAPI/race/storage suites are retained. Frontend lint excludes only the preserved untracked dist-demo directory and the known build chunk-size advisory remains. No final C remote CI result or owner/P5 acceptance is inferred from B's green CI. Final C commit must receive its own remote acceptance.

@@ -15,6 +15,9 @@ const { safeMetrics, outcomes, verifyK6 } = require('../load/run.cjs');
 const { authenticationPoliciesSchema } = require('../dist/config/authentication-policies');
 test('load plans are offline allowlisted and capacity execution binds the exact reviewed manifest and policies', () => {
   assert.equal(parseArguments(['smoke', '--k6', '/synthetic/k6']).manifest.mode, 'default');
+  const paced = loadManifest('final-refresh-paced');
+  assert.equal(paced.mode, 'default');
+  assert.equal(paced.staggerStart, true);
   const capacity = loadManifest('capacity-refresh');
   assert.throws(() => parseArguments(['capacity-refresh', '--k6', '/synthetic/k6']));
   assert.equal(
@@ -29,6 +32,7 @@ test('load plans are offline allowlisted and capacity execution binds the exact 
   );
   for (const args of [
     ['unknown'],
+    ['final-refresh-paced', '--k6', 'a', '--profile', 'high'],
     ['smoke', '--target', 'https://outside.invalid'],
     ['smoke', '--k6', 'a', '--k6', 'b'],
     ['smoke', '--k6', 'a', '--approved-capacity', digest(capacity)],
@@ -285,4 +289,37 @@ test('published local measurements preserve failures, cleanup and confirmed rota
     if (row.execution?.unexpected > 0 || row.component?.outcomes.unavailable.samples > 0)
       assert.equal(row.status, 'failed');
   }
+});
+
+test('final-policy evidence binds approved defaults and separates admitted traffic from rate denial without private data', () => {
+  const evidence = require('../load/results/final-policy.json');
+  assert.deepEqual(evidence.baselinePolicies, authenticationPoliciesSchema.parse({}));
+  assert.match(evidence.policySourceSha256, /^[a-f0-9]{64}$/);
+  const serialized = JSON.stringify(evidence);
+  assert.equal(/https?:\/\//.test(serialized), false);
+  assert.equal(
+    /"(?:accessToken|refreshToken|eventId|userId|sessionId|reportPath|cookie|password)"\s*:/i.test(
+      serialized,
+    ),
+    false,
+  );
+  assert.equal(evidence.results.length, 2);
+  for (const row of evidence.results) {
+    assert.equal(row.mode, 'default');
+    assert.equal(row.status, 'completed');
+    assert.equal(row.cleanup, 'confirmed');
+    assert.equal(row.execution.unexpected, 0);
+    assert.equal(row.execution.confirmedRefreshResponses, row.invariants.generationIncrements);
+    assert.ok(row.execution.operations.refresh.admitted.samples > 0);
+    assert.equal(row.execution.operations.refresh.unavailable, undefined);
+  }
+  const paced = evidence.results.find((row) => row.name === 'final-refresh-paced');
+  assert.equal(paced.execution.operations.refresh.rejected_rate, undefined);
+  assert.equal(paced.transactions.workRetries, 0);
+  const burst = evidence.results.find((row) => row.name === 'default-refresh-burst');
+  assert.equal(
+    burst.execution.operations.refresh.admitted.samples +
+      burst.execution.operations.refresh.rejected_rate.samples,
+    burst.manifest.vus,
+  );
 });

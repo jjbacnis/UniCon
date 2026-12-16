@@ -18,6 +18,7 @@ const manifestSchema = z.strictObject({
   pacingMs: z.number().int().min(1000).max(15000),
   warmupSeconds: z.number().int().min(0).max(15),
   spike: z.boolean(),
+  staggerStart: z.boolean().optional(),
 });
 const capacityPolicies = Object.freeze({
   gcra: {
@@ -31,6 +32,7 @@ const names = [
   'default-self',
   'default-activity',
   'default-refresh',
+  'final-refresh-paced',
   'default-refresh-burst',
   'capacity-refresh',
   'capacity-contention',
@@ -50,7 +52,7 @@ function loadManifest(name, profile) {
   if (
     profile &&
     (!Object.hasOwn(profiles, profile) ||
-      ['smoke', 'default-refresh-burst'].includes(name) ||
+      ['smoke', 'default-refresh-burst', 'final-refresh-paced'].includes(name) ||
       (name.startsWith('capacity-limiter-') && profile === 'spike'))
   )
     throw new Error('Invalid load profile');
