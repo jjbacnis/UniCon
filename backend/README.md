@@ -535,3 +535,7 @@ The [common revocation primitive](../docs/SESSION_REVOCATION.md) joins an alread
 ## 06F.2 Step 2 — Atomic verification composition (unmounted)
 
 [OTP_VERIFICATION.md](../docs/OTP_VERIFICATION.md) documents otp-verification.service.ts: independent verify/IP admission and one existing transaction for proof, identity, Session and optional durable newSignIn event. Rejections commit counters without credentials; Session/event share normalized metadata/Session time and only winning outcome IDs escape retries. The existing refresh gate is unchanged; its internal result has no Access JWT, HTTP adapter, cookie or Security email dispatch. Event-only readiness does not require delivery ledger/provider infrastructure. Legacy routing/User schema/frontend remain unchanged; final Access issuance is Step 3.
+
+## 06F.2 Step 3 — guarded authentication issuance (unmounted)
+
+[OTP_VERIFICATION.md](../docs/OTP_VERIFICATION.md) documents complete internal verification issuance: shared creation implementation, private winning identity/scope/epoch, shared one-shot Access helper and original issuance timer. An optional genuine request-local SecurityEventIntent holder exposes only the confirmed safe event ID before majority/signing/bound failures; no callback or credential recovery exists. No HTTP/cookie/dispatch or new environment key/dependency is added. Ordinary creation and refresh containment/delivery remain intact. Step 2 is accepted with owner-reported all-green CI for 7fdaf0d, run 49712771348. Step 4 has not started.

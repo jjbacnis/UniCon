@@ -28,6 +28,7 @@ const {
 const { deriveOtp } = require('../../dist/modules/auth/otp-code');
 const { createOtpIdentityResolver } = require('../../dist/modules/users/users.otp-identity');
 const { createSessionService } = require('../../dist/modules/sessions/sessions.service');
+const { createSecurityEventIntent } = require('../../dist/modules/sessions/credential-commit');
 const { ensureSessionIndexes } = require('../../dist/modules/sessions/sessions.model');
 const { createSecurityEventWriter } = require('../../dist/shared/email/security-events');
 const {
@@ -46,11 +47,8 @@ const {
 } = require('../../dist/modules/institutions/institutions.service');
 const User = require('../../dist/modules/users/users.model');
 const context = useTestDatabase();
-const settings = parseAuthenticationSettings(
-  authenticationEnvironment(),
-  'test',
-  'synthetic-verification-key-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-);
+const jwtSecret = 'synthetic-verification-key-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+const settings = parseAuthenticationSettings(authenticationEnvironment(), 'test', jwtSecret);
 const policies = createAuthenticationRateLimitPolicies(settings.policies),
   keys = createRateLimitKeys(settings.rateLimitKey, 'test');
 const epoch = Date.parse('2035-01-01T00:00:00Z'),
@@ -96,7 +94,8 @@ function make(options = {}) {
     connection: mongoose.connection,
     environment: 'test',
     settings,
-    transactions: rate,
+    transactions: options.transactions ?? rate,
+    authentication: { jwtSecret },
     testClock: () => new Date(clock),
     testMonotonicClock: options.testMonotonicClock,
   });
@@ -199,7 +198,15 @@ test('first registration atomically consumes proof and creates one restricted Us
   assert.equal(result.session.isNewAccount, true);
   assert.equal(result.session.scope, 'onboarding');
   assert.equal(Object.hasOwn(result, 'securityEventId'), false);
-  assert.equal(result.accessToken, undefined);
+  assert.equal(typeof result.accessToken, 'string');
+  assert.equal(result.scope, 'onboarding');
+  const claims = require('jsonwebtoken').verify(result.accessToken, jwtSecret, {
+    algorithms: ['HS256'],
+    clockTimestamp: clock / 1000,
+  });
+  assert.equal(claims.sid, result.session.id);
+  assert.equal(claims.purpose, 'onboarding');
+  assert.equal(claims.credentialVersion, 1);
   const owner = await users().findOne({}),
     saved = await sessions().findOne({});
   assert.equal((await slots().findOne({})).state, 'CONSUMED');
@@ -330,9 +337,15 @@ test('concurrent correct verification commits exactly one existing-account Sessi
   await existing();
   const fixture = make(),
     proof = await challenge(fixture);
+  const intents = Array.from({ length: 8 }, () => createSecurityEventIntent());
   const results = await Promise.allSettled(
-    Array.from({ length: 8 }, () => fixture.service.verify(proof.input, ip)),
+    intents.map((intent) => fixture.service.verify(proof.input, ip, {}, intent)),
   );
+  for (let index = 0; index < results.length; index++)
+    assert.equal(
+      intents[index].eventId,
+      results[index].status === 'fulfilled' ? results[index].value.securityEventId : undefined,
+    );
   const successes = results.filter((result) => result.status === 'fulfilled');
   assert.equal(successes.length, 1);
   assert.equal(successes[0].value.kind, 'verified');
@@ -595,7 +608,9 @@ test('callback retry returns only winning committed Session/event IDs with no su
     },
   });
   const proof = await challenge(fixture),
-    result = await fixture.service.verify(proof.input, ip);
+    intent = createSecurityEventIntent(),
+    result = await fixture.service.verify(proof.input, ip, {}, intent);
+  assert.equal(intent.eventId, seen[1].id);
   assert.equal(seen.length, 2);
   assert.notEqual(seen[0].id, seen[1].id);
   assert.notEqual(seen[0].sessionId, seen[1].sessionId);
@@ -624,7 +639,8 @@ test('unknown commit retries only commit; unresolved outer/inner outcome returns
             },
           },
         });
-      const proof = await challenge(fixture);
+      const proof = await challenge(fixture),
+        intent = createSecurityEventIntent();
       const hook = context.mock.method(mongoose.connection, 'startSession', async (...args) => {
         const session = await start(...args),
           position = ++started,
@@ -646,17 +662,19 @@ test('unknown commit retries only commit; unresolved outer/inner outcome returns
       });
       try {
         if (mode === 'once') {
-          const result = await fixture.service.verify(proof.input, ip);
+          const result = await fixture.service.verify(proof.input, ip, {}, intent);
+          assert.equal(intent.eventId, result.securityEventId);
           assert.equal(result.kind, 'verified');
           assert.equal(result.securityEventId, (await events().findOne({}))._id);
         } else
           await assert.rejects(
-            fixture.service.verify(proof.input, ip),
+            fixture.service.verify(proof.input, ip, {}, intent),
             code('AUTHENTICATION_UNAVAILABLE'),
           );
       } finally {
         hook.mock.restore();
       }
+      if (mode === 'unresolved') assert.equal(intent.eventId, undefined);
       const committed = mode === 'once' || target === 'inner';
       assert.equal(commits, mode === 'once' ? 2 : 3);
       assert.equal(eventWrites, committed ? 1 : 0);
@@ -761,4 +779,295 @@ test('configured verify/IP burst and service restart cannot bypass admission bef
   assert.equal(await users().countDocuments(), 0);
   clock += 6000;
   assert.equal((await make().service.verify(proof.input, ip)).kind, 'verified');
+});
+
+test('confirmed event intent survives majority, authorization, signer and original-bound failures without another issuance', async (context) => {
+  const jwt = require('jsonwebtoken');
+  for (const phase of ['majority', 'account', 'jwt', 'majorityBound', 'accountBound', 'jwtBound']) {
+    await reset();
+    await existing();
+    let elapsed = 0,
+      injected = false,
+      signs = 0;
+    const intent = createSecurityEventIntent(),
+      fixture = make({ testMonotonicClock: () => elapsed }),
+      proof = await challenge(fixture);
+    const findOne = mongoose.mongo.Collection.prototype.findOne,
+      sign = jwt.sign;
+    const hook = context.mock.method(
+      mongoose.mongo.Collection.prototype,
+      'findOne',
+      async function (...args) {
+        const row = await findOne.apply(this, args);
+        const majority = args[1]?.readConcern?.level === 'majority';
+        const account =
+          this.collectionName === 'users' &&
+          args[1]?.projection?.onboardingCompletedAt &&
+          !args[1]?.projection?.emailVerifiedAt;
+        if (
+          !injected &&
+          ((phase.startsWith('majority') && majority) || (phase.startsWith('account') && account))
+        ) {
+          injected = true;
+          assert.equal(intent.eventId, (await events().findOne({}))._id);
+          if (phase.endsWith('Bound')) elapsed = 30001;
+          else throw new Error('synthetic post-commit storage failure');
+        }
+        return row;
+      },
+    );
+    const signing = context.mock.method(jwt, 'sign', (...args) => {
+      signs++;
+      assert.equal(typeof intent.eventId, 'string');
+      if (phase === 'jwt') {
+        injected = true;
+        throw new Error('synthetic JWT signer failure');
+      }
+      const token = sign(...args);
+      if (phase === 'jwtBound') {
+        injected = true;
+        elapsed = 30001;
+      }
+      return token;
+    });
+    try {
+      await assert.rejects(fixture.service.verify(proof.input, ip, {}, intent));
+      assert.equal(injected, true);
+      assert.equal(signs, phase.startsWith('jwt') ? 1 : 0);
+    } finally {
+      hook.mock.restore();
+      signing.mock.restore();
+    }
+    const saved = await sessions().findOne({});
+    assert.equal(intent.eventId, (await events().findOne({}))._id);
+    assert.equal((await slots().findOne({})).state, 'CONSUMED');
+    assert.equal(saved.revokedAt, null);
+    assert.equal(saved.currentGeneration, 0);
+    assert.equal(await sessions().countDocuments(), 1);
+    await assert.rejects(fixture.service.verify(proof.input, ip), code('OTP_INVALID'));
+  }
+});
+
+test('creation-bound identity is not adapted to post-majority scope, epoch, owner or account changes', async (context) => {
+  for (const change of ['epoch', 'scope', 'owner', 'suspended', 'deleted', 'revoked', 'expired']) {
+    await reset();
+    const owner = await existing(),
+      fixture = make(),
+      proof = await challenge(fixture),
+      intent = createSecurityEventIntent();
+    const findOne = mongoose.mongo.Collection.prototype.findOne;
+    let changed = false;
+    const hook = context.mock.method(
+      mongoose.mongo.Collection.prototype,
+      'findOne',
+      async function (...args) {
+        const row = await findOne.apply(this, args);
+        if (
+          !changed &&
+          this.collectionName === 'sessions' &&
+          args[1]?.readConcern?.level === 'majority'
+        ) {
+          changed = true;
+          if (change === 'suspended' || change === 'deleted')
+            await users().updateOne({ _id: owner._id }, { $set: { status: change } });
+          else if (change === 'expired') clock += 30 * 86400000;
+          else
+            await sessions().updateOne(
+              { _id: args[0]._id },
+              {
+                $set:
+                  change === 'epoch'
+                    ? { credentialVersion: 2 }
+                    : change === 'scope'
+                      ? {
+                          scope: 'onboarding',
+                          onboardingExpiresAt: new Date(clock + 86400000),
+                          idleExpiresAt: new Date(clock + 86400000),
+                        }
+                      : change === 'owner'
+                        ? { userId: new mongoose.Types.ObjectId() }
+                        : { revokedAt: new Date(clock), revocationReason: 'userRevoked' },
+              },
+            );
+        }
+        return row;
+      },
+    );
+    try {
+      await assert.rejects(
+        fixture.service.verify(proof.input, ip, {}, intent),
+        code(
+          ['epoch', 'scope', 'owner'].includes(change)
+            ? 'ACCESS_TOKEN_INVALID'
+            : change === 'deleted'
+              ? 'ACCOUNT_UNAVAILABLE'
+              : change === 'suspended'
+                ? 'ACCOUNT_INACTIVE'
+                : change === 'revoked'
+                  ? 'SESSION_REVOKED'
+                  : 'SESSION_EXPIRED',
+        ),
+      );
+    } finally {
+      hook.mock.restore();
+    }
+    assert.equal(changed, true);
+    assert.equal(intent.eventId, (await events().findOne({}))._id);
+    assert.equal(await sessions().countDocuments(), 1);
+  }
+});
+
+test('authentication issuance charges account read and signing duration without activity/refresh mutation or future iat', async (context) => {
+  await reset();
+  await existing();
+  let elapsed = 0;
+  const fixture = make({ testMonotonicClock: () => elapsed }),
+    proof = await challenge(fixture),
+    intent = createSecurityEventIntent();
+  const findOne = mongoose.mongo.Collection.prototype.findOne,
+    jwt = require('jsonwebtoken'),
+    sign = jwt.sign;
+  let atMajority;
+  const hook = context.mock.method(
+    mongoose.mongo.Collection.prototype,
+    'findOne',
+    async function (...args) {
+      const row = await findOne.apply(this, args);
+      if (args[1]?.readConcern?.level === 'majority') {
+        assert.equal(typeof intent.eventId, 'string');
+        atMajority = await sessions().findOne({});
+        elapsed += 1000;
+      }
+      if (
+        this.collectionName === 'users' &&
+        args[1]?.projection?.onboardingCompletedAt &&
+        !args[1]?.projection?.emailVerifiedAt
+      )
+        elapsed += 1500;
+      return row;
+    },
+  );
+  const signing = context.mock.method(jwt, 'sign', (...args) => {
+    const token = sign(...args);
+    elapsed += 1000;
+    return token;
+  });
+  let result;
+  try {
+    result = await fixture.service.verify(proof.input, ip, {}, intent);
+  } finally {
+    hook.mock.restore();
+    signing.mock.restore();
+  }
+  assert.equal(result.expiresIn, 897);
+  const claims = jwt.verify(result.accessToken, jwtSecret, {
+    algorithms: ['HS256'],
+    clockTimestamp: clock / 1000,
+  });
+  assert.equal(claims.iat, clock / 1000);
+  assert.equal(claims.exp - claims.iat, 900);
+  assert.equal(claims.sub, result.session.userId);
+  assert.equal(claims.sid, result.session.id);
+  assert.equal(claims.purpose, 'full');
+  assert.equal(claims.credentialVersion, 1);
+  assert.deepEqual(await sessions().findOne({}), atMajority);
+  assert.equal(result.assertIssuanceBound, undefined);
+  assert.equal(result.pending, undefined);
+});
+
+test('request-local intent stays empty for first registration, committed rejection and rollback; holders cannot be reused', async () => {
+  for (const mode of ['registration', 'rejection', 'rollback']) {
+    await reset();
+    if (mode !== 'registration') await existing();
+    const base = make(),
+      intent = createSecurityEventIntent(),
+      fixture =
+        mode === 'rollback'
+          ? make({
+              events: {
+                record: async (...args) => {
+                  await base.writer.record(...args);
+                  throw new RateLimitStorageError(false);
+                },
+              },
+            })
+          : base;
+    const proof = await challenge(fixture);
+    if (mode === 'rollback')
+      await assert.rejects(
+        fixture.service.verify(proof.input, ip, {}, intent),
+        code('AUTHENTICATION_UNAVAILABLE'),
+      );
+    else
+      await fixture.service.verify(
+        mode === 'rejection' ? proof.wrong : proof.input,
+        ip,
+        {},
+        intent,
+      );
+    assert.equal(intent.eventId, undefined);
+    await assert.rejects(
+      fixture.service.verify(proof.input, ip, {}, intent),
+      code('INTERNAL_ERROR'),
+    );
+    assert.equal(await events().countDocuments(), 0);
+    assert.equal(await sessions().countDocuments(), mode === 'registration' ? 1 : 0);
+  }
+});
+
+test('authentication creation rejects malformed committed outcomes and keeps private scope despite mutated callback facts', async () => {
+  for (const mode of [
+    'rejectedWithSession',
+    'wrongId',
+    'missingEvent',
+    'rejectionCredentials',
+    'mutatedFacts',
+  ]) {
+    await reset();
+    const owner = await existing(),
+      fixture = make(),
+      intent = createSecurityEventIntent();
+    const operation = fixture.creation.withAuthenticationCreation(async (context) => {
+      if (mode === 'rejectionCredentials')
+        return { kind: 'rejected', code: 'OTP_INVALID', refreshToken: 'must-not-escape' };
+      const created = await context.create({ userId: owner._id.toHexString() });
+      if (mode === 'rejectedWithSession') return { kind: 'rejected', code: 'OTP_INVALID' };
+      if (mode === 'wrongId')
+        return {
+          kind: 'verified',
+          sessionId: new mongoose.Types.ObjectId().toHexString(),
+          securityEventId: new mongoose.Types.ObjectId().toHexString(),
+        };
+      if (mode === 'missingEvent') return { kind: 'verified', sessionId: created.id };
+      const eventId = await fixture.writer.record(context.session, {
+        userId: created.userId,
+        sessionId: created.id,
+        to: email,
+        kind: 'newSignIn',
+        occurredAt: created.createdAt,
+        browser: 'Unknown browser',
+        os: 'Unknown OS',
+      });
+      created.scope = 'onboarding';
+      created.userId = new mongoose.Types.ObjectId().toHexString();
+      return { kind: 'verified', sessionId: created.id, securityEventId: eventId };
+    }, intent);
+    if (mode === 'mutatedFacts') {
+      const result = await operation;
+      const claims = require('jsonwebtoken').verify(result.access.accessToken, jwtSecret, {
+        clockTimestamp: clock / 1000,
+        algorithms: ['HS256'],
+      });
+      assert.equal(result.created.scope, 'full');
+      assert.equal(claims.purpose, 'full');
+      assert.equal(claims.sub, owner._id.toHexString());
+      assert.equal(intent.eventId, (await events().findOne({}))._id);
+    } else {
+      await assert.rejects(operation, code('INTERNAL_ERROR'));
+      assert.equal(await sessions().countDocuments(), 0);
+      assert.equal(await events().countDocuments(), 0);
+      assert.equal((await users().findOne({})).sessionMutationVersion, 0);
+      assert.equal(intent.eventId, undefined);
+    }
+  }
 });

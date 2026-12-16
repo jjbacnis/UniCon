@@ -21,9 +21,10 @@ import {
 } from './refresh-credential';
 import { classifyRefresh, liveConsumptions } from './refresh.policy';
 import { createCredentialCommit } from './credential-commit';
+import { issueCommittedAccess } from './access-issuance';
 import { revokeCompromisedSession } from './session-revocation';
 import { createAccessTokens } from '../auth/access-token';
-import { applicableSessionDeadline, createSessionAuthorization } from './sessions.auth-facts';
+import { createSessionAuthorization } from './sessions.auth-facts';
 export const refreshProjection = Object.freeze({
   _id: 1,
   userId: 1,
@@ -347,38 +348,17 @@ export function createRefreshService(options: {
         });
       }
       if (!result.refreshToken) throw unavailable();
-      const authorizationStartedAt = result.assertIssuanceBound();
-      const state = await auth.load({
-        sub: result.value.userId,
-        sid: result.value.id,
-        purpose: result.value.scope,
-        credentialVersion: result.value.epoch,
-      });
-      const deadline = applicableSessionDeadline(state.session);
-      const beforeSigningAgeMs = Math.ceil(result.assertIssuanceBound() - authorizationStartedAt);
-      if (state.now.getTime() + beforeSigningAgeMs >= deadline.getTime())
-        throw new ApplicationError('SESSION_EXPIRED');
-      const access = tokens.issue({
-        userId: state.actor.id,
-        sessionId: state.session.id,
-        purpose: state.session.scope,
-        credentialVersion: state.session.credentialVersion,
-        now: state.now,
-        deadline,
-      });
-      // Charge the entire read/sign interval, including time before MongoDB sampled $$NOW.
-      // Keep the actual DB sample for JWT iat: advancing it could manufacture a future iat.
-      const authorizationAgeMs = Math.ceil(result.assertIssuanceBound() - authorizationStartedAt);
-      const expiresIn = access.expiresIn - Math.ceil(authorizationAgeMs / 1000);
-      if (state.now.getTime() + authorizationAgeMs >= deadline.getTime() || expiresIn < 1)
-        throw new ApplicationError('SESSION_EXPIRED');
-      return {
-        ...access,
-        expiresIn,
-        sessionId: state.session.id,
-        refreshToken: result.refreshToken,
-        idleExpiresAt: state.session.idleExpiresAt,
-      };
+      const access = await issueCommittedAccess(
+        { authorization: auth, tokens },
+        {
+          sub: result.value.userId,
+          sid: result.value.id,
+          purpose: result.value.scope,
+          credentialVersion: result.value.epoch,
+        },
+        result.assertIssuanceBound,
+      );
+      return { ...access, refreshToken: result.refreshToken };
     },
   };
 }

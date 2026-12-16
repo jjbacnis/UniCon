@@ -17,6 +17,21 @@ import {
   type PendingRefresh,
   type RefreshKeys,
 } from './refresh-credential';
+/** A request-local, read-only observation surface; no caller callback is invoked. */
+export interface SecurityEventIntent {
+  readonly eventId: string | undefined;
+}
+const intents = new WeakMap<SecurityEventIntent, { claimed: boolean; eventId?: string }>();
+export function createSecurityEventIntent(): SecurityEventIntent {
+  const state: { claimed: boolean; eventId?: string } = { claimed: false };
+  const intent = Object.freeze({
+    get eventId() {
+      return state.eventId;
+    },
+  });
+  intents.set(intent, state);
+  return intent;
+}
 export function createCredentialCommit(options: {
   connection: Connection;
   environment: 'development' | 'test' | 'production';
@@ -41,8 +56,13 @@ export function createCredentialCommit(options: {
       work: (
         session: ClientSession,
         prepare: (id: string, epoch: number, generation: number) => PendingRefresh,
-      ) => Promise<{ value: T; pending?: PendingRefresh }>,
+      ) => Promise<{ value: T; pending?: PendingRefresh; securityEventId?: string }>,
+      intent?: SecurityEventIntent,
     ) {
+      const intentState = intent === undefined ? undefined : intents.get(intent);
+      if (intent !== undefined && (!intentState || intentState.claimed))
+        throw new ApplicationError('INTERNAL_ERROR');
+      if (intentState) intentState.claimed = true;
       const startedAt = clock();
       if (!Number.isFinite(startedAt) || startedAt < 0) throw unavailable();
       let lastObservedAt = startedAt;
@@ -74,8 +94,17 @@ export function createCredentialCommit(options: {
         const result = await work(session, prepare);
         if (result.pending && !candidates.has(result.pending))
           throw new ApplicationError('INTERNAL_ERROR');
+        if (
+          result.securityEventId !== undefined &&
+          (!result.pending || !/^[a-f0-9]{24}$/.test(result.securityEventId))
+        )
+          throw new ApplicationError('INTERNAL_ERROR');
         return result;
       });
+      // Only the winning, confirmed outcome is visible. This synchronous assignment cannot run
+      // caller code, and precedes every post-commit proof, signing and time-bound failure.
+      if (intentState && committed.securityEventId !== undefined)
+        intentState.eventId = committed.securityEventId;
       if (!committed.pending)
         return { value: committed.value, refreshToken: undefined, assertIssuanceBound };
       const pending = committed.pending;

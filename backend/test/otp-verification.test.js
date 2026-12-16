@@ -36,6 +36,12 @@ const facts = {
   idleExpiresAt: new Date(+now + 86400000),
   managementAllowedAt: new Date(+now + 86400000),
 };
+const access = {
+  accessToken: 'internal-access',
+  expiresIn: 900,
+  scope: 'full',
+  idleExpiresAt: facts.idleExpiresAt,
+};
 const code = (expected) => (error) => error.errorCode === expected;
 function fixture(overrides = {}) {
   const calls = [],
@@ -71,11 +77,12 @@ function fixture(overrides = {}) {
       },
     },
     sessions: {
-      withCreation: async (work) => {
+      withAuthenticationCreation: async (work) => {
         const value = await work({ session, create });
         calls.push(['commit']);
         return {
           value,
+          access: value.kind === 'verified' ? access : undefined,
           created:
             value.kind === 'verified'
               ? { ...facts, refreshToken: 'internal-signed-refresh' }
@@ -121,7 +128,7 @@ test('verification reserves only outer IP then uses exact identity allowlist and
   assert.equal(result.kind, 'verified');
   assert.equal(result.session.id, sid);
   assert.equal(result.securityEventId, eid);
-  assert.equal(result.accessToken, undefined);
+  assert.equal(result.accessToken, access.accessToken);
 });
 test('wrong proof returns committed allowlisted rejection with no identity/Session/event/refresh credential', async () => {
   for (const rejection of [
@@ -153,7 +160,7 @@ test('prepared callback is passed to context.create and only SessionService isNe
     userId: uid,
     provisionNewUser: provision,
   });
-  original.options.sessions.withCreation = async (work) => {
+  original.options.sessions.withAuthenticationCreation = async (work) => {
     const created = { ...facts, scope: 'onboarding', isNewAccount: true };
     const value = await work({
       session: original.session,
@@ -162,7 +169,11 @@ test('prepared callback is passed to context.create and only SessionService isNe
         return created;
       },
     });
-    return { value, created: { ...created, refreshToken: 'internal-refresh' } };
+    return {
+      value,
+      access: { ...access, scope: 'onboarding' },
+      created: { ...created, refreshToken: 'internal-refresh' },
+    };
   };
   const result = await createOtpVerificationService(original.options).verify(input, '192.0.2.1');
   assert.equal(seen.callback, provision);
@@ -216,10 +227,10 @@ test('only winning callback event ID escapes retries; no external mutable event 
   const original = fixture();
   let count = 0;
   original.options.events.record = async () => (++count === 1 ? 'aaaaaaaaaaaaaaaaaaaaaaaa' : eid);
-  original.options.sessions.withCreation = async (work) => {
+  original.options.sessions.withAuthenticationCreation = async (work) => {
     await work({ session: {}, create: async () => ({ ...facts, id: 'bbbbbbbbbbbbbbbbbbbbbbbb' }) });
     const value = await work({ session: original.session, create: async () => facts });
-    return { value, created: { ...facts, refreshToken: 'winner-only' } };
+    return { value, access, created: { ...facts, refreshToken: 'winner-only' } };
   };
   const result = await createOtpVerificationService(original.options).verify(input, '192.0.2.1');
   assert.equal(count, 2);
@@ -235,10 +246,10 @@ test('event failure or post-commit signing failure is propagated without a secon
       original.options.events.record = async () => {
         throw expected;
       };
-    const withCreation = original.options.sessions.withCreation;
-    original.options.sessions.withCreation = async (work) => {
+    const withAuthenticationCreation = original.options.sessions.withAuthenticationCreation;
+    original.options.sessions.withAuthenticationCreation = async (work) => {
       works++;
-      const result = await withCreation(work);
+      const result = await withAuthenticationCreation(work);
       if (phase === 'signing') throw expected;
       return result;
     };
@@ -252,7 +263,7 @@ test('event failure or post-commit signing failure is propagated without a secon
 test('mismatched committed Session or credentials attached to rejection fail closed', async () => {
   for (const mode of ['wrongSession', 'rejectedWithSession', 'missingEvent']) {
     const original = fixture();
-    original.options.sessions.withCreation = async () => ({
+    original.options.sessions.withAuthenticationCreation = async () => ({
       value:
         mode === 'rejectedWithSession'
           ? { kind: 'rejected', code: 'OTP_INVALID' }
