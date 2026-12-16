@@ -527,3 +527,7 @@ The [common revocation primitive](../docs/SESSION_REVOCATION.md) joins an alread
 ## 06F.1 — OTP request/resend admission (unmounted)
 
 [OTP_REQUESTS.md](../docs/OTP_REQUESTS.md) documents implemented otp-request.service.ts/otp-request.http.ts: independent trusted-IP admission followed by unchanged OtpEmailService orchestration, strict browser-auth/JSON contracts and exact ChallengeDTO responses. Only private test harnesses mount request/resend; main routes, User model, legacy authentication and frontend remain unchanged. Current provider burst one and all budgets are preserved. No real email, implicit resend/refund, queue/worker or 06F.2 verification/User/Session composition is included.
+
+## 06F.2 Step 1 — Identity preparation and registration fence (unmounted)
+
+[OTP_IDENTITIES.md](../docs/OTP_IDENTITIES.md) documents implemented narrow identity resolution, attempt-bound injected provisioning and the internal Institution registrationMutationVersion fence. SessionService still determines first registration and invokes provisioning after same-snapshot absence; no production insert adapter or second User model exists. Tests use explicit native synthetic P5 fixtures and real unique indexes/transactions. Existing logins do not write the Institution fence. The current User/password model and main routes remain unchanged; verification orchestration, issuance extensions and Security dispatch are later separately approved steps.

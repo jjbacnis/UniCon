@@ -13,6 +13,7 @@ interface InstitutionFields {
   slug: string;
   emailDomains: string[];
   registrationEnabled: boolean;
+  registrationMutationVersion?: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -24,6 +25,14 @@ const institutionSchema = new mongoose.Schema<InstitutionFields>(
     slug: { type: String, required: true },
     emailDomains: { type: [String], required: true, default: undefined },
     registrationEnabled: { type: Boolean, required: true },
+    registrationMutationVersion: {
+      type: Number,
+      default: 0,
+      select: false,
+      min: 0,
+      max: Number.MAX_SAFE_INTEGER - 1,
+      validate: Number.isSafeInteger,
+    },
   },
   {
     collection: 'institutions',

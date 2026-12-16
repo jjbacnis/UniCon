@@ -9,6 +9,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { randomInt } from 'node:crypto';
 import { z } from 'zod';
 import { ApplicationError } from '../errors';
+import { withTransactionAttempt } from './transaction-attempt';
 import {
   RateLimitStorageError,
   transient,
@@ -42,7 +43,7 @@ export function createTransactionCoordinator(options: {
             writeConcern: { w: 'majority' },
             maxCommitTimeMS: settings.maxTimeMs,
           });
-          const value = await work(session);
+          const value = await withTransactionAttempt(session, () => work(session));
           if (!session.inTransaction()) throw new ApplicationError('AUTHENTICATION_UNAVAILABLE');
           commitStarted = true;
           for (let commitAttempt = 0; ; commitAttempt += 1) {
