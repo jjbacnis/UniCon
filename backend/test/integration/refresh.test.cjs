@@ -781,18 +781,28 @@ test('default burst two charges conflict admission; exhausted Session policy nei
   assert.equal(await events().countDocuments(), 1);
 });
 
-test('many rotations keep one constant-size Session and no token history while an old retained-key credential still proves reuse', async () => {
+test('2,000 sequential rotations keep one constant-size Session and no token history while an old retained-key credential still proves reuse', async () => {
   await reset();
   const fixture = await pair();
   const refresh = service();
+  const original = await load(fixture);
+  let storedBytes;
   let raw = fixture.token;
-  for (let generation = 1; generation <= 100; generation++) {
+  for (let generation = 1; generation <= 2000; generation++) {
     clock += 10000;
     raw = (await refresh.refresh(raw, ip)).refreshToken;
     const row = await load(fixture);
     assert.equal(row.currentGeneration, generation);
     assert.equal(row.recentConsumptions.length, 1);
+    const size = mongoose.mongo.BSON.calculateObjectSize(row);
+    storedBytes ??= size;
+    assert.equal(size, storedBytes);
     assert.equal(parseRefreshCredential(raw).generation, generation);
+    assert.ok(row.recentConsumptions.length <= settings.policies.sessions.graceRingCapacity);
+    assert.deepEqual(fieldInvariant(row), fieldInvariant(original));
+    const persisted = JSON.stringify(row);
+    assert.ok(!persisted.includes(raw));
+    assert.ok(!persisted.includes(raw.split('.')[5]));
   }
   assert.equal(await sessions().countDocuments(), 1);
   assert.equal(await events().countDocuments(), 0);

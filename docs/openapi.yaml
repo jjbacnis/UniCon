@@ -241,8 +241,8 @@
       "tags":
         - "Authentication"
       "x-implementation-status": "implemented-mounted"
-      "summary": "verifyCode (implemented adapter, not mounted)"
-      "description": "Unmounted adapter; public activation remains 06G.1. Strict empty params/query, six-digit code and canonical challenge ID. Exact trusted Origin and X-UniCon-Client: web before bounded JSON parsing and trusted-IP admission. Credentials only after confirmed commit and complete current-state issuance; exact AccessResponse is validated before setting the effective-deadline HttpOnly refresh cookie. Error paths never set or clear cookies. Existing-account Security email is best effort only after verification settles with a confirmed event ID AND response finish/close, once-only under process-local in-flight cap four. Neither provider latency nor failure delays or changes authentication. Closed responses receive no credentials; committed state may remain after failed issuance/lost response. No automatic replay, eviction or delivery guarantee."
+      "summary": "verifyCode"
+      "description": "Mounted in 06G.1 Step 2B. Strict empty params/query, six-digit code and canonical challenge ID. Exact trusted Origin and X-UniCon-Client: web before bounded JSON parsing and trusted-IP admission. Credentials only after confirmed commit and complete current-state issuance; exact AccessResponse is validated before setting the effective-deadline HttpOnly refresh cookie. Error paths never set or clear cookies. Existing-account Security email is best effort only after verification settles with a confirmed event ID AND response finish/close, once-only under process-local in-flight cap four. Neither provider latency nor failure delays or changes authentication. Closed responses receive no credentials; committed state may remain after failed issuance/lost response. No automatic replay, eviction or delivery guarantee."
       "parameters":
         - "$ref": "#/components/parameters/Origin"
         - "$ref": "#/components/parameters/Client"
@@ -275,6 +275,8 @@
           "$ref": "#/components/responses/Error409"
         "410":
           "$ref": "#/components/responses/Error410"
+        "413":
+          "$ref": "#/components/responses/Error413"
         "415":
           "$ref": "#/components/responses/Error415"
         "429":
@@ -295,7 +297,7 @@
       "tags":
         - "Authentication"
       "x-implementation-status": "implemented-mounted"
-      "summary": "refresh (implemented adapter, not mounted)"
+      "summary": "refresh"
       "description": "Strict empty params/query. Required exact trusted Origin and X-UniCon-Client: web. Body MUST be absent, including JSON {}, unsupported-media payloads and transfer framing. Hardened C, same Session; 409 REFRESH_CONFLICT issues no credentials and MUST NOT set or clear cookie. Duplicate cookies select no credential. The existing service owns syntax, independent IP admission, MAC-before-target lookup, transactional Session limits and complete issuance. Success validates exact AccessResponse before setting the successor cookie with the effective Session deadline; onboarding never extends. Every error leaves cookies untouched. Closed responses receive no credentials; committed rotation may remain after failed issuance or lost response, without recovery/reissue. Unknown credential never revokes a Session. Existing compromise-event persistence and awaited best-effort delivery remain unchanged."
       "parameters":
         - "$ref": "#/components/parameters/Origin"
@@ -348,6 +350,7 @@
         - "$ref": "#/components/parameters/Origin"
         - "$ref": "#/components/parameters/Client"
       "security":
+        - {}
         - "refreshCookie": []
       "responses":
         "204":
@@ -412,7 +415,7 @@
         - "Users"
       "x-implementation-status": "implemented-mounted"
       "summary": "getSelf"
-      "description": "Bearer current User/Session required; no nonempty query. Onboarding may read self/list and rename/revoke self only; full scope and managementAllowedAt eligibility are required for other-session management. Unknown/foreign IDs both SESSION_NOT_FOUND. Current-session cookie clearing also observes browser Origin/header policy."
+      "description": "Onboarding/full Bearer with current User/Session required; physically absent body and empty query/params. Returns the explicit lean self-account DTO and validated Institution summary; no admin role or internal facts. Reads neither refresh cookies nor other Session targets. Missing account, malformed persisted facts or unavailable storage fail closed."
       "security":
         - "accessBearer": []
       "responses":
@@ -521,6 +524,10 @@
           "$ref": "#/components/responses/Error404"
         "409":
           "$ref": "#/components/responses/Error409"
+        "413":
+          "$ref": "#/components/responses/Error413"
+        "415":
+          "$ref": "#/components/responses/Error415"
         "500":
           "$ref": "#/components/responses/Error500"
         "503":
@@ -1100,6 +1107,26 @@
                   "code":
                     "enum":
                       - "OTP_EXPIRED"
+    "Error413":
+      "description": "Safe 413 catalog error; no raw credentials or provider details."
+      "headers":
+        "X-Request-ID":
+          "schema":
+            "type": "string"
+            "format": "uuid"
+        "Cache-Control":
+          "schema":
+            "type": "string"
+            "const": "private, no-store"
+      "content":
+        "application/json":
+          "schema":
+            "allOf":
+              - "$ref": "#/components/schemas/Error"
+              - "properties":
+                  "code":
+                    "enum":
+                      - "PAYLOAD_TOO_LARGE"
     "Error415":
       "description": "Safe 415 catalog error; no raw credentials or provider details."
       "headers":

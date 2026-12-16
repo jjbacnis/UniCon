@@ -16,6 +16,7 @@ const {
 const { parseAuthenticationSettings } = require('../dist/config/authentication');
 const { authenticationEnvironment } = require('./support/authentication-config.cjs');
 const { dispatch } = require('./support/http.cjs');
+const { assertResponse } = require('./support/openapi.cjs');
 const { createBrowserCors } = require('../dist/middleware/browser-security');
 const { errorHandler } = require('../dist/middleware/error-handler');
 const { requestContext } = require('../dist/middleware/request-context');
@@ -89,14 +90,17 @@ function harness(service, sendSecurityEvent = async () => ({ status: 'accepted' 
   app.use(errorHandler);
   return app;
 }
-const post = (app, options = {}) =>
-  dispatch(app, {
+const post = async (app, options = {}) => {
+  const reply = await dispatch(app, {
     method: 'POST',
     url: '/api/auth/verify-code',
     headers: browser,
     body: JSON.stringify(input),
     ...options,
   });
+  assertResponse('POST', '/api/auth/verify-code', reply);
+  return reply;
+};
 
 test('dispatch requires both conditions in either order, deduplicates finish/close and removes only owned listeners', async () => {
   for (const order of ['verificationFirst', 'responseFirst', 'alreadyClosed']) {

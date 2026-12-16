@@ -9,6 +9,7 @@ const mongoose = require('mongoose');
 const { useTestDatabase } = require('../support/database.cjs');
 const { applicationSettings } = require('../support/authentication-config.cjs');
 const { dispatch } = require('../support/http.cjs');
+const { document, assertResponse } = require('../support/openapi.cjs');
 const createApplication = require('../../dist/config/express');
 const { applyAuthenticationIndexes } = require('../../dist/operator/auth-indexes');
 const {
@@ -27,8 +28,8 @@ const db = () => mongoose.connection.db;
 const browser = { origin: 'http://localhost:5173', 'x-unicon-client': 'web' };
 let institution;
 const collection = (name) => db().collection(name);
-const call = (url, { body, token, cookie, method = 'POST' } = {}) =>
-  dispatch(app, {
+const call = async (url, { body, token, cookie, method = 'POST' } = {}) => {
+  const reply = await dispatch(app, {
     url,
     method,
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -38,6 +39,10 @@ const call = (url, { body, token, cookie, method = 'POST' } = {}) =>
       ...(cookie ? { cookie } : {}),
     },
   });
+  const path = url.replace(/\/sessions\/[a-f0-9]{24}$/, '/sessions/{id}');
+  if (document.paths[path]?.[method.toLowerCase()]) assertResponse(method, path, reply);
+  return reply;
+};
 async function reset() {
   for (const { name } of authenticationStorageInventory) await collection(name).deleteMany({});
   institution = await createInstitution({
