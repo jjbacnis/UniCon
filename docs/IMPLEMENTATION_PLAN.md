@@ -991,6 +991,10 @@ The runtime cutover is present in current HEAD f24d4f1; this continuation comple
 
 Local verification: 353/353 network-blocked unit tests and 268/268 guarded isolated replica-set scenarios; backend clean build/lint/format/typecheck; frontend formatting/build. Plain frontend lint detects 109 errors in the pre-existing untracked generated dist-demo directory; lint passes with only that directory excluded using npm run lint -- --ignore-pattern 'dist-demo/**'. The directory is preserved and frontend source/config/dependencies/lockfile are unchanged. Missing local frontend packages were restored with npm ci from the existing lockfile; the build retains the known large-chunk advisory. git diff --check passes. Startup/readiness is checked with isolated stubs; no actual operator apply, development/production provisioning, real email or deployment. No remote CI result is claimed for this continuation. Owner review precedes 06G.1.1/06G.2/P6/frontend work; no commit/push performed here.
 
+#### Step 2B final acceptance
+
+Owner finally accepted Step 2B at 75251b75caa212503009832c93c314d26acb6727 (75251b7), with all three jobs successful in [CI run 49775963590](https://github.com/jjbacnis/UniCon/actions/runs/49775963590). The preceding local baseline is 353/353 unit tests and 268/268 guarded integration scenarios. This records owner-provided remote acceptance; 06G.1.1 has its own evidence below and no remote acceptance is inferred for it.
+
 ### 06G.1.1 - Guarded User-ID administrator promotion command
 
 - Objective: complete approved operator tooling without an admin registration/provisioning endpoint.
@@ -1006,6 +1010,14 @@ Local verification: 353/353 network-blocked unit tests and 268/268 guarded isola
 - Security: narrow per-environment grants, User fence for eligibility and bounded commit-outcome handling; unknown acknowledgment is not reported as definite success.
 - Commit scope: `feat(operator): grant administrator permissions by guarded user ID`.
 - DoD: shared baseline plus guarded eligibility/idempotence/authorization proof and no live operator writes during automated checks.
+
+#### 06G.1.1 implementation checkpoint
+
+Implemented users:grant-admin with strict canonical User-ID flags, offline plan/no I/O and unchanged independent environment/database/target/apply/production guards. The narrow Users service reads persisted facts after the existing User fence without hydration/defaults/coercion: active, normalized email, ObjectId institutionId, strict boolean admin and 0 ≤ emailVerifiedAt ≤ onboardingCompletedAt ≤ DB observedAt. Real promotion changes admin and DB-timed updatedAt only, apart from the shared fence; eligible admin:true is noop preserving every business field/timestamp. Business denial aborts the complete transaction including fence writes. Missing Users deny; malformed fences and AUTHENTICATION_UNAVAILABLE remain storage uncertainty, never eligibility denial.
+
+The operator adapter uses the shared bounded snapshot/majority transaction coordinator directly. Unknown commit retries only commit, never business work. Only confirmed promotion/noop exposes an affectedId matching the requested canonical ID. Existing connect6s/apply20s/close5s/watchdog35s, cleanup and redacted audit rules remain. No aggregate readiness/DDL, RateLimitService dependency, credential/Session/OTP/event/email mutation, User creation or HTTP/OpenAPI endpoint. First live promotion still requires ordinary P6 onboarding and a separately authorized invocation.
+
+Local verification: 359/359 network-blocked unit tests and 274/274 full guarded replica-set integration scenarios pass. Six new unit scenarios cover strict CLI/target/production guards, offline no-I/O, matching-ID audit, denial versus unavailable/unknown-commit outcomes, unchanged deadlines/cleanup and real CLI plan/apply/hard-timeout/import isolation with mocked connector. Six new native integration scenarios cover concurrent exactly-one promotion/noop convergence, complete denial rollback, malformed fence failures, caller rollback, forced stale-snapshot suspension retry and current-role authorization with an existing Access JWT while onboarding/owner-only gates remain enforced. Backend lint, scoped format-check, typecheck, clean build, frontend build and git diff --check pass; frontend retains its existing large-chunk advisory. Startup/import regression tests pass in the full unit suite; no actual application startup against a development/production DB was performed. No remote CI acceptance is claimed for this uncommitted stage. No actual operator target/promotion, real email, deployment, commit/push or 06G.2 work. Frontend source, root CI, dependencies and lockfiles remain unchanged; backend package formatting lists include the new files only. Suggested commit: feat(operator): grant administrator permissions by guarded user ID.
 
 ### 06G.2 - P5 acceptance and local load characterization
 

@@ -1,6 +1,6 @@
 # UniCon guarded operator runbook
 
-Status: 06B.1.1 implements `institutions:create`; 06G.1 Step 2A adds `auth:indexes`. This document describes explicit future operator invocation; implementation/tests do not authorize actual development/production provisioning. No Admin HTTP endpoint, startup seed, user registration shortcut or automatic first-user admin exists. `users:grant-admin` remains 06G.1.1 and is rejected by the current runner.
+Status: 06B.1.1 implements `institutions:create`; 06G.1 Step 2A adds `auth:indexes`. This document describes explicit future operator invocation; implementation/tests do not authorize actual development/production provisioning. No Admin HTTP endpoint, startup seed, user registration shortcut or automatic first-user admin exists. `users:grant-admin` is implemented by 06G.1.1 for existing eligible Users only; actual promotion remains separately authorized and waits for ordinary P6 onboarding.
 
 ## Scope and prerequisites
 
@@ -78,7 +78,7 @@ Budgets: input read 3 seconds, connection 6 seconds, apply 20 seconds, close 5 s
 
 Database-free tests cover guards, regular-file/size/encoding checks, redaction, lifecycle/deadlines, import isolation and the real CLI entrypoint with a mocked connector/apply. Fake production configurations are never connected. Integration tests exercise the real apply/index/idempotence code inside the unchanged run-owned Docker connection/ownership/cleanup infrastructure, with synthetic .invalid domains. They do not relax the CLI's unicon_test mapping to accept arbitrary test database names, reuse production settings or run actual development/production provisioning. This separates real database invariants from mocked process/connection wiring; actual target provisioning remains a separate controlled operator task.
 
-Historical 06B.1.1 scope: that iteration left legacy authentication and the User model unchanged. Step 2B subsequently cuts over backend authentication; administrator promotion remains deferred. No real email or deployment is performed.
+Historical 06B.1.1 scope: that iteration left legacy authentication and the User model unchanged. Step 2B subsequently cuts over backend authentication; administrator promotion is implemented by the separate 06G.1.1 command below. No real email or deployment is performed.
 
 ## auth:indexes — guarded authentication storage preparation
 
@@ -113,4 +113,43 @@ Audit identifies auth:indexes in normal, failure and hard-timeout paths; it has 
 
 Budgets: connect 6 seconds, apply 60 seconds, close 5 seconds, hard watchdog 75 seconds with the existing exit fallback. Individual structural operations are bounded; build-aware metadata commands use a 5-second client operation timeout. These limits do not prove MongoDB canceled an in-flight DDL after timeout/process exit. Only the invocation's own connection can be closed; no background scanner/retry/repair is introduced.
 
-Step 2B now calls the aggregate read-only verifier after the guarded connection and before listen. Every runtime model/connection disables implicit collection/index creation. A missing or incompatible structure prevents startup; the server does not repair or provision it. Tests use mocked real CLI lifecycle plus the existing isolated Docker ownership guards for native structural apply; they never relax production/CLI target mapping or execute actual target apply. users:grant-admin remains separately scoped 06G.1.1.
+Step 2B now calls the aggregate read-only verifier after the guarded connection and before listen. Every runtime model/connection disables implicit collection/index creation. A missing or incompatible structure prevents startup; the server does not repair or provision it. Tests use mocked real CLI lifecycle plus the existing isolated Docker ownership guards for native structural apply; they never relax production/CLI target mapping or execute actual target apply. users:grant-admin is the separate 06G.1.1 command below.
+
+
+## users:grant-admin — guarded existing User promotion
+
+06G.1.1 adds this command without an HTTP/OpenAPI endpoint. Prerequisite checkpoint: the owner accepted Step 2B at 75251b7 and reports all three jobs successful in [CI run 49775963590](https://github.com/jjbacnis/UniCon/actions/runs/49775963590). This implementation does not authorize any actual operator invocation. The first live promotion must follow ordinary OTP verification and P6 onboarding, then a separately authorized invocation by stable User ID. No profile-completion shortcut, first-user heuristic or privileged credentials exist.
+
+From backend after building:
+
+```sh
+node dist/operator/run.js users:grant-admin \
+  --user-id '<existing-24-hex-user-id>' \
+  --environment development \
+  --expect-database unicon_dev \
+  --expect-target '<independently-reviewed-sha256-pin>'
+```
+
+The placeholders are deliberately invalid. User ID must be exactly 24 hexadecimal characters; uppercase hexadecimal is canonicalized to lowercase without coercing other input. Unknown/repeated flags, extra positionals, missing values and --input-file are rejected. Default plan validates only syntax, configuration, independent registry/pin and environment/database consistency. It performs no file read, connection, readiness check or User lookup and makes no eligibility claim. Explicit --apply enables the operation; production requires the same --allow-production and exact --confirm-target pin as the existing commands. Auth/provider secrets are unnecessary.
+
+Provision scoped per-environment credentials separately: the command needs find/update on users and support for snapshot/majority transactions, with no insert/delete, DDL, unrelated collection access or privilege-grant capability. Runtime code never assigns database roles. Existing auth:indexes preparation is a separate task; this command never creates, verifies or repairs aggregate authentication storage. It uses the existing transaction coordinator directly, without limiter reservations, email/Session readiness or authentication issuance.
+
+Each transaction acquires the shared User sessionMutationVersion fence, then validates narrow persisted facts with no Mongoose hydration/defaults or coercion: active status, already-normalized email, ObjectId institutionId, strict boolean admin and finite dates satisfying 0 ≤ emailVerifiedAt ≤ onboardingCompletedAt ≤ observedAt. observedAt is sampled from MongoDB after the fence. Profile text is not used as a substitute for the completed-onboarding timestamp; Institution registrationEnabled is not a promotion gate.
+
+| Outcome | Audit code / exit | Meaning |
+| --- | --- | --- |
+| planned | OPERATOR_PLAN_VALID / 0 | Offline validation only; no live eligibility claim |
+| promoted | USER_ADMIN_PROMOTED / 0 | Confirmed transaction changed admin:false to true and updatedAt to DB-authority observedAt |
+| noop | USER_ADMIN_UNCHANGED / 0 | Eligible admin:true; only the internal User fence may change, every other field/timestamp is preserved |
+| denied | USER_ADMIN_DENIED / 4 | Missing/ineligible/malformed identity facts; transaction abort preserves every field, including fence version |
+| uncertain | OPERATOR_UNCERTAIN / 75 | Storage/integrity/apply deadline or unresolved commit; never a claim of eligibility denial, success or rollback |
+
+Malformed fence/version or unavailable/invalid DB time is a storage/integrity failure, not a business denial. The current shared coordinator bounds transaction retries and retries unknown commit only on the same transaction; it never reruns business work to resolve ambiguous commit. Confirmed promotion/noop alone carries affectedId, which must exactly match the canonical requested User ID. If outcome is uncertain, inspect the independently pinned target and explicitly rerun the same reviewed User ID when authorized; an eligible already-admin User converges to noop. This does not prove which invocation originally changed the role.
+
+Audit uses the existing allowlist: operationId, command, validated environment/targetFingerprint, status, fixed code and confirmed affectedId. No email, profile, URI, supplied input, raw errors or credentials are printed. Stdout capture remains operator-owned rather than a database audit ledger. Cleanup failure preserves confirmed promoted/noop/denied status and confirmed affectedId where present, reports OPERATOR_CLEANUP_FAILED/exit 1, and never overrides exit 75 uncertainty. Process crash or lost acknowledgment does not prove rollback.
+
+Budgets remain connect 6s, apply 20s, close 5s, watchdog 35s; finite existing driver timeouts remain unchanged. Only the invocation-owned connection is closed. The apply deadline is not proof that MongoDB canceled an in-flight operation. No automatic whole-operation retry, extra readiness dependency or new retry architecture is introduced.
+
+Promotion changes no Session, credential epoch, OTP, limiter, Security event or delivery ledger. Existing valid full-scope Access JWTs gain permissions on the next request through current DB role facts, without token reissuance. Admin never bypasses full-scope/onboarding or owner-only Event policies. Removal/general role CRUD, User creation, recovery and Admin Panel/API remain outside this command.
+
+Verification uses synthetic completed Users and the unchanged run-owned Docker guards for actual database invariants; real CLI lifecycle uses a mocked connector. Production configurations are guard fixtures only and never connected. No actual promotion or real email is part of automated checks.

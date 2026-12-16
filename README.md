@@ -10,6 +10,8 @@ UniCon is evolving into a student social network connecting colleges and univers
 
 06G.1 Step 2B implements the coordinated backend cutover: institutional OTP request/resend/verification, Access JWT/current User+Session authorization, hardened-C refresh, cleanup logout and Session management are mounted. The real password-free Users model provisions in the caller-owned transaction; initial timestamps equal authoritative email proof time. Password routes/claims/methods, qrToken model/default/index declaration and bcrypt are removed without database migration or physical index deletion. Startup performs read-only aggregate storage verification before listening, with implicit model/connection DDL disabled. Explicit guarded storage preparation and Institution provisioning remain separate operator actions and have NOT been performed here.
 
+06G.1.1 implements guarded users:grant-admin for existing active, email-verified, onboarded Users, using the shared User fence and direct transaction coordinator. Offline plan is the default; actual promotion requires separate authorization and ordinary P6 onboarding. No credentials, Sessions or HTTP endpoint are created. Step 2B was owner-accepted at 75251b7 with all three jobs green in [CI run 49775963590](https://github.com/jjbacnis/UniCon/actions/runs/49775963590). 06G.2 remains separate; no P5 closure is claimed here.
+
 P6 completion/profile APIs, P7 frontend authentication, P13 Sessions UI/in-app notifications and P14 production acceptance remain deferred. The existing frontend builds but its password login flow cannot authenticate against this backend. No temporary UI/bypass or public-production readiness is claimed. Earlier checkpoints below describe historical states; this checkpoint supersedes their unmounted/password descriptions.
 
 Session 06 architecture planning was completed on `chore/project-setup`, based on completed P4 commit `b78c09101816cab5a101f8734df5e3c4cec4042d`. [Remote CI acceptance](https://github.com/jjbacnis/UniCon/actions/runs/49045805392) succeeded for backend, frontend and isolated integration (owner-reported totals: 219/219 backend tests, 4/4 integration scenarios; job success independently checked). Planning approval added no application functionality; the implementation checkpoints below record subsequent coding. Backend application TypeScript/CommonJS, validated configuration, feature modules/security/DTO boundaries and P4 tooling/tests/CI are implemented; backend tests/frontend remain JavaScript.
@@ -48,7 +50,7 @@ Internal Institution schema/unique indexes, strict validation, exact domain look
 
 ## 06B.1.1 implementation checkpoint
 
-An explicit Institution operator command is implemented: offline plan by default, guarded --apply with independent target pins, index verification, idempotent create/noop/conflict and safe audit outcomes. No Institution HTTP API or actual provisioning. User/admin promotion remains deferred; legacy authentication is retained. See [operator runbook](docs/OPERATOR_RUNBOOK.md).
+An explicit Institution operator command is implemented: offline plan by default, guarded --apply with independent target pins, index verification, idempotent create/noop/conflict and safe audit outcomes. No Institution HTTP API or actual provisioning. That historical checkpoint deferred User/admin promotion and retained legacy authentication; Step 2B replaces legacy authentication and 06G.1.1 now implements the separate promotion command. See [operator runbook](docs/OPERATOR_RUNBOOK.md).
 
 ## 06B.2 implementation checkpoint
 

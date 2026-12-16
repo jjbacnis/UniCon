@@ -20,12 +20,17 @@ import {
 import { verifyTargetRegistry } from './operator-target';
 import { OperatorError } from './operator-error';
 import { applyAuthenticationIndexes, type AuthenticationIndexesOutcome } from './auth-indexes';
+import { applyUserAdministratorPromotion, type AdminPromotionOutcome } from './users-grant-admin';
 
 interface OperatorDependencies {
   readInput(path: string): Promise<unknown>;
   connect(settings: DatabaseSettings): Promise<void>;
   apply(input: CreateInstitutionInput): Promise<InstitutionApplyOutcome>;
   close(): Promise<void>;
+  grantAdmin?(
+    userId: string,
+    environment: DatabaseSettings['NODE_ENV'],
+  ): Promise<AdminPromotionOutcome>;
   applyIndexes?(): Promise<AuthenticationIndexesOutcome>;
 }
 type AuditCode =
@@ -38,15 +43,26 @@ type AuditCode =
   | 'INSTITUTION_CREATED'
   | 'INSTITUTION_UNCHANGED'
   | 'INSTITUTION_CONFLICT'
+  | 'USER_ADMIN_PROMOTED'
+  | 'USER_ADMIN_UNCHANGED'
+  | 'USER_ADMIN_DENIED'
   | 'AUTH_INDEXES_READY'
   | 'AUTH_INDEXES_CONFLICT';
 interface OperatorAudit {
   operationId: string;
-  command: 'institutions:create' | 'auth:indexes' | 'operator';
+  command: 'institutions:create' | 'auth:indexes' | 'users:grant-admin' | 'operator';
   environment?: DatabaseSettings['NODE_ENV'];
   targetFingerprint?: string;
   affectedId?: string;
-  status: 'planned' | 'created' | 'noop' | 'ready' | 'denied' | 'conflict' | 'uncertain';
+  status:
+    | 'planned'
+    | 'promoted'
+    | 'created'
+    | 'noop'
+    | 'ready'
+    | 'denied'
+    | 'conflict'
+    | 'uncertain';
   code: AuditCode;
 }
 export interface OperatorReport {
@@ -78,6 +94,8 @@ function createOperatorDependencies(): OperatorDependencies {
         throw new Error('Operator target mismatch');
     },
     apply: applyInstitutionCreation,
+    grantAdmin: (userId, environment) =>
+      applyUserAdministratorPromotion(mongoose.connection, userId, environment),
     applyIndexes: () => applyAuthenticationIndexes(mongoose.connection),
     async close() {
       if (ownsConnection) await mongoose.connection.close(true);
@@ -157,7 +175,26 @@ export async function runOperator(
       connectionAttempted = true;
       await bounded(io.connect(settings), 6000);
       mutationAttempted = true;
-      if (flags.command === 'auth:indexes') {
+      if (flags.command === 'users:grant-admin') {
+        if (!io.grantAdmin) throw new Error('Promotion unavailable');
+        const outcome = await bounded(io.grantAdmin(flags['user-id'], settings.NODE_ENV), 20000);
+        if (outcome.status === 'denied') {
+          audit.status = 'denied';
+          audit.code = 'USER_ADMIN_DENIED';
+          exitCode = 4;
+        } else {
+          if (
+            (outcome.status !== 'promoted' && outcome.status !== 'noop') ||
+            outcome.affectedId !== flags['user-id']
+          )
+            throw new Error('Invalid promotion result');
+          audit.status = outcome.status;
+          audit.affectedId = outcome.affectedId;
+          audit.code =
+            outcome.status === 'promoted' ? 'USER_ADMIN_PROMOTED' : 'USER_ADMIN_UNCHANGED';
+          exitCode = 0;
+        }
+      } else if (flags.command === 'auth:indexes') {
         if (!io.applyIndexes) throw new Error('Index preparation unavailable');
         const outcome = await bounded(io.applyIndexes(), 60000);
         if (outcome.status !== 'ready' && outcome.status !== 'conflict')

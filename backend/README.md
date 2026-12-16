@@ -6,6 +6,8 @@ CommonJS Express API backed by MongoDB/Mongoose. Sessions 02A-02E complete the i
 
 06G.1 Step 2B implements the coordinated backend cutover: institutional OTP request/resend/verification, Access JWT/current User+Session authorization, hardened-C refresh, cleanup logout and Session management are mounted. The real password-free Users model provisions in the caller-owned transaction; initial timestamps equal authoritative email proof time. Password routes/claims/methods, qrToken model/default/index declaration and bcrypt are removed without database migration or physical index deletion. Startup performs read-only aggregate storage verification before listening, with implicit model/connection DDL disabled. Explicit guarded storage preparation and Institution provisioning remain separate operator actions and have NOT been performed here.
 
+06G.1.1 implements guarded users:grant-admin for existing active, email-verified, onboarded Users, using the shared User fence and direct transaction coordinator. Offline plan is the default; actual promotion requires separate authorization and ordinary P6 onboarding. No credentials, Sessions or HTTP endpoint are created. Step 2B was owner-accepted at 75251b7 with all three jobs green in [CI run 49775963590](https://github.com/jjbacnis/UniCon/actions/runs/49775963590). 06G.2 remains separate; no P5 closure is claimed here.
+
 P6 completion/profile APIs, P7 frontend authentication, P13 Sessions UI/in-app notifications and P14 production acceptance remain deferred. The existing frontend builds but its password login flow cannot authenticate against this backend. No temporary UI/bypass or public-production readiness is claimed. Earlier checkpoints below describe historical states; this checkpoint supersedes their unmounted/password descriptions.
 
 See [cutover contract](../docs/AUTH_CUTOVER.md), [operator runbook](../docs/OPERATOR_RUNBOOK.md) and [OpenAPI](../docs/openapi.yaml). Historical checkpoints retain their original evidence; Step 2A/84ac416 is accepted with owner-reported all-green [CI run 49746836510](https://github.com/jjbacnis/UniCon/actions/runs/49746836510). No CI result is claimed for these uncommitted follow-up changes.
@@ -26,7 +28,7 @@ Build then invoke node dist/operator/run.js institutions:create explicitly; defa
 
 Apply explicitly establishes/verifies unique indexes, then creates or returns identical noop (domains compared as a set); conflicting fields/domain ownership return conflict without modifying existing Institutions. Unexpected apply/acknowledgment failures are uncertain, never a success or rollback claim. Deadline/cleanup failure after an acknowledged creation retains that known created status. Audit omits URI/host/credentials/input/name/domain/path/raw errors and must be captured externally; stdout is not a DB ledger. Only an owned connection is closed.
 
-No command was executed against development/production during implementation; tests use synthetic owned Docker data or mocked CLI I/O. No automatic startup provisioning, Institution HTTP API, User/admin promotion, User model/legacy-auth change, new dependency or migration. The command is an available tool, not authorization to provision Centennial. Future operator apply must be independently authorized and reviewed; 06G.1.1 owns admin promotion.
+No command was executed against development/production during implementation; tests use synthetic owned Docker data or mocked CLI I/O. The historical 06B.1.1 iteration added no automatic startup provisioning, Institution HTTP API, User/admin promotion, User model/legacy-auth change, new dependency or migration. The command is an available tool, not authorization to provision Centennial. Future operator apply must be independently authorized and reviewed; 06G.1.1 now implements the separate admin promotion command.
 
 ## 06B.1 - Implemented internal Institution identity primitives
 
@@ -98,7 +100,7 @@ OpenAPI 3.1 describes future P5 paths with x-implementation-status:planned and e
 - src/modules/users/: immutable identity model, real-model transactional provisioning, lean projected Self/Admin DTOs and read-only current HTTP routes. Native Session fences never update profile updatedAt.
 - src/modules/sessions/: shared creation/issuance, current-state authorization, hardened-C rotation, revocation/list/rename. No historical refresh-token collection.
 - src/shared/: existing transactions/DB time, persistent limits, Email Adapter/ledger and durable Security event primitives.
-- src/operator/: guarded explicit storage preparation and Institution creation; administrator promotion is deferred to 06G.1.1.
+- src/operator/: guarded explicit storage preparation, Institution creation and existing User-ID administrator promotion; see the operator runbook for offline plan/apply and eligibility contracts.
 - src/modules/events/ and event-history/: existing business/DTO/owner/admin policies; runtime implicit collection/index creation disabled.
 
 ## Installation and running
@@ -479,3 +481,12 @@ The [common revocation primitive](../docs/SESSION_REVOCATION.md) joins an alread
 ## 06G.1 Step 2A — guarded structural readiness
 
 [Operator runbook](../docs/OPERATOR_RUNBOOK.md#authindexes--guarded-authentication-storage-preparation) documents the implemented auth:indexes command: offline plan, explicit target-guarded apply, complete read-only preflight, compatible-only additions and final build-aware verification. [AUTH_CUTOVER.md](../docs/AUTH_CUTOVER.md) covers the fixed ten collections, Event/EventHistory names, email alias/legacy qr index handling, incompatible unique/TTL/default-collation rejection and read-only aggregate readiness. No real operator apply is authorized by building/testing. Current startup, User model and legacy routes are unchanged; no new environment variable/dependency is needed. Readiness is implemented but not connected to startup until separately approved 2B.
+
+
+## 06G.1.1 — Guarded User-ID administrator promotion
+
+Use node dist/operator/run.js users:grant-admin --user-id <24-hex-id> with the existing environment/database/independently reviewed target flags. Default plan is offline; --apply and production confirmations retain the existing guards. See [Operator runbook](../docs/OPERATOR_RUNBOOK.md#usersgrant-admin--guarded-existing-user-promotion) for scoped grants and invocation/outcome details. No new authentication/provider secret or dependency is required.
+
+The narrow Users service uses native persisted facts after the common User fence, with no hydration defaults/coercion: active status, normalized email, ObjectId institutionId, strict boolean admin and ordered verified/completed dates bounded by MongoDB observedAt. Promotion sets admin:true and updatedAt to that DB sample; eligible already-admin noop preserves every business field/timestamp. Business denial aborts the fence; unavailable storage/clock/fence/commit remains uncertainty. The adapter uses the shared transaction coordinator directly, without RateLimitService/readiness/DDL. Only confirmed promotion/noop returns the matching requested affectedId. Existing Sessions/credentials/events/email are unchanged; roles apply on the next current-state-authorized request.
+
+Local evidence: 359/359 network-blocked unit tests and 274/274 guarded isolated replica-set integration scenarios, backend lint/format/typecheck/clean build and frontend build pass (existing Vite large-chunk advisory). Step 2B acceptance is recorded above; this uncommitted stage has no remote CI acceptance yet. No actual operator target/promotion, real mail, deployment or 06G.2 work was performed. Actual first promotion awaits ordinary P6 onboarding and separate invocation authorization.
