@@ -92,7 +92,12 @@ try {
       const welcomeFrame =
         mode === 'page' && width >= 1200
           ? await page.evaluate(() => ({
-              titleTop: document.querySelector('main h1').getBoundingClientRect().top,
+              fieldsCenter: (() => {
+                const bounds = document
+                  .querySelector('.unicon-auth-fields')
+                  .getBoundingClientRect();
+                return bounds.top + bounds.height / 2;
+              })(),
               iconTop: document.querySelector('.unicon-auth-illustration').getBoundingClientRect()
                 .top,
               formWidth: document.querySelector('.unicon-auth-form').getBoundingClientRect().width,
@@ -107,13 +112,22 @@ try {
         true,
       );
       if (welcomeFrame) {
-        await page.waitForFunction(
-          (top) =>
-            Math.abs(document.querySelector('main h1').getBoundingClientRect().top - top) <= 1,
-          welcomeFrame.titleTop,
-        );
+        await page.waitForFunction((center) => {
+          const bounds = document.querySelector('.unicon-auth-fields').getBoundingClientRect();
+          return Math.abs(bounds.top + bounds.height / 2 - center) <= 1;
+        }, welcomeFrame.fieldsCenter);
         const verificationFrame = await page.evaluate(() => ({
           iconTop: document.querySelector('.unicon-auth-illustration').getBoundingClientRect().top,
+          iconCenter: (() => {
+            const bounds = document
+              .querySelector('.unicon-auth-illustration')
+              .getBoundingClientRect();
+            return bounds.top + bounds.height / 2;
+          })(),
+          fieldsCenter: (() => {
+            const bounds = document.querySelector('.unicon-auth-fields').getBoundingClientRect();
+            return bounds.top + bounds.height / 2;
+          })(),
           formWidth: document.querySelector('.unicon-auth-form').getBoundingClientRect().width,
           buttonHeight: document
             .querySelector('.unicon-auth-form .unicon-button--primary')
@@ -122,6 +136,10 @@ try {
           footerTop: document.querySelector('footer').getBoundingClientRect().top,
         }));
         assert.equal(verificationFrame.iconTop, welcomeFrame.iconTop, 'icon position retained');
+        assert.ok(
+          Math.abs(verificationFrame.fieldsCenter - verificationFrame.iconCenter) <= 1,
+          'fields at icon center',
+        );
         assert.equal(verificationFrame.formWidth, welcomeFrame.formWidth, 'shared form width');
         assert.equal(verificationFrame.buttonHeight, 52, 'shared compact primary action');
         assert.ok(verificationFrame.formBottom <= verificationFrame.footerTop, 'OTP clears footer');
@@ -130,6 +148,14 @@ try {
       assert.equal(
         await page.getByRole('link', { name: 'Continue as a guest', exact: true }).count(),
         0,
+      );
+      const resendBounds = await page.getByRole('button', { name: /^Resend in/ }).boundingBox();
+      const changeBounds = await page
+        .getByRole('button', { name: 'Change email', exact: true })
+        .boundingBox();
+      assert.ok(
+        resendBounds && changeBounds && resendBounds.y + resendBounds.height <= changeBounds.y,
+        'secondary actions are stacked',
       );
       await snap(page, `${mode}-verification-${width}`);
       await paste(page, '012345');
@@ -193,6 +219,7 @@ try {
         .getByRole('navigation', { name: 'Demo presentation' })
         .getByRole('link', { name: 'Welcome page' })
         .click();
+      await page.locator('.unicon-auth-fields').waitFor();
       assert.equal(
         await page.getByAltText('Demo session avatar').getAttribute('src'),
         source,
@@ -206,6 +233,22 @@ try {
         true,
         '200 percent text overflow',
       );
+      if (mode === 'page') {
+        const enlarged = await page.evaluate(() => ({
+          headerBottom: document.querySelector('.unicon-auth-flow__header').getBoundingClientRect()
+            .bottom,
+          fieldsTop: document.querySelector('.unicon-auth-fields').getBoundingClientRect().top,
+          fieldsBottom: document.querySelector('.unicon-auth-fields').getBoundingClientRect()
+            .bottom,
+          controlsTop: document.querySelector('.unicon-auth-controls').getBoundingClientRect().top,
+          controlsBottom: document.querySelector('.unicon-auth-controls').getBoundingClientRect()
+            .bottom,
+          footerTop: document.querySelector('footer').getBoundingClientRect().top,
+        }));
+        assert.ok(enlarged.headerBottom <= enlarged.fieldsTop, 'enlarged header clears fields');
+        assert.ok(enlarged.fieldsBottom <= enlarged.controlsTop, 'enlarged fields clear controls');
+        assert.ok(enlarged.controlsBottom <= enlarged.footerTop, 'enlarged controls clear footer');
+      }
       assert.deepEqual(errors, []);
       assert.deepEqual(requests, []);
       assert.equal(await page.evaluate(() => localStorage.length + sessionStorage.length), 0);

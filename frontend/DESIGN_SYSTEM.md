@@ -136,3 +136,9 @@ OTP secondary button review sets Resend and Change email to Medium 500. Verify r
 OTP width clarification widens the cells themselves to 56px desktop / up to 48px mobile, preserving 60px/52px heights. Desktop gap stays 28px; mobile gap becomes 8px so the larger cells fit rather than shrink back to the prior widths. Narrow-screen columns can still shrink.
 
 OTP focus review uses the existing 2px cell border in Primary on pointer/keyboard focus, without an external outline. Invalid cells keep aria-invalid/error feedback; after blur the Error border returns, matching underline-input behavior. Owner manual desktop sizing (52px width, 60px height, 14px gap) is preserved.
+
+## Current auth frame composition
+
+The shared form composition supersedes the earlier measured-Welcome-title anchor and edge-pinned layout. AuthPage now observes only the illustration height. Desktop Welcome/OTP use that height as their frame, with three shared grid rows: header, fields and controls. The outer rows grow equally, placing the fields at the illustration center; header and controls align toward the fields with owner-adjusted 32px gaps, leaving spare space outside the composition. The forms retain real form elements and share parent rows through CSS subgrid. OTP secondary actions are always a column (8px gap). Guest continuation belongs to Email/Setup controls, and remains absent from OTP. Existing cell geometry (52×60px desktop, 14px gap; mobile up to 48×52px, 8px gap), typography, focus and OTP behavior are retained.
+
+Desktop onboarding spans the branding and illustration rows, allowing its frame to extend to the logo level when content needs it. Its content uses the same compact center-oriented grouping. Mobile/tablet/modal remain in natural flow. Minimum-content sizing allows enlarged text, errors and small viewports to grow/scroll rather than clip. No backend/demo-adapter or credential changes.

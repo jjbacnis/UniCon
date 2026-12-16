@@ -4,6 +4,7 @@
  * Authentication presentation shared by page and modal; credentials remain outside UI.
  */
 
+import type { ReactNode } from 'react';
 import { useEffect, useId, useState } from 'react';
 import { Avatar } from '../../components/ui/Avatar';
 import { Button } from '../../components/ui/Button';
@@ -13,10 +14,12 @@ export function SetupProfileForm({
   identity,
   pending,
   onSubmit,
+  guestAction,
 }: {
   identity: VerifiedIdentity;
   pending: boolean;
   onSubmit: (profile: ProfileDraft) => void;
+  guestAction?: ReactNode;
 }) {
   const [firstName, setFirstName] = useState(identity.firstName ?? '');
   const [lastName, setLastName] = useState(identity.lastName ?? '');
@@ -43,67 +46,72 @@ export function SetupProfileForm({
           });
       }}
     >
-      <div className="unicon-auth-photo">
-        <Avatar
-          {...(preview || identity.avatarUrl ? { src: preview ?? identity.avatarUrl } : {})}
-          size="large"
-          alt="Profile photo preview"
-        />
-        <label className="unicon-auth-photo__label" htmlFor={fileId}>
-          Add profile photo
-        </label>
-        <input
-          id={fileId}
-          aria-label="Add profile photo"
-          type="file"
-          accept="image/png,image/jpeg,image/webp"
-          disabled={pending}
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            if (!file) return;
-            // Provisional demo preview limits; not an upload API contract.
-            if (
-              !['image/png', 'image/jpeg', 'image/webp'].includes(file.type) ||
-              file.size > 5 * 1024 * 1024
-            ) {
-              setError('Choose a PNG, JPEG or WebP image up to 5 MiB.');
-              event.target.value = '';
-              return;
-            }
-            setError('');
-            setAvatar(file);
-          }}
-        />
-        {error && <p role="alert">{error}</p>}
+      <div className="unicon-auth-fields">
+        <div className="unicon-auth-photo">
+          <Avatar
+            {...(preview || identity.avatarUrl ? { src: preview ?? identity.avatarUrl } : {})}
+            size="large"
+            alt="Profile photo preview"
+          />
+          <label className="unicon-auth-photo__label" htmlFor={fileId}>
+            Add profile photo
+          </label>
+          <input
+            id={fileId}
+            aria-label="Add profile photo"
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            disabled={pending}
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (!file) return;
+              // Provisional demo preview limits; not an upload API contract.
+              if (
+                !['image/png', 'image/jpeg', 'image/webp'].includes(file.type) ||
+                file.size > 5 * 1024 * 1024
+              ) {
+                setError('Choose a PNG, JPEG or WebP image up to 5 MiB.');
+                event.target.value = '';
+                return;
+              }
+              setError('');
+              setAvatar(file);
+            }}
+          />
+          {error && <p role="alert">{error}</p>}
+        </div>
+        <p className="unicon-auth-identity">
+          {identity.email}
+          <br />
+          {identity.institution}
+        </p>
+        <div className="unicon-auth-names">
+          <Input
+            label="First name"
+            autoComplete="given-name"
+            placeholder="Enter your first name"
+            required
+            value={firstName}
+            disabled={pending}
+            onChange={(event) => setFirstName(event.target.value)}
+          />
+          <Input
+            label="Last name (optional)"
+            autoComplete="family-name"
+            placeholder="Enter your last name"
+            value={lastName}
+            disabled={pending}
+            onChange={(event) => setLastName(event.target.value)}
+          />
+        </div>
       </div>
-      <p className="unicon-auth-identity">
-        {identity.email}
-        <br />
-        {identity.institution}
-      </p>
-      <div className="unicon-auth-names">
-        <Input
-          label="First name"
-          autoComplete="given-name"
-          placeholder="Enter your first name"
-          required
-          value={firstName}
-          disabled={pending}
-          onChange={(event) => setFirstName(event.target.value)}
-        />
-        <Input
-          label="Last name (optional)"
-          autoComplete="family-name"
-          placeholder="Enter your last name"
-          value={lastName}
-          disabled={pending}
-          onChange={(event) => setLastName(event.target.value)}
-        />
+      <div className="unicon-auth-controls">
+        <Button type="submit" loading={pending} disabled={!firstName.trim()}>
+          Join Unicon
+        </Button>
+        <p className="unicon-auth-note">You can add more profile details later.</p>
+        {guestAction}
       </div>
-      <Button type="submit" loading={pending} disabled={!firstName.trim()}>
-        Join Unicon
-      </Button>
-      <p className="unicon-auth-note">You can add more profile details later.</p>
     </form>
   );
 }

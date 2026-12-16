@@ -45,45 +45,49 @@ export function OtpForm({
         onVerify(code);
       }}
     >
-      <OtpInput
-        value={code}
-        onChange={setCode}
-        disabled={!!pending || expired || locked || (limited && waiting)}
-        invalid={problem?.kind === 'invalid'}
-      />
-      {expired && <p role="status">This code has expired. Change email to request a new code.</p>}
-      {locked && (
-        <p role="status">
-          Verification is temporarily locked.
-          {waiting
-            ? ` Try a new request in ${remaining(resendAt, now)}.`
-            : ' You can request a new code now.'}
-        </p>
-      )}
-      {limited && waiting && (
-        <p role="status">Rate limit. Try again in {remaining(resendAt, now)}.</p>
-      )}
-      <Button
-        type="submit"
-        loading={pending === 'verify'}
-        disabled={
-          !!pending || !/^[0-9]{6}$/.test(code) || expired || locked || (limited && waiting)
-        }
-      >
-        Verify
-      </Button>
-      <div className="unicon-auth-actions">
+      <div className="unicon-auth-fields">
+        <OtpInput
+          value={code}
+          onChange={setCode}
+          disabled={!!pending || expired || locked || (limited && waiting)}
+          invalid={problem?.kind === 'invalid'}
+        />
+        {expired && <p role="status">This code has expired. Change email to request a new code.</p>}
+        {locked && (
+          <p role="status">
+            Verification is temporarily locked.
+            {waiting
+              ? ` Try a new request in ${remaining(resendAt, now)}.`
+              : ' You can request a new code now.'}
+          </p>
+        )}
+        {limited && waiting && (
+          <p role="status">Rate limit. Try again in {remaining(resendAt, now)}.</p>
+        )}
+      </div>
+      <div className="unicon-auth-controls">
         <Button
-          variant="text"
-          loading={pending === 'resend'}
-          disabled={!!pending || expired || locked || now < resendAt}
-          onClick={onResend}
+          type="submit"
+          loading={pending === 'verify'}
+          disabled={
+            !!pending || !/^[0-9]{6}$/.test(code) || expired || locked || (limited && waiting)
+          }
         >
-          {now < resendAt ? `Resend in ${remaining(resendAt, now)}` : 'Resend code'}
+          Verify
         </Button>
-        <Button variant="text" onClick={onChangeEmail}>
-          Change email
-        </Button>
+        <div className="unicon-auth-actions">
+          <Button
+            variant="text"
+            loading={pending === 'resend'}
+            disabled={!!pending || expired || locked || now < resendAt}
+            onClick={onResend}
+          >
+            {now < resendAt ? `Resend in ${remaining(resendAt, now)}` : 'Resend code'}
+          </Button>
+          <Button variant="text" onClick={onChangeEmail}>
+            Change email
+          </Button>
+        </div>
       </div>
     </form>
   );

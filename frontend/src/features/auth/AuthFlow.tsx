@@ -5,6 +5,7 @@
  */
 
 import { useEffect, useLayoutEffect, useRef } from 'react';
+import { Link } from 'react-router';
 import icon from '../../assets/branding/icon.svg';
 import { FormMessage } from '../../components/ui/FormMessage';
 import { EmailForm } from './EmailForm';
@@ -17,11 +18,13 @@ export function AuthFlow({
   modal = false,
   onComplete,
   onStepChange,
+  guestPath,
 }: {
   adapter: AuthAdapter | undefined;
   modal?: boolean;
   onComplete: (identity: VerifiedIdentity) => void;
   onStepChange?: (step: AuthStep) => void;
+  guestPath?: string;
 }) {
   const flow = useAuthFlow(adapter, onComplete);
   useLayoutEffect(() => {
@@ -48,30 +51,44 @@ export function AuthFlow({
     ) : (
       'Let’s get to know you'
     );
+  const guestAction = guestPath ? (
+    <Link className="unicon-auth-guest" to={guestPath}>
+      Continue as a guest
+    </Link>
+  ) : undefined;
   return (
     <div
       data-step={flow.step}
       className={`unicon-auth-flow${modal ? ' unicon-auth-flow--modal' : ''}${flow.step !== 'setup' ? ' unicon-auth-flow--sign-in' : ''}`}
     >
       {modal && flow.step !== 'setup' && <img className="unicon-auth-mark" src={icon} alt="" />}
-      <h1 ref={heading} tabIndex={0}>
-        {title}
-      </h1>
-      {modal && flow.step === 'email' && (
-        <p className="unicon-auth-subtitle">
-          Be part of what happens <span>next</span>
-        </p>
-      )}
-      {!adapter && (
-        <p role="status">Authentication is not available yet. Please continue as a guest.</p>
-      )}
-      {flow.problem && (
-        <div role="alert">
-          <FormMessage id="auth-error" error>
-            {flow.problem.message}
-          </FormMessage>
-        </div>
-      )}
+      <header className="unicon-auth-flow__header">
+        <h1 ref={heading} tabIndex={0}>
+          {title}
+        </h1>
+        {modal && flow.step === 'email' && (
+          <p className="unicon-auth-subtitle">
+            Be part of what happens <span>next</span>
+          </p>
+        )}
+        {!adapter && (
+          <p role="status">Authentication is not available yet. Please continue as a guest.</p>
+        )}
+        {flow.problem && (
+          <div role="alert">
+            <FormMessage id="auth-error" error>
+              {flow.problem.message}
+            </FormMessage>
+          </div>
+        )}
+        {flow.step === 'verification' && (
+          <p className="unicon-auth-subtitle">
+            Enter the 6-digit code sent to
+            <br />
+            <strong>{flow.email}</strong>
+          </p>
+        )}
+      </header>
       {flow.step === 'email' && (
         <EmailForm
           email={flow.email}
@@ -79,17 +96,13 @@ export function AuthFlow({
           onSubmit={() => {
             void flow.request();
           }}
+          guestAction={guestAction}
           available={!!adapter && (flow.problem?.retryAt ?? 0) <= flow.now}
           pending={!!flow.pending}
         />
       )}
       {flow.step === 'verification' && flow.challenge && (
         <>
-          <p className="unicon-auth-subtitle">
-            Enter the 6-digit code sent to
-            <br />
-            <strong>{flow.email}</strong>
-          </p>
           <OtpForm
             challenge={flow.challenge}
             now={flow.now}
@@ -107,6 +120,7 @@ export function AuthFlow({
       )}
       {flow.step === 'setup' && flow.identity && (
         <SetupProfileForm
+          guestAction={guestAction}
           identity={flow.identity}
           pending={!!flow.pending}
           onSubmit={(profile) => {

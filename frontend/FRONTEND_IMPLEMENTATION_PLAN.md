@@ -207,3 +207,13 @@ OTP secondary-button review uses Medium 500 for Resend/Change email in page and 
 OTP width clarification increases actual cell width to 56px desktop / up to 48px mobile, keeping 60px/52px heights. Desktop gap remains 28px; mobile gap is 8px to accommodate larger controls. Suggested commit: `style(frontend): widen OTP code cells`.
 
 OTP focus review colors the existing border Primary on focus and removes the external rectangle; invalid blur returns to Error with existing aria-invalid/messages. Preserve the owner's manual desktop 52px cell width / 14px gap. Suggested commit: `style(frontend): match OTP border focus to input fields`.
+
+### FE-04 visual review — compact shared form frame
+
+Owner authorized a frame matching illustration height, with header/fields/controls zones, then refined the composition to avoid large distributed gaps. Welcome/OTP fields now stay at the icon center; header and controls sit 32px above/below rather than being pinned to frame edges. OTP Resend/Change email are a column. Onboarding spans the branding/illustration rows and can expand upward to logo level. Mobile/modal retain natural flow.
+
+AuthPage replaces the previous Welcome-height anchor with illustration-only observation. Shared form sections and CSS subgrid preserve real form submission and reuse layout across Email/OTP/Setup. Guest continuation moves into Email/Setup controls, remaining absent from OTP. Owner cell sizes and authentication behavior are preserved. Browser review now checks stable field center and stacked actions rather than fixed title position. Earlier screenshots/anchor geometry are historical.
+
+Verification: lint/format/typecheck, 45 tests and both builds pass. Targeted Chromium checks confirm 24px desktop gaps, centered fields, icon-height minimum frame, expanded onboarding, no overlaps at 200% text and safe 320px mobile flow. No backend/dependency/demo-adapter changes. Suggested commit: `refactor(frontend): compose compact shared auth form frames`.
+
+Owner subsequently adjusted the desktop composition gap from 24px to 32px (`--space-8`); the earlier measured 24px browser evidence predates this spacing adjustment.

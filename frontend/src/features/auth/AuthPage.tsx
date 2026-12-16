@@ -21,75 +21,42 @@ export function AuthPage({
   onComplete: (identity: VerifiedIdentity) => void;
 }) {
   const [step, setStep] = useState<AuthStep>('email');
-  const [anchorHeight, setAnchorHeight] = useState<number>();
-  const welcomeHeight = useRef<number>();
   const layout = useRef<HTMLElement>(null);
   const illustration = useRef<HTMLImageElement>(null);
-  const section = useRef<HTMLElement>(null);
 
   useLayoutEffect(() => {
     const layoutElement = layout.current;
     const illustrationElement = illustration.current;
-    const sectionElement = section.current;
-    if (
-      !layoutElement ||
-      !illustrationElement ||
-      !sectionElement ||
-      typeof ResizeObserver === 'undefined'
-    )
-      return;
-
-    function updateAnchor() {
-      if (!layoutElement || !illustrationElement || !sectionElement) return;
-      if (step === 'email') {
-        welcomeHeight.current = sectionElement.getBoundingClientRect().height;
-        setAnchorHeight(undefined);
-        return;
-      }
-      const referenceHeight = welcomeHeight.current;
-      if (step !== 'verification' || referenceHeight === undefined || window.innerWidth < 992) {
-        setAnchorHeight(undefined);
-        return;
-      }
-      const imageBounds = illustrationElement.getBoundingClientRect();
-      const layoutBounds = layoutElement.getBoundingClientRect();
-      const bottomPadding = Number.parseFloat(getComputedStyle(layoutElement).paddingBottom);
-      const targetTop = imageBounds.top + imageBounds.height / 2 - referenceHeight / 2;
-      // Keep the Welcome anchor only while the real OTP content fits above the footer.
-      // Larger text, errors and short viewports return to normal document flow.
-      const fits = targetTop + sectionElement.scrollHeight <= layoutBounds.bottom - bottomPadding;
-      setAnchorHeight(fits ? referenceHeight : undefined);
+    if (!layoutElement || !illustrationElement || typeof ResizeObserver === 'undefined') return;
+    function updateFrameHeight() {
+      if (!layoutElement || !illustrationElement) return;
+      layoutElement.style.setProperty(
+        '--auth-icon-height',
+        `${illustrationElement.getBoundingClientRect().height}px`,
+      );
     }
-
-    updateAnchor();
-    const observer = new ResizeObserver(updateAnchor);
-    observer.observe(layoutElement);
-    observer.observe(sectionElement);
-    const flowElement = sectionElement.querySelector('.unicon-auth-flow');
-    if (flowElement) observer.observe(flowElement);
+    updateFrameHeight();
+    const observer = new ResizeObserver(updateFrameHeight);
     observer.observe(illustrationElement);
     return () => observer.disconnect();
-  }, [step]);
+  }, []);
 
   return (
     <div className="unicon-auth-page">
-      <header>
-        <Link to={`${basePath}/feed`} aria-label="Unicon home">
-          <img src={logo} alt="Unicon" />
-        </Link>
-      </header>
       <main ref={layout} className="unicon-auth-layout" id="main-content">
+        <header className="unicon-auth-brand">
+          <Link to={`${basePath}/feed`} aria-label="Unicon home">
+            <img src={logo} alt="Unicon" />
+          </Link>
+        </header>
         <img ref={illustration} className="unicon-auth-illustration" src={icon} alt="" />
-        <section
-          ref={section}
-          style={{ height: step === 'verification' ? anchorHeight : undefined }}
-        >
-          <AuthFlow adapter={adapter} onComplete={onComplete} onStepChange={setStep} />
-          {step !== 'verification' && (
-            <Link className="unicon-auth-guest" to={`${basePath}/feed`}>
-              Continue as a guest
-            </Link>
-          )}
+        <section className="unicon-auth-panel" data-step={step}>
+          <AuthFlow
+            adapter={adapter}
+            onComplete={onComplete}
+            onStepChange={setStep}
+            guestPath={`${basePath}/feed`}
+          />
         </section>
       </main>
       <footer>
