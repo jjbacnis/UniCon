@@ -229,3 +229,43 @@ frontend/src/features/profile/ProfilePage.tsx
 frontend/src/pages/UnavailablePage.tsx
 frontend/test/browser/coordination.spec.ts
 ```
+
+## Linked Event creation from Feed and Profile
+
+The shared composer now has a MapPin **Add event** toggle. Enter publication text,
+open Event details, provide a name, future local date/time, duration, text location,
+optional participant limit, tags and the Check in setting, then press the Send icon
+(**Create event**). Toggling back preserves both drafts; a successful creation clears
+them. For you and Profile Blog show both types; Events/Posts filter the latest 50
+own publications. Reload to verify persistence after a confirmed response.
+
+`POST /api/posts` accepts an optional `event` object. The existing full-Session/User
+fence and transaction coordinator persist an independent Event in `events`, its
+creation audit in `eventhistories`, and the Post's optional `eventId` in `posts`,
+then recheck current authority before commit. No new collections/indexes, operator
+apply or existing-data migration is needed. The start time must be after database
+time; duration is 1–43,200 minutes, limit 1–10,000 when supplied, and tags are up to
+10 unique normalized values of up to 30 letters/digits/underscore/hyphen.
+
+The new Event is server-assigned `onlyMe` with the current verified institution.
+`GET /api/feed` resolves previews independently under matching creator, institution
+and private visibility in the same read snapshot. Ineligible/missing links expose
+neither Event identifier nor preview. Legacy public/shared Event list/detail/update
+paths exclude these private Events. Legacy map-based Event validation remains;
+private composer Events use a required text location without fabricated coordinates.
+No client-controlled ownership, institution or visibility is accepted. No mutation
+is blindly retried. An uncertain creation should be followed by an explicit reload
+before resubmission.
+
+Participant limit and Check in are persisted Event settings. Join/attendance/check-in
+commands, Friends only/public sharing, Event editing through the composer, images
+and relationship indicators remain deferred. Event details live on Event, not Post;
+Post creation does not establish a general social Feed or publish private profiles.
+
+Verification for this increment: strict TypeScript, both app builds, frontend demo
+build, changed-code lint/format checks, 25 selected database-free backend tests, and
+Chromium synthetic smoke on Feed/Profile at 1440px and 375px (draft preservation,
+past-date rejection, one submission, Event preview, filtering and reload). No live
+Atlas write, real email, production activation or live persistence smoke was run.
+The owner can verify the database-backed path with the steps above after rebuilding
+and restarting their local backend; no environment/secret changes are required.

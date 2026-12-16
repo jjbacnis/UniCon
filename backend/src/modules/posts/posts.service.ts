@@ -7,6 +7,11 @@
 import { Types, type ClientSession, type Connection } from 'mongoose';
 import { z } from 'zod';
 import Post = require('./posts.model');
+import {
+  createPublicationEvent,
+  ownEventProjection,
+  toOwnEventPreview,
+} from '../events/events.publication';
 import { postBodySchema } from './posts.validation';
 import { toOwnPostDTO } from './posts.dto';
 import { ApplicationError } from '../../shared/errors';
@@ -109,12 +114,22 @@ export function createPostsService(options: {
         userId: new Types.ObjectId(claims.sub),
       });
       const identity = await authorize(session, claims);
+      const event = parsed.data.event
+        ? await createPublicationEvent({
+            connection: options.connection,
+            session,
+            identity,
+            input: parsed.data.event,
+            description: parsed.data.content,
+          })
+        : undefined;
       // Model validation and writes use the same connection and transaction as authorization.
       const model = options.connection.models.Post ?? options.connection.model('Post', Post.schema);
       const post = new model({
         authorId: identity.userId,
         institutionId: identity.institutionId,
         visibility: 'onlyMe',
+        ...(event ? { eventId: new Types.ObjectId(event.id) } : {}),
         content: parsed.data.content,
         createdAt: identity.now,
       });
@@ -122,8 +137,14 @@ export function createPostsService(options: {
       const final = await authorize(session, claims);
       if (final.now < identity.now) throw unavailable();
       return toOwnPostDTO(
-        { _id: post._id, content: parsed.data.content, createdAt: identity.now },
+        {
+          _id: post._id,
+          content: parsed.data.content,
+          createdAt: identity.now,
+          ...(event ? { eventId: new Types.ObjectId(event.id) } : {}),
+        },
         final.firstName,
+        event,
       );
     });
   }
@@ -140,14 +161,53 @@ export function createPostsService(options: {
             institutionId: identity.institutionId,
             visibility: 'onlyMe',
           },
-          { session, projection: { _id: 1, content: 1, createdAt: 1 }, maxTimeMS: 5000 },
+          {
+            session,
+            projection: { _id: 1, content: 1, createdAt: 1, eventId: 1 },
+            maxTimeMS: 5000,
+          },
         )
         .sort({ createdAt: -1, _id: -1 })
         .limit(50)
         .toArray();
+      const eventIds = posts.flatMap((post) => {
+        if (post.eventId === undefined) return [];
+        if (!(post.eventId instanceof Types.ObjectId)) throw unavailable();
+        return [post.eventId];
+      });
+      // Resolve the Event independently under the same owner/institution/private snapshot.
+      // A missing/ineligible link contributes no Event fields or identifier to the response.
+      const events = eventIds.length
+        ? await database()
+            .collection('events')
+            .find(
+              {
+                _id: { $in: eventIds },
+                createdBy: identity.userId,
+                institutionId: identity.institutionId,
+                visibility: 'onlyMe',
+              },
+              { session, projection: ownEventProjection, maxTimeMS: 5000 },
+            )
+            .toArray()
+        : [];
+      const previews = new Map(
+        events.map((event) => {
+          const preview = toOwnEventPreview(event);
+          return [preview.id, preview];
+        }),
+      );
       const final = await authorize(session, claims);
       if (final.now < identity.now) throw unavailable();
-      return posts.map((post) => toOwnPostDTO(post, final.firstName));
+      return posts.map((post) =>
+        toOwnPostDTO(
+          post,
+          final.firstName,
+          post.eventId instanceof Types.ObjectId
+            ? previews.get(post.eventId.toHexString())
+            : undefined,
+        ),
+      );
     });
   }
   return { create, listOwn };

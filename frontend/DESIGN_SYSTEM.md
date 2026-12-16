@@ -150,3 +150,15 @@ Onboarding shares the Welcome/OTP control styles: 560px maximum form width, 52px
 The functional self-profile follows `design/profile/profile.png` and `editProfile.png`: a bordered 3:4 portrait beside name, verified institution, bio and summary facts; expandable private details; a text-publication composer and Blog list. Existing shell navigation/discovery remain shared. Unsupported social counters, presence indicators, Event tabs and interaction counts are omitted. The existing anonymous avatar is used when no profile photo exists; this change introduces no upload/storage API or mockup identities.
 
 Edit profile uses the shared native Dialog with Personal, Education and General sections, underline fields and Cancel/Save changes actions. Drafts survive section changes; all changed leaves use the existing validated PATCH and authoritative reread. Institution remains read-only and privacy preferences are preserved. The portrait/details stack on phones, editor fields collapse to one column, and the modal scrolls within the viewport. The Blog composition reuses the fenced Feed APIs and private Query data; authentication and backend access rules remain unchanged.
+
+## Shared publication/Event composer
+
+Feed and Profile use one `PostComposer`, following `design/feed/createPost.png`
+and `createEvent.png`. A circular Send action sits beside the text; the MapPin
+button below toggles a bordered Event-details form without losing drafts. Fields
+use shared underline inputs, native date/time controls, a three-part duration,
+text location, optional capacity, tag chips and a Check in checkbox. Local time
+zone is stated beside the date/time. Mobile expands Event fields across the composer
+width and stacks date/time without horizontal overflow. Images and unsupported
+sharing controls are omitted. New Event previews show authorized title, schedule,
+duration, location, optional limit and tags, without invented participants/counts.

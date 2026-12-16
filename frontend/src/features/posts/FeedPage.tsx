@@ -10,7 +10,9 @@ import { NotebookText } from 'lucide-react';
 import { Avatar } from '../../components/ui/Avatar';
 import { useAuthRuntime, useAuthSnapshot } from '../../app/AppProviders';
 import { Button } from '../../components/ui/Button';
-import { createPostsApi, type PostFeed } from './posts.api';
+import { PostComposer } from './PostComposer';
+import { EventCard } from './EventCard';
+import { createPostsApi, type PostDraft, type PostFeed } from './posts.api';
 
 export function FeedPage({ profileView = false }: { profileView?: boolean }) {
   const runtime = useAuthRuntime();
@@ -19,7 +21,6 @@ export function FeedPage({ profileView = false }: { profileView?: boolean }) {
   const api = useMemo(() => createPostsApi(runtime), [runtime]);
   const [parameters] = useSearchParams();
   const events = !profileView && parameters.get('tab') === 'events';
-  const [content, setContent] = useState('');
   const [pending, setPending] = useState(false);
   const [loading, setLoading] = useState(true);
   const [problem, setProblem] = useState('');
@@ -49,7 +50,7 @@ export function FeedPage({ profileView = false }: { profileView?: boolean }) {
     };
   }, []);
   useEffect(() => {
-    if (state.status !== 'full' || events) return;
+    if (state.status !== 'full') return;
     let active = true;
     const abort = new AbortController();
     setLoading(true);
@@ -66,18 +67,18 @@ export function FeedPage({ profileView = false }: { profileView?: boolean }) {
       active = false;
       abort.abort();
     };
-  }, [api, state.status, state.generation, state.userId, revision, events]);
-  async function create() {
-    if (busy.current || !content.trim()) return;
+  }, [api, state.status, state.generation, state.userId, revision]);
+  async function create(draft: PostDraft): Promise<boolean> {
+    if (busy.current) return false;
     busy.current = true;
     setPending(true);
     setProblem('');
     const generation = runtime.getSnapshot().generation;
     try {
-      await api.create(content.trim());
+      await api.create(draft);
       if (alive.current && runtime.getSnapshot().generation === generation) {
-        setContent('');
         setRevision((current) => current + 1);
+        return true;
       }
     } catch {
       if (alive.current && runtime.getSnapshot().generation === generation)
@@ -88,7 +89,11 @@ export function FeedPage({ profileView = false }: { profileView?: boolean }) {
       busy.current = false;
       if (alive.current) setPending(false);
     }
+    return false;
   }
+  const displayed = feed?.data.filter((post) =>
+    events ? !!post.event : parameters.get('tab') === 'posts' && !profileView ? !post.event : true,
+  );
   return (
     <section
       className={profileView ? 'unicon-profile-wall' : 'unicon-mvp'}
@@ -117,38 +122,15 @@ export function FeedPage({ profileView = false }: { profileView?: boolean }) {
           <Link to="/auth">Sign in</Link> and complete your profile to create and view your
           publications.
         </p>
-      ) : events ? (
-        <p>Events are not available yet. Open Posts to view your publications.</p>
       ) : (
         <>
           {!profileView && <p>My publications · only you can read these posts.</p>}
-          <form
-            className={profileView ? 'unicon-profile-wall__composer' : undefined}
-            onSubmit={(event) => {
-              event.preventDefault();
-              void create();
-            }}
-          >
-            {profileView && (
-              <Avatar {...(self?.avatarUrl ? { src: self.avatarUrl } : {})} alt="Your avatar" />
-            )}
-            <label>
-              {profileView ? 'Share something' : 'New publication'}
-              <textarea
-                required
-                maxLength={300}
-                disabled={pending}
-                value={content}
-                onChange={(event) => setContent(event.target.value)}
-                placeholder="What would you like to share?"
-                rows={profileView ? 2 : undefined}
-              />
-            </label>
-            <small>{content.length}/300</small>
-            <Button type="submit" loading={pending} disabled={!content.trim()}>
-              Create post
-            </Button>
-          </form>
+          <PostComposer
+            {...(self?.avatarUrl ? { avatarUrl: self.avatarUrl } : {})}
+            profileView={profileView}
+            pending={pending}
+            onSubmit={create}
+          />
           {profileView && (
             <h2 className="unicon-profile-wall__title">
               <NotebookText size={24} aria-hidden="true" />
@@ -164,10 +146,10 @@ export function FeedPage({ profileView = false }: { profileView?: boolean }) {
             Reload Feed
           </Button>
           {loading && !feed && <p role="status">Loading publications…</p>}
-          {!loading && feed?.data.length === 0 && (
-            <p>No publications yet. Create your first post.</p>
+          {!loading && displayed?.length === 0 && (
+            <p>No publications yet. Create your first post or event.</p>
           )}
-          {feed?.data.map((post) => (
+          {displayed?.map((post) => (
             <article key={post.id}>
               <header>
                 {profileView && (
@@ -184,6 +166,7 @@ export function FeedPage({ profileView = false }: { profileView?: boolean }) {
                 <time dateTime={post.createdAt}>{new Date(post.createdAt).toLocaleString()}</time>
               </header>
               <p>{post.content}</p>
+              {post.event && <EventCard event={post.event} />}
             </article>
           ))}
           {!profileView && <Link to="/profile">My profile and logout</Link>}

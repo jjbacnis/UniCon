@@ -33,11 +33,13 @@ type UpdateResult =
     | { kind: 'forbidden' };
 
 async function getEvents(): Promise<EventDocument[]> {
-    return await Event.find();
+    // Private composer Events are available only through the owner-scoped publication read model.
+    return await Event.find({ visibility: { $exists: false } });
 }
 
 async function getEventById(eventId: string): Promise<EventDocument | null> {
-    return await Event.findById(eventId);
+    const event = await Event.findById(eventId);
+    return event && event.visibility !== undefined ? null : event;
 }
 
 async function createEvent(input: CreateEventInput, actor: EventActorContext): Promise<EventDocument> {
@@ -55,7 +57,7 @@ async function updateEvent(
     eventId: string, input: UpdateEventInput, actor: EventActorContext
 ): Promise<UpdateResult> {
     const event = await Event.findById(eventId);
-    if (!event) return { kind: 'not-found' };
+    if (!event || event.visibility !== undefined) return { kind: 'not-found' };
 
     if (!canUpdateEvent(actor, event.createdBy?.toString())) {
         return { kind: 'forbidden' };

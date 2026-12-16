@@ -4,6 +4,7 @@
  * Maps Events to public allowlists and owner-aware authenticated representations.
  */
 
+import { ApplicationError } from '../../shared/errors';
 import type Event = require('./events.model');
 import { canUpdateEvent } from '../../shared/authorization';
 import type { CurrentActor } from '../../shared/authorization';
@@ -27,6 +28,7 @@ export interface AuthenticatedEventDTO extends PublicEventDTO {
 }
 
 export function toPublicEventDTO(event: EventSource): PublicEventDTO {
+    if (event.lat == null || event.lng == null) throw new ApplicationError('AUTHENTICATION_UNAVAILABLE');
     const dto: PublicEventDTO = {
         id: event._id.toString(),
         title: event.title,

@@ -5,7 +5,9 @@
  */
 
 import { z } from 'zod';
+import { publicationEventSchema } from '../events/events.publication';
 export const postBodySchema = z.strictObject({
+  event: publicationEventSchema.optional(),
   content: z
     .string()
     .trim()

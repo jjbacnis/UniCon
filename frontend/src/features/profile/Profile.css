@@ -211,35 +211,6 @@
 .unicon-profile-wall {
   border-top: 1px solid var(--color-border);
 }
-.unicon-profile-wall__composer {
-  display: grid;
-  grid-template-columns: 48px minmax(0, 1fr);
-  gap: 12px 16px;
-  padding: 24px 0;
-}
-.unicon-profile-wall__composer label {
-  min-width: 0;
-  color: var(--color-text-secondary);
-}
-.unicon-profile-wall__composer textarea {
-  display: block;
-  width: 100%;
-  border: 0;
-  border-bottom: 1px solid var(--color-border);
-  padding: 8px 0;
-  border-radius: 0;
-  resize: vertical;
-  color: var(--color-text);
-  background: var(--color-background);
-}
-.unicon-profile-wall__composer small {
-  grid-column: 2;
-  color: var(--color-text-secondary);
-}
-.unicon-profile-wall__composer .unicon-button {
-  grid-column: 2;
-  justify-self: end;
-}
 .unicon-profile-wall__title {
   display: flex;
   align-items: center;

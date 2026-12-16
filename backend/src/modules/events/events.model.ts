@@ -10,6 +10,12 @@ import mongoose = require('mongoose');
 
 const EventSchema = new mongoose.Schema(
   {
+    visibility: { type: String, enum: ['onlyMe'] },
+    institutionId: { type: mongoose.Schema.Types.ObjectId, immutable: true },
+    durationMinutes: { type: Number, min: 1, max: 43200 },
+    participantLimit: { type: Number, min: 1, max: 10000 },
+    tags: { type: [String], default: undefined },
+    checkInEnabled: { type: Boolean },
     title: {
       type: String,
       required: [true, 'Title is required'],
@@ -29,13 +35,17 @@ const EventSchema = new mongoose.Schema(
     },
     lat: {
       type: Number,
-      required: [true, 'Choose a map location'],
+      required: function (this: { visibility?: string }) {
+        return this.visibility !== 'onlyMe';
+      },
       min: [-90, 'Latitude must be between -90 and 90'],
       max: [90, 'Latitude must be between -90 and 90'],
     },
     lng: {
       type: Number,
-      required: [true, 'Choose a map location'],
+      required: function (this: { visibility?: string }) {
+        return this.visibility !== 'onlyMe';
+      },
       min: [-180, 'Longitude must be between -180 and 180'],
       max: [180, 'Longitude must be between -180 and 180'],
     },
