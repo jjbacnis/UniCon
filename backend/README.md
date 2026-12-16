@@ -1,5 +1,7 @@
 # UniCon backend (current Part 1)
 
+P5 is finally owner-accepted 17/17 at `71cafe7`, all three jobs successful in [CI 49801613573](https://github.com/jjbacnis/UniCon/actions/runs/49801613573) (owner-reported). P6 6A adds unmounted `users.profile.validation.ts` and `users.profile.dto.ts`, with schemas/DTO/unit tests and planned contracts under OpenAPI `x-p6-contracts`. Existing mounted routes/User model/SelfUserDTO remain unchanged. Completion/PATCH and persisted extensions are 6B/6C; no new runtime dependency/index/provisioning. See [exact fields, PATCH semantics, errors and concurrency](../docs/PROFILE_ONBOARDING.md). Historical pending P5 summaries below are superseded by final acceptance.
+
 CommonJS Express API backed by MongoDB/Mongoose. Sessions 02A-02E complete the initial TypeScript migration for all backend application code, retaining CommonJS output. Tests remain JavaScript and import compiled modules. Current behavior is still Part 1, not the planned Part 2 API. Read [root instructions](../AGENTS.md), [Architecture](../docs/ARCHITECTURE.md) and [academic gaps](../docs/ACADEMIC_REQUIREMENTS.md) before changes.
 
 Manual local authentication characterization is documented in [load/README.md](load/README.md). Its default-policy smoke and separately gated capacity experiments use disposable MongoDB/Fake Email; they do not run in CI or imply production capacity.

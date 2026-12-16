@@ -1,6 +1,8 @@
 # P5 correctness and security acceptance
 
-Status: 06G.2 Part A implementation, pending owner review. P5 remains 16/17 accepted iterations; Parts B (local load) and C (final acceptance) have not started. The owner finally accepted 06G.1.1 at 5eee45b with all three jobs successful in [CI run 49778426519](https://github.com/jjbacnis/UniCon/actions/runs/49778426519). That is owner-reported remote evidence, not remote acceptance for Part A.
+Status: P5 is finally owner-accepted 17/17 at 71cafe7, with all three jobs successful in [remote CI 49801613573](https://github.com/jjbacnis/UniCon/actions/runs/49801613573) (owner-reported). The Part A/B/C candidate statuses below are historical evidence, not outstanding P5 acceptance gates. P6 handoff is specified in [Profile and Onboarding contracts](PROFILE_ONBOARDING.md).
+
+Historical Part A checkpoint: 06G.2 Part A implementation, pending owner review. P5 remains 16/17 accepted iterations; Parts B (local load) and C (final acceptance) have not started. The owner finally accepted 06G.1.1 at 5eee45b with all three jobs successful in [CI run 49778426519](https://github.com/jjbacnis/UniCon/actions/runs/49778426519). That is owner-reported remote evidence, not remote acceptance for Part A.
 
 This matrix maps approved product/architecture invariants to existing implementation and automated regression evidence. Test titles identify specific evidence within linked suites; counts are scenarios, not a numerical measure of security completeness. Production configuration, key operations, delivery and the P6/P7 browser journey retain their explicit phase boundaries. Historical unmounted descriptions in older documents do not supersede the Step 2B cutover.
 

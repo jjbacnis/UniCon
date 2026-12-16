@@ -1097,14 +1097,22 @@ P6 completes onboarding inside the existing Session, preserving sign-in/manageme
 
 ## P6 - Minimal onboarding and User foundation
 
+P5 is finally owner-accepted 17/17 at 71cafe7, CI 49801613573 all three jobs successful (owner-reported). Owner approved three stages only: 6A contracts/validation/DTO, 6B completion/resume/same-Session elevation, 6C profile/Education/privacy. [Exact 6A contract](PROFILE_ONBOARDING.md) records approved scope and reviewable field/type/limit/response/error/concurrency details. 6A remains unmounted; no automatic continuation into 6B.
+
 - Objective / priority: define new user identity/full-access eligibility before Events; **Critical**.
 - Scope: first-name-only required completion, optional last name/photo, safe resume and transition of the existing P5 restricted Session to full access; self-profile read/update, Education/profile foundations, basic field privacy and edit interface contract. Identity/account/restricted-session creation already belongs to P5. Out of scope: mandatory extended profile wizard, social graph, full avatar/storage UI and final retention policy.
 - Dependencies: P5; shared auth/User ownership boundaries and initial privacy defaults reviewed. Expected changes: validated complete-onboarding/PATCH profile APIs, DTOs/policies/tests; credential-version transition coordinated by composition, not cyclic Users/Auth imports; no migration/backfill.
-- Acceptance: incomplete users only access completion/proof operations; institution cannot be edited via ordinary profile update; completion idempotent and full session issued only after eligibility; fresh OTP resumes one account without duplication; optional fields never block use.
+- Acceptance: incomplete users retain existing P5 self/refresh/logout/own-Session permissions and may complete onboarding; protected resource/profile-write permissions remain full-only; institution cannot be edited via ordinary profile update; completion idempotent and full session issued only after eligibility; fresh OTP resumes one account without duplication; optional fields never block use.
 - Tests: token purpose/audience bypass, expired/resumed onboarding, duplicate completion races, verified institution immutability, field allowlist/privacy and session/account state. Backend remains runnable and frontend builds; the P5-P7 authentication exception applies.
 - Risks: cyclic auth/users imports, concurrent completion/refresh, stale onboarding credentials escalating privileges. Databases are owner-confirmed empty; no old-account migration or legacy JWT support.
 - Academic: G1, G4, G7, T1-T2.
 - Small sessions / commits: 6A onboarding/profile validation and scope-transition review; 6B completion/resume (`feat(users): establish verified minimal onboarding`); 6C basic profile/privacy. Optional image storage/crop work can follow after P9 without delaying registration.
+
+### 6A — Profile/onboarding contracts (implemented, pending owner review)
+
+Added unmounted strict completion/first-completion/PATCH schemas and typed inputs, bounded Personal/Education/Lifestyle/privacy fields, DB-time birthday validation and a separate explicit SelfProfileDTO with safe defaults only for absent optional extensions. Existing mounted SelfUserDTO, User model/projections, routes, credential primitives, policies and startup are unchanged. OpenAPI x-p6-contracts/components describe the two future operations without claiming mounted paths; completion reuses AccessResponse constrained to full scope. [Profile and Onboarding](PROFILE_ONBOARDING.md) defines exact fields, partial/null/noop semantics, private defaults, error precedence, per-Session epoch transition, other-Session completion, lost responses and the required 6B/6C race matrix. Completion is planned to share existing refresh admission buckets; no P5 rate/signature/key change is implemented.
+
+Verification: 381/381 network-blocked backend unit tests pass (eight new P6 contract scenarios); startup/import/route absence and P5 OpenAPI regressions remain passing. After tightening completion's full-only OpenAPI response, all 11 targeted P6/OpenAPI tests pass. Backend lint, format-check, typecheck/clean build, frontend build and diff checks pass; frontend retains its existing large-chunk advisory. No database integration or actual DB-backed startup was run: 6A changes no persisted model/mutation/transaction or mounted route. Transactional correctness is required evidence for 6B/6C, not established by these contract tests. No dependencies/lockfiles/frontend source/CI change, real email/operator apply, commit/push or automatic 6B continuation. Suggested commit: `feat(users): define profile and onboarding contracts`.
 
 ## P7 - Frontend TypeScript, layouts, routing and authentication UI
 

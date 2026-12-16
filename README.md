@@ -1,5 +1,7 @@
 # UniCon
 
+P5 is finally owner-accepted 17/17 at `71cafe7`, with all three jobs successful in [CI 49801613573](https://github.com/jjbacnis/UniCon/actions/runs/49801613573) (owner-reported). P6 6A prepares unmounted profile schemas/DTO/contracts only; completion and PATCH remain unavailable until 6B/6C. See [Profile and Onboarding contracts](docs/PROFILE_ONBOARDING.md). Historical P5 candidate statuses below are superseded by this acceptance.
+
 COMP229 Group Project: MERN stack backend for student campus and event map app (Part 1).
 
 **Be part of what happens next**
