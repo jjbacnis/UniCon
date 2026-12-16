@@ -1,12 +1,16 @@
 # P7 Stage 1 — Development Environment & Contracts
 
 Status: preparation in progress, not accepted. Inspection date: December 16, 2026.
-The owner-authorized `auth:indexes --apply` returned uncertain/exit 75; storage
-readiness is not reached. The subsequently authorized Atlas compatibility fix and
-read-only inspection passed; seven required collections remain absent. Further
-apply and startup operations await separate authorization.
-No Institution apply, DNS mutation, Resend account mutation, real email or deployment
-has been performed. The owner separately authorized committing and
+The first owner-authorized `auth:indexes --apply` returned uncertain/exit 75.
+After the Atlas compatibility fix at `08c2235`, successful remote CI and a separately
+authorized repeat apply, storage readiness is now confirmed: `AUTH_INDEXES_READY`,
+exit 0. The owner accepted `08c2235` and this structural outcome, independently
+confirmed all three remote CI jobs successful, then authorized one Institution
+apply. Centennial College is now created with confirmed `INSTITUTION_CREATED`,
+exit 0. The subsequently owner-authorized development startup with Fake Email,
+startup storage verification, public health check and clean shutdown all passed.
+No DNS mutation,
+Resend account mutation, real email or deployment has been performed. The owner separately authorized committing and
 pushing this preparation documentation and reviewed Institution input; this does not
 accept Stage 1. Auth runtime implementation must wait for Stage 1 acceptance.
 
@@ -403,6 +407,445 @@ Stop for owner review and separate commit/push/remote CI acceptance. Repeating
 Stage 1 acceptance remain separate subsequent steps. Do not begin Stage 2.
 Suggested commit: `fix(auth): inspect Atlas storage metadata by exact collection name`.
 
+### Authorized repeat auth:indexes apply — ready
+
+The owner explicitly authorized a repeat `auth:indexes --apply` after the Atlas
+compatibility fix was committed and pushed as `08c2235`. Before execution:
+
+- Working tree was clean on `feat/frontend` at
+  `08c223515664502ecc1e5f245e5ca9a21e033f6a`.
+- Remote [CI run 49833638195](https://github.com/jjbacnis/UniCon/actions/runs/49833638195)
+  has all three jobs successful: backend quality/types/tests, frontend quality/build
+  and isolated MongoDB integration. These results were queried directly.
+- A fresh backend build passed. Offline validation reconfirmed exactly the four
+  private operator variables, private file/directory permissions,
+  `unicon_dev_operator`, development/`unicon_dev` and the unchanged independently
+  reviewed registry/fingerprint. No credentials or URI were emitted.
+- The freshly built real CLI offline plan passed under the network-blocking preload:
+  `planned` / `OPERATOR_PLAN_VALID`, exit 0, operation ID
+  `56d50c3a-0e3f-4efe-90d8-2c3f0cea0266`.
+
+The exact structural invocation documented above then ran **once**, without the
+network-blocking preload, from the private operator directory with a clean inherited
+environment containing only PATH. The existing CLI retained all target guards,
+complete preflight, DDL restrictions, finite budgets and final full verification.
+
+```json
+{
+  "operationId": "f6798a6c-74b3-4411-b2a6-e396bb26e13f",
+  "command": "auth:indexes",
+  "status": "ready",
+  "code": "AUTH_INDEXES_READY",
+  "environment": "development",
+  "targetFingerprint": "sha256:89c4a84d2d3cceda6b64d8d6248c1990eda1fe21bc84067e93f2ec63443c7d1c"
+}
+```
+
+Process exit: **0**. The command's mandatory final topology and complete metadata /
+build-aware index verification confirmed aggregate structural readiness. This is
+an observation of required structure, not an attribution of every created index
+or a guarantee of future permissions/transaction success. The earlier uncertain
+audit remains unchanged historical evidence; no rollback is inferred.
+
+The exact safe audit, exit code and private-file equality results are retained in
+Git-ignored `frontend/.p7-operator/.env.auth-indexes-apply-f6798a6c-74b3-4411-b2a6-e396bb26e13f.json`.
+The new plan record is retained alongside it with its operation ID. Byte digests
+confirm both runtime and operator `.env` files were unchanged during each invocation.
+
+No Institution/User/admin creation, document/budget/binding write, production/test
+Atlas access, runtime configuration/permission/DNS/Resend change, real email or
+backend startup was performed. No additional commit/push is included in this apply
+follow-up. Centennial College provisioning remains a separately authorized
+`institutions:create --apply` operation. Fake Email startup, Resend configuration /
+controlled OTP smoke and Stage 1 acceptance remain later independent steps; Stage 2
+is not started.
+
+### Authorized Centennial College Institution apply — created
+
+The owner accepted commit `08c2235` and the successful structural apply, reported
+independent confirmation that all three remote CI jobs succeeded, and explicitly
+authorized **one** `institutions:create --apply` using the existing operator target
+and `frontend/review/p7/centennial-college.json`. Conflict/error/uncertainty would
+stop the operation without another invocation or data repair.
+
+Before connection, the unchanged compiled operator from the successful fresh build
+above revalidated the existing development registry against the independently
+approved fingerprint. Offline checks confirmed `unicon_dev`, `unicon_dev_operator`,
+exactly the four operator variables and private directory/file permissions. The
+tracked input has no changes relative to HEAD, is a regular file, passes the
+Institution schema and exactly matches the approved Centennial payload. No runtime
+configuration, credential or permission was changed.
+
+The real CLI plan ran with the network-blocking preload and a clean inherited
+environment containing only PATH: `planned` / `OPERATOR_PLAN_VALID`, exit **0**,
+operation ID `06207cb1-0d1f-42e0-ba87-a88562e67f17`. This was offline validation,
+not a live existence check. The exact Institution apply command documented above
+then ran once from the private operator directory, without the network-blocking
+preload, using the existing CLI guards, index verification and operation budgets.
+
+```json
+{
+  "operationId": "d80e370f-c34a-44ad-a831-32468d9b82f2",
+  "command": "institutions:create",
+  "status": "created",
+  "code": "INSTITUTION_CREATED",
+  "environment": "development",
+  "targetFingerprint": "sha256:89c4a84d2d3cceda6b64d8d6248c1990eda1fe21bc84067e93f2ec63443c7d1c",
+  "affectedId": "6b22afd154b641fabdc914b6"
+}
+```
+
+Process exit: **0**. The existing operator confirmed creation after required index
+verification and acknowledged insertion. The stable Institution ID is
+`6b22afd154b641fabdc914b6`. No second invocation was made to demonstrate noop; the
+created acknowledgment is the evidence for this authorized operation.
+
+Exact safe audit, exit code and input/private-file equality results are retained in
+Git-ignored `frontend/.p7-operator/.env.institutions-create-apply-d80e370f-c34a-44ad-a831-32468d9b82f2.json`,
+with the offline plan record alongside it. Byte digests confirm the approved JSON
+input, runtime `.env` and operator `.env` were unchanged during each invocation.
+Both new records use mode 0600. No credentials, URI, raw provider/driver error or
+personal data were emitted.
+
+Only the approved Institution operation was performed; no User/admin provisioning,
+backend startup, email, production/test Atlas access, permission/DNS/Resend change,
+application source change or commit/push occurred. The earlier structural-apply
+notes remain historical evidence for that operation. Fake Email startup and later
+Resend/controlled OTP smoke require separate authorization. Stage 1 remains in
+progress, with no automatic Stage 2 continuation.
+
+Documentation verification: targeted Prettier and `git diff --check` pass. Existing
+local tests and remote CI evidence above apply to unchanged application source;
+no additional test/build or startup result is claimed for this operator-only task.
+Suggested documentation commit:
+`docs(p7): record development storage and Centennial provisioning outcomes`.
+
+### Authorized development backend startup / health / shutdown — passed
+
+The owner accepted the confirmed Institution creation and completion of MongoDB
+preparation, then authorized one development backend smoke using the existing
+`backend/.env`, runtime user `unicon_dev` and `EMAIL_ADAPTER=fake`. No further
+operator command or authentication request was included.
+
+Initial port inspection found port 3000 occupied by Node PID 33724, with its working
+directory in the separate `/Users/vadimiskakov/Centennial/UniCon/backend` checkout.
+The agent did not signal that process. The owner stopped it and confirmed the port
+was free. Subsequent `lsof` inspection and short bind/release probes on both loopback
+families confirmed availability before starting the authorized backend.
+
+Offline runtime checks used the existing parsers without emitting private values:
+
+- `development` / `unicon_dev`, URI username `unicon_dev`, port 3000, Fake Email.
+- Runtime target fingerprint matches the independently reviewed pin above; no pin
+  was regenerated or registry modified.
+- API/frontend origins are `http://localhost:3000` / `http://localhost:5173`, with no
+  trusted-proxy ranges. The runtime environment contains no duplicate settings.
+- All 116 emitted application JavaScript modules exist and are newer than their
+  corresponding TypeScript sources and build configuration/package inputs. Source
+  and HEAD are unchanged since the fresh successful build recorded above; no
+  rebuild or additional full test run was needed for this startup-only task.
+
+A temporary local smoke harness outside the repository called the real exported
+`dist/server.js` `start()` from the backend directory with a clean inherited
+environment containing PATH only. The unchanged startup function itself loaded
+`backend/.env`, validated configuration, connected through the real guarded runtime
+connector and awaited aggregate storage verification before creating/listening on
+the HTTP server. No readiness function, app factory or database adapter was replaced.
+Reaching the listener therefore confirms actual startup storage verification, not
+merely a separately invoked check. Runtime model/connection implicit DDL remained
+disabled by existing application code.
+
+The only HTTP request was `GET http://localhost:3000/api/health`, without credentials,
+Origin, cookies or a request body. The actual router contract is public static
+health: **HTTP 200**, `Content-Type: application/json; charset=utf-8`, body
+`{"success":true,"status":"ok"}`, no `Set-Cookie`. Health does not itself query
+storage; startup verification and the health response are separate evidence.
+
+Safe startup / health / shutdown output (application lines and explicit harness
+observations; no URI, credentials, configuration objects or personal data):
+
+```text
+Preflight passed: current build, approved development target, runtime unicon_dev, Fake Email; port 3000 free.
+MongoDB connected
+Startup passed: real start() completed storage verification before listening on port 3000.
+==== The app is running on http://localhost:3000
+GET /api/health -> HTTP 200 {"success":true,"status":"ok"}; no Set-Cookie.
+Shutdown: owned HTTP server closed.
+Shutdown: owned MongoDB connection closed.
+Shutdown verified: no listener on port 3000 (IPv4/IPv6 connection refused).
+```
+
+The application also emitted one allowlisted completion record for the GET: status
+200, completed, duration 1.897ms. The harness explicitly closed idle connections,
+awaited HTTP `server.close()` and then `mongoose.disconnect()`. MongoDB readyState
+was zero; IPv4/IPv6 connection probes returned ECONNREFUSED. An independent final
+`lsof -nP -iTCP:3000 -sTCP:LISTEN` returned no listener. The harness process exited
+**0**. Its shutdown hooks are temporary verification scaffolding, not a new
+application signal/shutdown implementation.
+
+Smoke operation ID: `ddace897-3516-47b5-b868-54506f4ec996`. A safe structured record
+including configuration facts, health result, startup/shutdown observations and
+file equality checks is retained with mode 0600 in Git-ignored
+`frontend/.p7-operator/.env.runtime-smoke-ddace897-3516-47b5-b868-54506f4ec996.json`.
+Before/after byte digests confirm application TypeScript sources and both private
+`.env` files are unchanged. No OTP, User, Session, operator invocation, email,
+permission/DNS/Resend change, application source edit or commit/push occurred.
+
+For an owner-controlled foreground start with the same existing Fake configuration
+and current build, first ensure port 3000 is free, then run:
+
+```sh
+cd /Users/vadimiskakov/Centennial/UniCon-frontend/backend
+env -i PATH="$PATH" npm start
+```
+
+This loads the private backend `.env` without inherited application setting
+overrides. Stop the foreground process with Ctrl+C when finished. The smoke's
+explicit HTTP/MongoDB close verification does not claim equivalent graceful signal
+handling is implemented by the ordinary `npm start` entrypoint.
+
+Targeted documentation Prettier and `git diff --check` pass. MongoDB preparation,
+Institution provisioning and this Fake Email startup smoke are evidenced. Resend
+configuration, controlled OTP smoke and final Stage 1 acceptance remain pending;
+Auth Runtime / Stage 2 has not started.
+Suggested documentation commit:
+`docs(p7): record provisioning and Fake Email backend startup verification`.
+
+### Email infrastructure follow-up — validated offline, real sending pending
+
+The owner reports manual setup of Resend domain `mail.uniconnection.app`: Verified,
+region us-east-1, verified DKIM/SPF/MX, sending enabled, receiving disabled, and a
+separate `unicon-dev` Sending Access key restricted to this domain. Tracking was not
+configured. These are owner-reported dashboard facts, not an independent provider
+API/domain/key permission test. Tracking not configured does **not** confirm open
+and click tracking are OFF; both settings and account quota/other usage still need
+explicit review before real sending.
+
+The owner also reports Cloudflare R2 bucket `unicon-public-assets`, custom domain
+`assets.uniconnection.app`, minimum TLS 1.2 and disabled Public Development URL.
+Only the public asset was fetched here; no R2, DNS, permission, Resend or secret
+mutation was performed, and no authenticated provider call was made.
+
+The first offline parser check rejected the owner-supplied display-form sender
+`UniCon <noreply@mail.uniconnection.app>`: `EMAIL_FROM` accepts a mailbox only. The
+existing Resend adapter formats it as `Unicon <mailbox>` itself. The owner then
+updated `.env` privately. A fresh parser check confirmed this current configuration:
+
+```dotenv
+EMAIL_ADAPTER=fake
+EMAIL_FROM=noreply@mail.uniconnection.app
+EMAIL_LOGO_URL=https://assets.uniconnection.app/email/unicon-logo-v1.png
+RESEND_API_KEY=<private; present, never emitted>
+```
+
+Both the actual current configuration and a separate in-memory copy with only
+`EMAIL_ADAPTER=resend` pass `parseEnvironment`. The persisted adapter remains Fake.
+The development target matches the existing independently approved fingerprint and
+URI user `unicon_dev`. The parser validates API-key shape/presence/distinctness,
+not provider authenticity, scope or deliverability. Effective email settings remain
+5000ms timeout, one retry (at most two transport attempts per logical delivery),
+two provider HTTP requests/second; OTP remains six digits, 600-second lifetime,
+60-second resend cooldown, maximum three resends and five incorrect attempts.
+No configuration was changed by the agent. A post-recheck private digest baseline
+confirms the owner-updated `.env` remains byte-for-byte unchanged during the rest
+of this task; earlier invalid-sender results are historical, not the current state.
+
+#### Published logo verification and mismatch
+
+Historical comparison before the owner's canonical-asset decision below. The
+mismatch was subsequently resolved by the explicitly authorized local sync; the
+published R2 file was not changed.
+
+Read-only HTTPS GET of
+`https://assets.uniconnection.app/email/unicon-logo-v1.png` returned **HTTP 200**,
+`Content-Type: image/png`, **9006 bytes**, with no redirect. Normal certificate
+verification was retained and curl required HTTPS/TLS 1.2 or newer. This is public
+availability evidence, not an independent audit of the Cloudflare minimum-TLS rule.
+The sandbox initially blocked DNS; the authorized network execution succeeded.
+
+Both published and local files have valid PNG signatures, complete chunk bounds,
+CRC checks, deflate streams and RGBA scanline/filter structure; system image tooling
+also recognizes both PNGs. Their content differs:
+
+| Property   | Published asset                                                    | Repository versioned asset                                         |
+| ---------- | ------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| Dimensions | 512 × 512                                                          | 480 × 480                                                          |
+| Bytes      | 9006                                                               | 18279                                                              |
+| Encoding   | 8-bit RGBA, non-interlaced                                         | 8-bit RGBA, non-interlaced                                         |
+| Alpha      | Transparent pixels present                                         | Fully opaque                                                       |
+| SHA-256    | `82f47c552f6d7f1d1717e7fa9329b57e9ec239becfa52ad33ce79a952a2b09b0` | `da1872689ae4ca97b493ef5bfc13d7018fc238875a6ef42c648fd26b1c968dbf` |
+
+Direct image inspection also shows different contours/padding. The hosted image is
+therefore not the exact approved export at
+`backend/src/shared/email/assets/unicon-logo-v1.png`; this is more than metadata-only
+re-encoding. The downloaded public file is retained at `/tmp/unicon-public-logo.png`;
+repository and hosted files were not replaced. Resolve this before accepting the
+email asset: either publish the existing canonical export under a separately
+approved operation or explicitly review/version the alternative. Preserve immutable
+asset content through any live delivery retry horizon; no automatic replacement is
+part of this task.
+
+#### Synthetic local preview
+
+The existing `scripts/preview-emails.cjs` ran against the current compiled renderer
+with `test/support/no-network.cjs` preloaded and a clean inherited environment. It
+does not read `.env`, connect to a database or invoke a provider. Direct script
+execution avoided the npm wrapper's unnecessary rebuild; application source and
+compiled template code are unchanged from the successful build above.
+
+Preview index: `/tmp/unicon-email-preview-VSnQUD/index.html` (temporary local files).
+Twenty files cover OTP, New Sign-in and Security Alert with 320/375/600px iframe
+viewports, image-disabled variants and plain text. Static checks confirm contiguous
+synthetic `001234`, ten-minute initial-request validity copy, all variants present,
+no scripts, and a byte-identical copy of the local PNG. Ordinary preview HTML uses
+that local PNG through a relative path; it intentionally does not demonstrate the
+different public image or consume runtime `.env` settings.
+
+The published/local PNGs were visually inspected directly. Browser setup found no
+available browser, so HTML visual layout/overflow and real Gmail/Outlook/Apple Mail
+compatibility are **not** claimed. The owner can open the index locally, retaining
+the complete directory beside it. No real email was sent.
+
+#### Owner-selected canonical email logo v1 — synchronized
+
+The owner accepted the email configuration findings and selected the already
+published transparent 512 × 512 R2 PNG as canonical **email logo v1**, explicitly
+authorizing local synchronization under the existing filename. This resolves the
+historical 480px/512px mismatch above without changing templates or original designs.
+No real OTP or other email has been sent in these Stage 1 preparation tasks.
+
+A fresh HTTPS GET of the agreed URL returned HTTP 200, `Content-Type: image/png`,
+9006 bytes. Its SHA-256 matched the previously observed owner-selected public file
+before local replacement. PNG signature, dimensions/encoding, chunk CRCs and
+inflated scanline size were checked. Only
+`backend/src/shared/email/assets/unicon-logo-v1.png` was replaced, byte-for-byte
+from that download. The resource README now identifies the selected publication,
+transparent 512px format, byte length, checksum and immutable version/retry policy.
+It does not assert an unverified export process for this owner-provided publication.
+
+The published download, repository asset and freshly generated preview copy all
+have the same SHA-256:
+
+```text
+82f47c552f6d7f1d1717e7fa9329b57e9ec239becfa52ad33ce79a952a2b09b0
+```
+
+The unchanged existing preview script ran again with the network-blocking preload:
+
+```sh
+cd /Users/vadimiskakov/Centennial/UniCon-frontend/backend
+env -i PATH="$PATH" node --require ./test/support/no-network.cjs scripts/preview-emails.cjs
+```
+
+New preview index: `/tmp/unicon-email-preview-464FB1/index.html`. All 20 artifacts
+were checked: OTP/New Sign-in/Security Alert, 320/375/600px iframe viewports,
+image-disabled and plain-text variants, contiguous synthetic `001234` and a PNG
+copy identical to the canonical asset. Earlier preview directories remain
+historical; use this new directory to review the chosen logo. To open on macOS:
+
+```sh
+open /tmp/unicon-email-preview-464FB1/index.html
+```
+
+The complete directory must stay together so relative image paths work. The agent
+did not launch a GUI or claim HTML visual/real-mail client acceptance. Existing
+network-blocked `test/email.test.js` passes **15/15**, including preview export,
+PNG/fallback and rendering/adapter regressions. Targeted README/Stage 1 formatting
+and `git diff --check` pass. No full build/integration run is claimed or required
+for this binary-resource/documentation change.
+
+Original `design/` files, email templates/version/display dimensions, application
+logic, scripts and `.env` remain unchanged. No R2/DNS/Resend/permission mutation,
+backend startup, real send, commit/push or Stage 2 work occurred. The remaining
+real-send gates are explicit tracking OFF, account quota/usage review, one approved
+owner-controlled institutional recipient and separate authorization of the smoke.
+Suggested commit after review:
+`chore(email): sync canonical transparent logo v1 and refresh preview evidence`.
+
+#### Proposed first real OTP smoke — requires separate authorization
+
+The first smoke is deliberately one initial delivery through the existing API.
+It does not include `verify-code`, onboarding, User/Session creation, intentional
+resend or security email testing. Those need a later explicit scope.
+
+1. Privately select **one owner-controlled, reachable mailbox** with an exact
+   Centennial domain (`my.centennialcollege.ca` or `centennialcollege.ca`). The sender
+   `noreply@mail.uniconnection.app` is not an eligible recipient institution domain.
+   Confirm the approved recipient privately; do not commit its address or OTP.
+2. Use the owner-selected canonical transparent logo v1 synchronized above. Confirm
+   Resend open **and** click tracking OFF, available account quotas/other usage and
+   the domain-scoped Sending Access
+   key. Confirm the corrected bare sender still passes the parser. Domain/key
+   acceptance and mailbox delivery remain unproven until the controlled operation.
+3. Obtain separate approval for starting the backend with a **process-only** Resend
+   override and one `POST /api/auth/request-code` to that exact private recipient.
+   Scope includes committed OTP slot, persistent rate-limit binding/budget state
+   and delivery ledger writes, plus up to two existing bounded transport attempts
+   under one immutable delivery/idempotency identity. No policy/key reset or
+   application change is proposed. Keep port 3000 free; preserve all existing keys.
+4. Only after that approval, run from backend with the existing `.env`:
+
+   ```sh
+   cd /Users/vadimiskakov/Centennial/UniCon-frontend/backend
+   env -i PATH="$PATH" EMAIL_ADAPTER=resend npm start
+   ```
+
+   This does not edit `.env`; startup's normal dotenv behavior retains the explicit
+   process override. Confirm storage verification/listen and `GET /api/health`.
+   Do not send anything if validation/readiness fails.
+
+5. Privately prepare a regular UTF-8 request file outside Git with exactly
+   `{"email":"<approved owner-controlled institutional mailbox>"}`; the placeholder
+   is intentionally invalid. Keep request/response/header files private. Then send
+   **once**, using the existing browser-auth transport contract:
+
+   ```sh
+   curl --silent --show-error --retry 0 --connect-timeout 5 --max-time 30 \
+     --request POST 'http://localhost:3000/api/auth/request-code' \
+     --header 'Origin: http://localhost:5173' \
+     --header 'X-UniCon-Client: web' \
+     --header 'Content-Type: application/json' \
+     --data-binary '@/ABSOLUTE/PRIVATE/otp-request.json' \
+     --dump-header '/ABSOLUTE/PRIVATE/otp-response-headers.txt' \
+     --output '/ABSOLUTE/PRIVATE/otp-response.json' \
+     --write-out 'HTTP %{http_code}\n'
+   ```
+
+   This is a manual API transport check; it is not browser/CORS/Stage 2 acceptance.
+   No Authorization or Cookie header, query or extra body fields are needed.
+
+6. Expect HTTP **200**, `Cache-Control: private, no-store`, `X-Request-ID`, no
+   `Set-Cookie`, and exactly `success:true` with data containing `challengeId`,
+   `expiresAt`, `resendAvailableAt`. API JSON contains no OTP. A newly reserved
+   delivery returns success only after the existing adapter records provider
+   acceptance; **acceptance is not mailbox delivery**. An existing active challenge
+   can return the original metadata without another send. Do not repeatedly request
+   a code to force email or bypass that behavior.
+7. Check the approved inbox/spam manually. Confirm one logical OTP email, sender
+   display **Unicon**, subject **Sign in to Unicon**, six contiguous/copyable digits
+   (including any leading zero), ten-minute validity from the initial request,
+   readable plain text/images-disabled content and the reviewed logo. Inspect raw
+   headers for actual SPF/DKIM/DMARC results and alignment; do not assume dashboard
+   verification proves inbox authentication. Check for unwanted tracking pixels or
+   rewritten links. Retain only redacted status/request/provider IDs and timings;
+   no real mailbox, OTP, body or API key in committed evidence.
+8. On any HTTP error, timeout, provider/delivery uncertainty or missing mail, stop
+   without manual retry/resend/data repair. A 503 can follow committed budgets/slot/
+   ledger changes or uncertain delivery; it does not prove nothing was sent. On 429
+   retain Retry-After evidence; never reset limiter state/keys. Intentional recovery
+   or resend after the returned cooldown requires its own explicit decision.
+9. Stop the owned backend and confirm port 3000 is free. The existing `.env` stays
+   Fake throughout; removing the process override restores the usual Fake start.
+   Record safe evidence and stop for owner review before any verification journey
+   or Stage 1 acceptance.
+
+No backend startup, OTP request, User/Session creation, authenticated Resend API call,
+real send, adapter switch, DNS/R2 mutation, application source edit or commit/push
+occurred in this preparation. Targeted documentation formatting and diff checks
+pass; no additional application test/build or provider deliverability result is
+claimed. Suggested commit after review:
+`docs(p7): record email preflight, logo mismatch and controlled OTP smoke plan`.
+
 ## Public DNS observations
 
 Read-only queries through the system resolver returned:
@@ -570,9 +1013,11 @@ been rerun for this documentation/input-only preparation.
 - [x] Independent Atlas Connect target/pin reviewed and compared offline; live grants
       and separately proposed operator permissions remain unverified/unapplied.
 - [x] Both real-target offline plans return `OPERATOR_PLAN_VALID` with exit 0.
-- Separately approved storage/Institution operations return confirmed outcomes.
-- Backend startup verifies readiness against the approved development target;
-  frontend uses the fixed localhost port. No auth runtime source changes.
+- [x] Separately approved storage/Institution operations return confirmed ready/created
+      outcomes, accepted by the owner.
+- [x] Authorized Fake Email backend startup passes aggregate storage verification,
+      public health contract and clean shutdown, with port 3000 released. Frontend
+      localhost integration remains for the later controlled browser smoke.
 - Resend verification/DNS/tracking/quota/key/sender/logo settings reviewed;
   any actual changes and mailbox smoke separately approved and evidenced.
 - Appropriate both-app checks and updated shared handoff status, with secrets and

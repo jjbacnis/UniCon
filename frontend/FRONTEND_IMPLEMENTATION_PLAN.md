@@ -21,8 +21,33 @@ metadata filters with exact-name queries. Local backend checks pass (394 unit /
 314 isolated integration tests), and both builds pass. Live read-only inspection
 passes with compatible existing `users`, `events`, `eventhistories`; seven required
 collections remain absent, so storage is not ready. Existing operator permissions
-and runtime configuration are unchanged. The fix awaits owner/remote CI review;
-repeat apply and startup require separate authorization. DNS changes, real email
+and runtime configuration are unchanged. The fix was committed/pushed at `08c2235`;
+all three jobs in CI 49833638195 subsequently passed. The owner then separately
+authorized one repeat `auth:indexes --apply`, which returned `ready` /
+`AUTH_INDEXES_READY`, exit 0 (operation `f6798a6c-74b3-4411-b2a6-e396bb26e13f`).
+Aggregate structural readiness is now confirmed; this supersedes the earlier
+missing-structure observation above. The owner accepted `08c2235` and structural
+readiness, independently confirmed remote CI, then authorized one Centennial
+Institution apply. It returned `created` / `INSTITUTION_CREATED`, exit 0, operation
+`d80e370f-c34a-44ad-a831-32468d9b82f2`, stable Institution ID
+`6b22afd154b641fabdc914b6`. Input and both private environments are unchanged.
+The owner accepted provisioning and authorized a development backend smoke with
+runtime `unicon_dev` and Fake Email. Current build/runtime target checks, real startup
+storage verification, `GET /api/health` (200, `success:true,status:ok`) and explicit
+HTTP/MongoDB shutdown all pass; port 3000 is released. Source and private `.env`
+files are unchanged. No OTP/User/Session/operator operation was included. The owner
+subsequently configured Resend/R2 manually. After the owner corrected `EMAIL_FROM`
+to a bare mailbox, the current Fake configuration and an in-memory Resend candidate
+both pass the parser without agent changes to `.env`. Public logo GET returns
+200/image/png. The owner selected the published transparent 512px PNG as canonical
+email logo v1 and authorized replacing the historical opaque 480px local asset.
+Download, repository asset and refreshed synthetic preview copy now share SHA-256
+`82f47c552f6d7f1d1717e7fa9329b57e9ec239becfa52ad33ce79a952a2b09b0`.
+The asset README and Stage 1 evidence are updated; all 15 email tests pass. New
+preview: `/tmp/unicon-email-preview-464FB1/index.html`; HTML browser visual review
+remains unperformed. Tracking OFF/quota review and one privately approved recipient
+remain gates for the documented one-request OTP smoke. No sending or Resend switch
+has occurred. DNS changes, real email
 and auth runtime implementation are not authorized by this preparation. Each
 concrete external mutation requires separate approval; Stage 2 waits for Stage 1 acceptance.
 See [environment inspection, joint setup sequence and offline operator templates](review/p7/DEVELOPMENT_ENVIRONMENT.md).
