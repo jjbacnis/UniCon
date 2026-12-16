@@ -53,6 +53,7 @@ test('management service verifies raw Access before any database lookup and reje
 
 const express = require('express');
 const { dispatch } = require('./support/http.cjs');
+const { assertResponse } = require('./support/openapi.cjs');
 const { requestContext } = require('../dist/middleware/request-context');
 const { errorHandler } = require('../dist/middleware/error-handler');
 const {
@@ -171,6 +172,11 @@ test('strict HTTP validation rejects bodies/query/media/duplicate headers before
       headers: { authorization: 'Bearer fixture', ...request.headers },
     });
     assert.ok(response.status >= 400);
+    assertResponse(
+      request.method ?? 'GET',
+      request.method === 'PATCH' ? '/api/sessions/{id}' : '/api/sessions',
+      response,
+    );
     assert.equal(response.headers['set-cookie'], undefined);
     assert.equal(response.headers['cache-control'], 'private, no-store');
   }

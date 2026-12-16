@@ -33,16 +33,16 @@ test(
     await User.createIndexes();
     await User.create({
       email: 'isolation@example.invalid',
-      qrToken: 'synthetic-shared-qr',
-      hashed_password: 'synthetic-noncredential-hash',
+      institutionId: new context.mongoose.Types.ObjectId(),
+      emailVerifiedAt: new Date('2035-01-01T00:00:00Z'),
       firstName: 'Independent',
     });
     // Verify the unique index exists within each context without exercising password auth.
     await assert.rejects(
       User.create({
         email: 'isolation@example.invalid',
-        qrToken: 'other-synthetic-qr',
-        hashed_password: 'synthetic-noncredential-hash',
+        institutionId: new context.mongoose.Types.ObjectId(),
+        emailVerifiedAt: new Date('2035-01-01T00:00:00Z'),
       }),
       (error) => error.code === 11000,
     );
@@ -64,7 +64,7 @@ test(
         const users = await User.find().lean();
         assert.equal(users.length, 1);
         assert.equal(users[0].firstName, 'Independent');
-        assert.equal(users[0].qrToken, 'synthetic-shared-qr');
+        assert.equal(users[0].emailVerifiedAt.toISOString(), '2035-01-01T00:00:00.000Z');
       } else throw new Error('Unknown isolation command');
       process.send({ type: command.type, count: await User.countDocuments() });
     }

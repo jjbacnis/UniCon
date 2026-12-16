@@ -1,60 +1,18 @@
 "openapi": "3.1.0"
 "info":
-  "title": "UniCon P5 authentication contracts"
-  "version": "0.1.0"
-  "description": "06A.1 contracts with 06A.2 browser-security and 06B.1 internal Institution identity foundations. Operations below describe the target P5 API; implemented internal adapters remain unmounted, with individual implementation status noted. GET /api/users/me currently has a different legacy contract documented in backend/README.md. Live legacy password routes remain until 06G.1 cutover. No Institution Admin HTTP API. No real personal data or credentials in examples."
-"x-browser-security-foundation":
-  "implemented": "Exact configured-origin credentialed CORS, checked OPTIONS preflight before auth/parsing, Vary: Origin, allowed Content-Type/Authorization/X-UniCon-Client and exposed Retry-After/X-Request-ID. Helmet and explicit trusted proxy IP/CIDR handling are connected."
-  "limits": "Auth request bodies: 8192 bytes; general resource bodies: 102400 bytes. Safe PAYLOAD_TOO_LARGE 413. Auth responses are private, no-store before parsing/CORS."
-  "guards": "Reusable but unmounted until cutover: exact single trusted Origin, X-UniCon-Client: web, application/json when a body is specified. Missing/null/malformed/multiple/untrusted Origin: AUTH_ORIGIN_FORBIDDEN 403; marker: AUTH_CLIENT_REQUIRED 403; media type: UNSUPPORTED_MEDIA_TYPE 415. Development has no bypass."
-  "preflight": "Allowed preflight: 204 without mutations, cookies or auth; invalid Origin: 403; unsupported requested method/headers: VALIDATION_ERROR 400. Untrusted ordinary resource requests get no CORS permission but still require normal authorization."
-  "cookies": "Set/clear helpers only; no live refresh handler. HttpOnly, SameSite Strict, host-only Path /, Secure for production/HTTPS; expiry supplied by Session caller. Express 5 clearing uses an expiry in the past without positive Max-Age."
-"x-institution-identity-foundation":
-  "implemented": "Internal Institution model/validation/creation/exact-domain lookup/DTO; shared email normalization with future OTP contracts. Both service operations accept optional caller-owned ClientSession. No HTTP operation or actual provisioning."
-  "ownership": "Unique slug and unconditional unique multikey emailDomains index, independent of registrationEnabled; normalized intra-array duplicates rejected. Disabled registration retains domain ownership and identity lookup."
-  "boundary": "06B.1.1 implements a separate guarded institutions:create CLI; no actual provisioning. No POST /api/institutions. Existing User model, legacy password routes, qrToken and current HTTP contracts remain unchanged."
-"x-rate-limit-foundation":
-  "implemented": "06B.2 unmounted primitives: exact GCRA, strict rolling/cooldown/UTC quotas, HMAC keys and atomic Mongo bundles. No current endpoint rate enforcement is claimed."
-  "integration": "Future handlers use independent outer IP admission and transactional inner/business reservations; mandatory store failure is AUTHENTICATION_UNAVAILABLE 503, denied reservations RATE_LIMIT_EXCEEDED 429 with rounded Retry-After. Unknown commit issues no credentials and never replays business work."
-  "prerequisites": "Explicit index readiness, trusted req.ip, stable pseudonym key/policy identity, correct traffic bundles and post-commit effects. See RATE_LIMITING.md."
-"x-otp-lifecycle-foundation":
-  "implemented": "06C.1 internal deterministic OTP slots and transaction-safe lifecycle only. Same-code resend, immutable expiry/attempt continuity, single-use consumption, check-only failed-verification window and 24-hour terminal-slot cleanup. See OTP_CHALLENGES.md."
-  "boundary": "No mounted OTP handlers, live email delivery, User/Session creation or issuance. 06C.2 supplies separate unmounted email orchestration. Operation status is specified per path; legacy password routes remain active."
-"x-email-delivery-foundation":
-  "implemented": "06C.2 unmounted Fake/native-fetch Resend adapters, transactional budgets/ledger and OTP request/resend orchestration; shared versioned HTML/plain-text templates and durable future Security events. See EMAIL_DELIVERY.md."
-  "boundary": "All P5 operations below remain unmounted. No real delivery or User/Session creation; existing legacy authentication stays active. Visual/client smoke and sender activation remain pending."
-"x-session-creation-foundation":
-  "implemented": "06D.1 unmounted Session creation, User serialization fence/hard 20 limit, scope/deadline/cooldown policies and initial body commitment with private post-confirmed-commit signing. See SESSION_CREATION.md."
-  "boundary": "No mounted Session/auth handlers or OTP/User integration; later 06D.2/06E.1 add unmounted Access/rotation foundations. Legacy password/User APIs remain active; P5 HTTP paths remain unmounted."
-"x-access-authorization-foundation":
-  "implemented": "06D.2 unmounted HS256 P5 issuer/strict claims/current Session+User middleware, separate P5 runtime contexts, scope gates and conditional lastActiveAt. Narrow authorization projections exclude refresh/password/profile state. See ACCESS_AUTHORIZATION.md."
-  "boundary": "No active route cutover, Cookie/refresh/OTP handler or P6 completion. Legacy routes still use legacy auth. Historical onboarding expiry limits onboarding scope only; P5 operations below remain unmounted."
-"x-refresh-rotation-foundation":
-  "implemented": "06E.1 unmounted hardened-C rotation, independent IP/inner Session admission, User-to-Session CAS, complete grace ring and targeted revoke with durable Security event. Shared confirmed-commit signing; no history collection. See REFRESH_ROTATION.md."
-  "boundary": "All HTTP operations remain unmounted. 06G.1 Step 1 adds refresh cookie transport; logout/management/OTP adapters are also internal foundations, with no legacy cutover. Service errors issue no credentials/cookie instructions; 409 never mutates cookie. Security email is post-commit best effort."
-"x-logout-foundation":
-  "implemented": "06E.2 Step 2 unmounted current-credential cleanup logout and browser adapter. Known active/suspended/deleted facts use a separate cleanup policy; ordinary eligibility stays strict. No refresh budgets, issuance gate or Security/email readiness. See LOGOUT.md."
-  "boundary": "All HTTP paths below remain unmounted. Duplicate refresh cookies are invalid as a whole; physical body absence is enforced independently of Content-Type. Safe outcomes clear only after confirmed resolution; required storage/clock/facts failure or unresolved commit returns 503 without clearing."
-"x-session-revocation-commands":
-  "implemented": "06E.2 Step 3 unmounted self/other/revoke-others commands; raw Access crypto plus shared current account/Session/management validators in User-fenced transactions. See SESSION_COMMANDS.md."
-  "atomicity": "Self JWT deadline bound to guarded mutation; other/bulk final caller/JWT revalidation. Bulk sequential in one transaction at a checked complete membership cutoff; expiry no-op allowed, storage/integrity failure rolls back all. No compromise alerts."
-  "cookies": "Browser context permits self clearing only; never gates Bearer authorization. Current MAC/retention/epoch/generation/key/commitment proof inside transaction before self revoke. Other/revoke-others do not read refresh cookie. No clear/success on unresolved commit. All actual HTTP paths remain unmounted."
-"x-verification-foundation":
-  "implemented": "06F.2 unmounted verification application and browser adapter: atomic OTP/identity/Session/event, complete guarded Access issuance, exact AccessResponse and effective-deadline refresh cookie only on success. Existing User schema/legacy routing remain unchanged; final model-backed new-user cutover is 06G.1. See OTP_VERIFICATION.md."
-  "dispatch": "Requires verification settlement with confirmed event ID AND response finish/close, in either order and once-only. Process-local cap four, no queue/retry/scanner or fake cancellation; actual settlement releases a slot. Exhaustion leaves the durable event intact. Provider failure/latency never gates response; no eventual-delivery guarantee. Refresh compromise dispatch is unchanged."
-"x-cutover-preparation":
-  "status": "06G.1 Step 1 adds only unmounted refresh HTTP transport. Existing app/server/User/password routing is unchanged. See AUTH_CUTOVER.md for future composition/middleware/index readiness contracts."
-  "readiness": "Explicit guarded index preparation and read-only aggregate verification are implemented; invocation from startup before listening is future cutover work. 06G.1 Step 2A implements guarded auth:indexes and read-only aggregate storage verification, including events/eventhistories. Startup wiring remains Step 2B; never sync/drop indexes, seed institutions/users or rotate limiter state as readiness."
-"x-deferred-paths":
-  "POST /api/users/me/complete-onboarding": "P6; same-Session credential-epoch elevation."
-  "PATCH /api/users/me": "P6; legacy PUT/DELETE self removed at P5 cutover."
+  "title": "UniCon authentication and self-profile contracts"
+  "version": "0.4.0"
+  "description": "Mounted P5 authentication and P6 onboarding/self-profile contracts. P7 frontend and P10 foreign-profile visibility remain deferred. No Institution Admin HTTP API or production-readiness claim."
+"x-cutover":
+  "status": "06G.1 Step 2B mounted with real password-free Users provisioning; password register/login/signin and legacy PUT/DELETE self are removed. No compatibility layer or database migration."
+  "readiness": "Server validates configuration/connects, verifies fixed aggregate storage read-only, then listens. Every runtime model/connection disables implicit DDL. Guarded auth:indexes and institutions:create remain separately authorized operator actions, never startup provisioning."
+  "authorization": "Current MongoDB User/Session with strict Access issuer/audience/purpose/epoch/time checks. Full scope required for Event resources/admin listing; GET self and own Session access allow onboarding. Logout retains its separate cleanup policy/readiness; list remains a read-only snapshot."
+  "http": "Exact Origin and X-UniCon-Client: web apply to OTP and cookie-auth mutations. Credentialed allowlisted CORS/preflight precedes authentication/parsing. P5 adapters precede broad resource parsers. Auth bodies are bounded to 8192 bytes; resources 102400. Physically absent body required for bodyless operations. Private/no-store and safe errors/logs apply."
+  "transport": "AccessResponse is runtime-validated before refresh cookie installation; only successful complete issuance emits credentials. Cookie is HttpOnly, SameSite Strict, host-only Path / and Secure in production. Session effective deadline caps expiry; Express clearing uses a past Expires without positive Max-Age. Errors do not mutate auth cookies except safe confirmed logout outcomes."
+  "limits": "Independent outer IP admission, transactional inner bundles and existing provider-HTTP burst one; no compensation/refund/queue/automatic resend. TTL is cleanup only. Stable persistent pseudonymous keys and explicit readiness remain mandatory."
+  "delivery": "Fake only outside production with real OTP proof. Verification Security email requires confirmed intent plus completed/closed HTTP response and process-shared cap four; existing refresh compromise delivery remains awaited best effort. No eventual-delivery guarantee."
+  "reference": "AUTH_CUTOVER.md, OTP_REQUESTS.md, OTP_VERIFICATION.md, REFRESH_ROTATION.md, LOGOUT.md and SESSION_MANAGEMENT.md retain detailed transaction/time/commit/error invariants."
 "x-error-catalog":
-  "CREDENTIALS_REQUIRED":
-    "status": 400
-    "message": "Email and password are required"
-  "INVALID_CREDENTIALS":
-    "status": 401
-    "message": "Email and/or password do not match"
   "AUTHENTICATION_REQUIRED":
     "status": 401
     "message": "Authentication required"
@@ -76,9 +34,6 @@
   "ADMIN_REQUIRED":
     "status": 403
     "message": "Administrator access required"
-  "USER_NOT_FOUND":
-    "status": 404
-    "message": "User not found"
   "EVENT_NOT_FOUND":
     "status": 404
     "message": "Event not found"
@@ -170,31 +125,22 @@
   - "name": "Authentication"
   - "name": "Sessions"
   - "name": "Users"
-"x-session-management-foundation":
-  "implemented": "06E.3 unmounted GET/PATCH Session handlers, exact DTOs, read-only consistent snapshot list and User-fenced name-only mutation. See SESSION_MANAGEMENT.md."
-  "consistency": "List uses one DB-time cutoff without fence/activity writes; activeCount equals sessions.length, current ID must be present, hard-limit violation fails closed without truncation. Sort createdAt DESC, _id DESC. Rename observes actual DB mutation time and final caller authorization; no success before confirmed commit."
-  "boundary": "No public mount, refresh cookie read/write, browser-context requirement, raw UA/IP/fingerprint or frontend change. Existing DELETE/revoke-others remain unmounted with their separate cookie-clearing rules."
-"x-otp-request-admission-foundation":
-  "implemented": "06F.1 unmounted request/resend application wrapper and browser-auth HTTP adapters. Existing OtpEmailService owns all inner challenge/email transactions; the wrapper adds independently committed IP admission only. See OTP_REQUESTS.md."
-  "precedence": "Browser/syntax checks, canonical trusted Express req.ip, confirmed outer IP admission, then existing inner orchestration and post-commit delivery. Accepted IP admission survives downstream errors; inner reservations roll back together. No User lookup or registrationEnabled gate before proof."
-  "delivery": "Active request returns original metadata without sending. Failed/unknown delivery retains challenge/budgets; recovery is an allowed metadata request then deliberate resend, never automatic. Provider HTTP average/burst policies remain unchanged (burst one); provider admission failure is safe delivery 503. Unresolved commit never initiates a send."
-  "boundary": "Parent CORS/preflight and explicit proxy trust required; no root mount, verify-code/User/Session creation, credentials/cookies, queue/worker, refund, User schema, legacy or frontend change."
 "paths":
   "/api/auth/request-code":
     "post":
       "operationId": "requestCode"
       "tags":
         - "Authentication"
-      "x-implementation-status": "planned"
-      "summary": "requestCode (planned, not mounted)"
-      "description": "Unmounted 06F.1 adapter. Strict empty params/query, bounded application/json, exact trusted Origin and X-UniCon-Client: web before any IP reservation. Independent trusted req.ip GCRA precedes existing transactional email/challenge/sending reservations; accepted IP remains charged on downstream error. No User lookup or registrationEnabled pre-proof gate. Active request returns original metadata without send/reset. Confirmed commit precedes delivery; failed/unknown delivery is safe 503 with retained budgets and no automatic resend. Recovery uses an allowed active metadata request then deliberate resend. No cookies/credentials."
+      "x-implementation-status": "implemented-mounted"
+      "summary": "requestCode"
+      "description": "Mounted 06F.1 adapter. Strict empty params/query, bounded application/json, exact trusted Origin and X-UniCon-Client: web before any IP reservation. Independent trusted req.ip GCRA precedes existing transactional email/challenge/sending reservations; accepted IP remains charged on downstream error. No User lookup or registrationEnabled pre-proof gate. Active request returns original metadata without send/reset. Confirmed commit precedes delivery; failed/unknown delivery is safe 503 with retained budgets and no automatic resend. Recovery uses an allowed active metadata request then deliberate resend. No cookies/credentials."
       "parameters":
         - "$ref": "#/components/parameters/Origin"
         - "$ref": "#/components/parameters/Client"
       "security": []
       "responses":
         "200":
-          "description": "Planned P5 success; this operation is not mounted yet."
+          "description": "Successful mounted P5 operation."
           "headers":
             "X-Request-ID":
               "schema":
@@ -237,16 +183,16 @@
       "operationId": "resendCode"
       "tags":
         - "Authentication"
-      "x-implementation-status": "planned"
-      "summary": "resendCode (planned, not mounted)"
-      "description": "Unmounted 06F.1 adapter. Strict empty params/query, bounded application/json, exact trusted Origin and X-UniCon-Client: web, then independent trusted req.ip admission. Existing OtpEmailService resolves handle and reserves sending budgets before lifecycle checks; earlier quota errors may precede lock/cooldown/expiry. One transaction reserves a distinct logical delivery and resend mutation; same OTP, original expiry and attempts. Send only after confirmed commit. No User lookup, cookies, credentials, automatic retry/resend or budget compensation."
+      "x-implementation-status": "implemented-mounted"
+      "summary": "resendCode"
+      "description": "Mounted 06F.1 adapter. Strict empty params/query, bounded application/json, exact trusted Origin and X-UniCon-Client: web, then independent trusted req.ip admission. Existing OtpEmailService resolves handle and reserves sending budgets before lifecycle checks; earlier quota errors may precede lock/cooldown/expiry. One transaction reserves a distinct logical delivery and resend mutation; same OTP, original expiry and attempts. Send only after confirmed commit. No User lookup, cookies, credentials, automatic retry/resend or budget compensation."
       "parameters":
         - "$ref": "#/components/parameters/Origin"
         - "$ref": "#/components/parameters/Client"
       "security": []
       "responses":
         "200":
-          "description": "Planned P5 success; this operation is not mounted yet."
+          "description": "Successful mounted P5 operation."
           "headers":
             "X-Request-ID":
               "schema":
@@ -291,16 +237,16 @@
       "operationId": "verifyCode"
       "tags":
         - "Authentication"
-      "x-implementation-status": "implemented-unmounted"
-      "summary": "verifyCode (implemented adapter, not mounted)"
-      "description": "Unmounted adapter; public activation remains 06G.1. Strict empty params/query, six-digit code and canonical challenge ID. Exact trusted Origin and X-UniCon-Client: web before bounded JSON parsing and trusted-IP admission. Credentials only after confirmed commit and complete current-state issuance; exact AccessResponse is validated before setting the effective-deadline HttpOnly refresh cookie. Error paths never set or clear cookies. Existing-account Security email is best effort only after verification settles with a confirmed event ID AND response finish/close, once-only under process-local in-flight cap four. Neither provider latency nor failure delays or changes authentication. Closed responses receive no credentials; committed state may remain after failed issuance/lost response. No automatic replay, eviction or delivery guarantee."
+      "x-implementation-status": "implemented-mounted"
+      "summary": "verifyCode"
+      "description": "Mounted in 06G.1 Step 2B. Strict empty params/query, six-digit code and canonical challenge ID. Exact trusted Origin and X-UniCon-Client: web before bounded JSON parsing and trusted-IP admission. Credentials only after confirmed commit and complete current-state issuance; exact AccessResponse is validated before setting the effective-deadline HttpOnly refresh cookie. Error paths never set or clear cookies. Existing-account Security email is best effort only after verification settles with a confirmed event ID AND response finish/close, once-only under process-local in-flight cap four. Neither provider latency nor failure delays or changes authentication. Closed responses receive no credentials; committed state may remain after failed issuance/lost response. No automatic replay, eviction or delivery guarantee."
       "parameters":
         - "$ref": "#/components/parameters/Origin"
         - "$ref": "#/components/parameters/Client"
       "security": []
       "responses":
         "200":
-          "description": "Implemented internal transport contract; operation remains unmounted until 06G.1."
+          "description": "Implemented and mounted in 06G.1 Step 2B."
           "headers":
             "X-Request-ID":
               "schema":
@@ -326,6 +272,8 @@
           "$ref": "#/components/responses/Error409"
         "410":
           "$ref": "#/components/responses/Error410"
+        "413":
+          "$ref": "#/components/responses/Error413"
         "415":
           "$ref": "#/components/responses/Error415"
         "429":
@@ -345,8 +293,8 @@
       "operationId": "refresh"
       "tags":
         - "Authentication"
-      "x-implementation-status": "implemented-unmounted"
-      "summary": "refresh (implemented adapter, not mounted)"
+      "x-implementation-status": "implemented-mounted"
+      "summary": "refresh"
       "description": "Strict empty params/query. Required exact trusted Origin and X-UniCon-Client: web. Body MUST be absent, including JSON {}, unsupported-media payloads and transfer framing. Hardened C, same Session; 409 REFRESH_CONFLICT issues no credentials and MUST NOT set or clear cookie. Duplicate cookies select no credential. The existing service owns syntax, independent IP admission, MAC-before-target lookup, transactional Session limits and complete issuance. Success validates exact AccessResponse before setting the successor cookie with the effective Session deadline; onboarding never extends. Every error leaves cookies untouched. Closed responses receive no credentials; committed rotation may remain after failed issuance or lost response, without recovery/reissue. Unknown credential never revokes a Session. Existing compromise-event persistence and awaited best-effort delivery remain unchanged."
       "parameters":
         - "$ref": "#/components/parameters/Origin"
@@ -355,7 +303,7 @@
         - "refreshCookie": []
       "responses":
         "200":
-          "description": "Implemented internal transport contract; operation remains unmounted until coordinated cutover."
+          "description": "Implemented and mounted in 06G.1 Step 2B."
           "headers":
             "X-Request-ID":
               "schema":
@@ -392,13 +340,14 @@
       "operationId": "logout"
       "tags":
         - "Authentication"
-      "x-implementation-status": "planned"
-      "summary": "logout (planned, not mounted)"
+      "x-implementation-status": "implemented-mounted"
+      "summary": "logout"
       "description": "Strict empty params/query. Required exact trusted Origin and X-UniCon-Client: web. Body MUST be physically absent, including JSON {} and unsupported-media bodies; no artificial JSON Content-Type is required for an absent body. Idempotent 204 after safe resolution; current refresh proof permits cleanup for active/suspended/deleted required User facts without valid Access JWT. Missing/invalid/duplicate/consumed credential clears without revocation; duplicate cookies never select a value. Required storage/clock/identity failure or unresolved commit returns 503 without clearing. No refresh request budget or compromise alert."
       "parameters":
         - "$ref": "#/components/parameters/Origin"
         - "$ref": "#/components/parameters/Client"
       "security":
+        - {}
         - "refreshCookie": []
       "responses":
         "204":
@@ -428,59 +377,426 @@
           "$ref": "#/components/responses/Error503"
         "500":
           "$ref": "#/components/responses/Error500"
-  "/api/users/me":
+  "/api/users":
     "get":
-      "operationId": "getSelf"
-      "tags":
-        - "Users"
-      "x-implementation-status": "planned"
-      "summary": "getSelf (P5 contract, not mounted with P5 auth yet)"
-      "description": "Bearer current User/Session required; no nonempty query. Onboarding may read self/list and rename/revoke self only; full scope and managementAllowedAt eligibility are required for other-session management. Unknown/foreign IDs both SESSION_NOT_FOUND. Current-session cookie clearing also observes browser Origin/header policy."
+      "operationId": "listUsers"
+      "tags": ["Users"]
+      "x-implementation-status": "implemented-mounted"
+      "summary": "Administrator account listing"
+      "description": "Current full Session and current MongoDB admin permission, strict absent body/empty query/params; private, no-store. Explicit lean AdminUserDTO validation. No pagination."
       "security":
         - "accessBearer": []
       "responses":
         "200":
-          "description": "Planned P5 success; this operation is not mounted yet."
-          "headers":
-            "X-Request-ID":
-              "schema":
-                "type": "string"
-                "format": "uuid"
-            "Cache-Control":
-              "schema":
-                "type": "string"
-                "const": "private, no-store"
+          "description": "Current administrator listing"
           "content":
             "application/json":
               "schema":
-                "$ref": "#/components/schemas/SelfUserResponse"
+                "type": "object"
+                "required": ["success", "message", "data"]
+                "additionalProperties": false
+                "properties":
+                  "success": { "const": true }
+                  "message": { "type": "string" }
+                  "data":
+                    "type": "array"
+                    "items": { "$ref": "#/components/schemas/AdminUser" }
+        "400": { "$ref": "#/components/responses/Error400" }
+        "401": { "$ref": "#/components/responses/Error401" }
+        "403": { "$ref": "#/components/responses/Error403" }
+        "503": { "$ref": "#/components/responses/Error503" }
+  /api/users/me:
+    get:
+      operationId: getSelf
+      tags:
+        - Users
+      x-implementation-status: implemented-mounted
+      summary: getSelf
+      description: >-
+        Onboarding/full Bearer with current User/Session required; physically absent body and empty
+        query/params. Returns the explicit lean self-account DTO and validated Institution summary; no admin
+        role or internal facts. Reads neither refresh cookies nor other Session targets. Missing account,
+        malformed persisted facts or unavailable storage fail closed. P6 self-profile extensions include
+        complete Education, Lifestyle and privacy preferences. Defaults only for absent extensions; malformed
+        persisted fields fail closed. Preferences do not grant cross-user access.
+      security:
+        - accessBearer: []
+      responses:
+        "200":
+          description: Successful mounted self-profile read.
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+                format: uuid
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SelfProfileResponse"
         "400":
-          "$ref": "#/components/responses/Error400"
+          $ref: "#/components/responses/Error400"
         "401":
-          "$ref": "#/components/responses/Error401"
+          $ref: "#/components/responses/Error401"
         "403":
-          "$ref": "#/components/responses/Error403"
+          $ref: "#/components/responses/Error403"
         "404":
-          "$ref": "#/components/responses/Error404"
+          $ref: "#/components/responses/Error404"
         "409":
-          "$ref": "#/components/responses/Error409"
+          $ref: "#/components/responses/Error409"
         "500":
-          "$ref": "#/components/responses/Error500"
+          $ref: "#/components/responses/Error500"
         "503":
-          "$ref": "#/components/responses/Error503"
+          $ref: "#/components/responses/Error503"
+    patch:
+      operationId: patchSelfProfile
+      x-implementation-status: implemented-mounted
+      description: >-
+        Full current raw Bearer with transaction-local User/Session authority required. Cookie ignored; no
+        Origin/client marker requirement. Nonempty supplied-leaf patch with null clearing optional data and
+        complete merged nested groups. Disjoint edits survive; identical assignments preserve business
+        updatedAt. No credentials, Session changes or foreign-profile access. Authority/deadlines rechecked
+        after writes including noops. Uncertain commit returns unavailable without claiming rollback.
+      security:
+        - accessBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PatchSelfProfileBody"
+      responses:
+        "200":
+          description: Confirmed committed self-profile update or identical-value noop; no credential/cookie changes.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SelfProfileResponse"
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+                format: uuid
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Error403"
+        "413":
+          $ref: "#/components/responses/Error413"
+        "415":
+          $ref: "#/components/responses/Error415"
+        "500":
+          $ref: "#/components/responses/Error500"
+        "503":
+          $ref: "#/components/responses/Error503"
+      x-transport:
+        bodyLimitBytes: 8192
+        contentType: application/json
+        cacheControl: private, no-store
+        emptyParamsAndQuery: true
+        scope: full
+        browserGuard: false
+      tags:
+        - Users
+      summary: Patch current self profile
+  /api/users/me/complete-onboarding:
+    post:
+      operationId: "completeOnboarding"
+      x-implementation-status: "implemented-mounted"
+      description: "Restricted Bearer AND MAC-authenticated current same-Session/epoch refresh cookie. Shares P5 refresh IP/Session admission. User-fenced atomic first-profile completion and same-Session full epoch elevation; already-completed profiles are never rewritten. Current proofs/deadlines/verifier cutoff are enforced at the guarded write. Existing commit gate and current-state Access issuance precede any response/cookie. Consumed proof outside grace is invalid without compromise effects. No replay/recovery; errors never change cookies. See PROFILE_ONBOARDING.md."
+      security:
+        - accessBearer: []
+          refreshCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompleteOnboardingBody"
+      responses:
+        "200":
+          description: "Confirmed same-Session elevation; full AccessResponse and new refresh cookie."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/AccessResponse"
+                  - properties:
+                      data:
+                        properties:
+                          scope:
+                            const: "full"
+          headers:
+            Set-Cookie:
+              description: "P5 host-only HttpOnly SameSite=Strict refresh cookie; Secure in production; effective full Session deadline. Never emitted on errors."
+              schema:
+                type: "string"
+            Cache-Control:
+              schema:
+                type: "string"
+                const: "private, no-store"
+            X-Request-ID:
+              schema:
+                type: "string"
+                format: "uuid"
+        "400":
+          description: "Safe catalog error; cookies unchanged."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Error"
+                  - properties:
+                      code:
+                        enum:
+                          - "VALIDATION_ERROR"
+                          - "INVALID_JSON"
+                          - "REQUEST_ABORTED"
+          x-error-codes:
+            - "VALIDATION_ERROR"
+            - "INVALID_JSON"
+            - "REQUEST_ABORTED"
+          headers:
+            Cache-Control:
+              schema:
+                type: "string"
+                const: "private, no-store"
+            X-Request-ID:
+              schema:
+                type: "string"
+                format: "uuid"
+        "401":
+          description: "Safe catalog error; cookies unchanged."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Error"
+                  - properties:
+                      code:
+                        enum:
+                          - "AUTHENTICATION_REQUIRED"
+                          - "ACCESS_TOKEN_MALFORMED"
+                          - "ACCESS_TOKEN_INVALID"
+                          - "ACCESS_TOKEN_EXPIRED"
+                          - "ACCOUNT_UNAVAILABLE"
+                          - "SESSION_EXPIRED"
+                          - "SESSION_REVOKED"
+                          - "REFRESH_TOKEN_INVALID"
+          x-error-codes:
+            - "AUTHENTICATION_REQUIRED"
+            - "ACCESS_TOKEN_MALFORMED"
+            - "ACCESS_TOKEN_INVALID"
+            - "ACCESS_TOKEN_EXPIRED"
+            - "ACCOUNT_UNAVAILABLE"
+            - "SESSION_EXPIRED"
+            - "SESSION_REVOKED"
+            - "REFRESH_TOKEN_INVALID"
+          headers:
+            Cache-Control:
+              schema:
+                type: "string"
+                const: "private, no-store"
+            X-Request-ID:
+              schema:
+                type: "string"
+                format: "uuid"
+        "403":
+          description: "Safe catalog error; cookies unchanged."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Error"
+                  - properties:
+                      code:
+                        enum:
+                          - "ACCOUNT_INACTIVE"
+                          - "AUTH_ORIGIN_FORBIDDEN"
+                          - "AUTH_CLIENT_REQUIRED"
+          x-error-codes:
+            - "ACCOUNT_INACTIVE"
+            - "AUTH_ORIGIN_FORBIDDEN"
+            - "AUTH_CLIENT_REQUIRED"
+          headers:
+            Cache-Control:
+              schema:
+                type: "string"
+                const: "private, no-store"
+            X-Request-ID:
+              schema:
+                type: "string"
+                format: "uuid"
+        "409":
+          description: "Safe catalog error; cookies unchanged."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Error"
+                  - properties:
+                      code:
+                        enum:
+                          - "REFRESH_CONFLICT"
+          x-error-codes:
+            - "REFRESH_CONFLICT"
+          headers:
+            Cache-Control:
+              schema:
+                type: "string"
+                const: "private, no-store"
+            X-Request-ID:
+              schema:
+                type: "string"
+                format: "uuid"
+        "413":
+          description: "Safe catalog error; cookies unchanged."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Error"
+                  - properties:
+                      code:
+                        enum:
+                          - "PAYLOAD_TOO_LARGE"
+          x-error-codes:
+            - "PAYLOAD_TOO_LARGE"
+          headers:
+            Cache-Control:
+              schema:
+                type: "string"
+                const: "private, no-store"
+            X-Request-ID:
+              schema:
+                type: "string"
+                format: "uuid"
+        "415":
+          description: "Safe catalog error; cookies unchanged."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Error"
+                  - properties:
+                      code:
+                        enum:
+                          - "UNSUPPORTED_MEDIA_TYPE"
+                          - "UNSUPPORTED_BODY_ENCODING"
+          x-error-codes:
+            - "UNSUPPORTED_MEDIA_TYPE"
+            - "UNSUPPORTED_BODY_ENCODING"
+          headers:
+            Cache-Control:
+              schema:
+                type: "string"
+                const: "private, no-store"
+            X-Request-ID:
+              schema:
+                type: "string"
+                format: "uuid"
+        "429":
+          description: "Shared refresh admission denied; no cookie mutation."
+          headers:
+            Retry-After:
+              schema:
+                type: "integer"
+                minimum: 1
+            Cache-Control:
+              schema:
+                type: "string"
+                const: "private, no-store"
+            X-Request-ID:
+              schema:
+                type: "string"
+                format: "uuid"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Error"
+                  - properties:
+                      code:
+                        enum:
+                          - "RATE_LIMIT_EXCEEDED"
+          x-error-codes:
+            - "RATE_LIMIT_EXCEEDED"
+        "500":
+          description: "Safe catalog error; cookies unchanged."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Error"
+                  - properties:
+                      code:
+                        enum:
+                          - "INTERNAL_ERROR"
+          x-error-codes:
+            - "INTERNAL_ERROR"
+          headers:
+            Cache-Control:
+              schema:
+                type: "string"
+                const: "private, no-store"
+            X-Request-ID:
+              schema:
+                type: "string"
+                format: "uuid"
+        "503":
+          description: "Safe catalog error; cookies unchanged."
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Error"
+                  - properties:
+                      code:
+                        enum:
+                          - "AUTHENTICATION_UNAVAILABLE"
+          x-error-codes:
+            - "AUTHENTICATION_UNAVAILABLE"
+          headers:
+            Cache-Control:
+              schema:
+                type: "string"
+                const: "private, no-store"
+            X-Request-ID:
+              schema:
+                type: "string"
+                format: "uuid"
+      x-transport:
+        bodyLimitBytes: 8192
+        contentType: "application/json"
+        cacheControl: "private, no-store"
+        emptyParamsAndQuery: true
+        scope: "onboarding"
+        browserGuard: true
+      summary: "completeOnboarding"
+      tags:
+        - "Users"
   "/api/sessions":
     "get":
       "operationId": "listSessions"
       "tags":
         - "Sessions"
-      "x-implementation-status": "planned"
-      "summary": "listSessions (P5 contract, not mounted with P5 auth yet)"
+      "x-implementation-status": "implemented-mounted"
+      "summary": "listSessions"
       "description": "Physically absent body, empty params/query and cryptographically verified Bearer. Read-only consistent snapshot with one DB-time cutoff for current account/Session/epoch/JWT authorization, active membership/count and management flags. No User fence/activity writes. activeCount equals sessions.length and currentSessionId is present; hard-limit/integrity failures fail closed without truncation. Sort createdAt DESC, _id DESC. No refresh cookie or browser context required."
       "security":
         - "accessBearer": []
       "responses":
         "200":
-          "description": "Planned P5 success; this operation is not mounted yet."
+          "description": "Successful mounted P5 operation."
           "headers":
             "X-Request-ID":
               "schema":
@@ -513,14 +829,14 @@
       "operationId": "renameSession"
       "tags":
         - "Sessions"
-      "x-implementation-status": "planned"
-      "summary": "renameSession (P5 contract, not mounted with P5 auth yet)"
+      "x-implementation-status": "implemented-mounted"
+      "summary": "renameSession"
       "description": "Strict application/json body containing only name; trim, 1..50 characters with no controls, or null reset. Current active account/Session/epoch/JWT authorization in a User-fenced transaction; self onboarding/full ignores cooldown, other targets require full management permission before lookup. Unknown/foreign/terminal targets all SESSION_NOT_FOUND. Name-only literal update with guarded DB write-time expiry, monotonic observations and final caller authorization; identical name is successful 200. No refresh cookie or browser context required; confirmed commit precedes success."
       "security":
         - "accessBearer": []
       "responses":
         "200":
-          "description": "Planned P5 success; this operation is not mounted yet."
+          "description": "Successful mounted P5 operation."
           "headers":
             "X-Request-ID":
               "schema":
@@ -544,6 +860,10 @@
           "$ref": "#/components/responses/Error404"
         "409":
           "$ref": "#/components/responses/Error409"
+        "413":
+          "$ref": "#/components/responses/Error413"
+        "415":
+          "$ref": "#/components/responses/Error415"
         "500":
           "$ref": "#/components/responses/Error500"
         "503":
@@ -565,8 +885,8 @@
       "operationId": "revokeSession"
       "tags":
         - "Sessions"
-      "x-implementation-status": "planned"
-      "summary": "revokeSession (P5 contract, not mounted with P5 auth yet)"
+      "x-implementation-status": "implemented-mounted"
+      "summary": "revokeSession"
       "description": "Physically absent body and strict params/query. Cryptographically verified Bearer plus current account/Session/epoch/JWT-time checks in a User-fenced transaction. Self onboarding/full ignores management cooldown and requires no cookie; other targets require full management permissions before lookup. Unknown/foreign both SESSION_NOT_FOUND; owned terminal target is no-op after caller checks. Repeating revoked-current Bearer self request is denied. Browser context only permits self clearing with current authenticated refresh proof; missing/invalid context/cookie cannot block Bearer revoke. Other targets never read/clear refresh cookie."
       "security":
         - "accessBearer": []
@@ -608,8 +928,8 @@
       "operationId": "revokeOtherSessions"
       "tags":
         - "Sessions"
-      "x-implementation-status": "planned"
-      "summary": "revokeOtherSessions (P5 contract, not mounted with P5 auth yet)"
+      "x-implementation-status": "implemented-mounted"
+      "summary": "revokeOtherSessions"
       "description": "Physically absent body, empty params/query and current cryptographically verified Bearer. Full management permission revalidated under User fence. Complete checked active membership at one cutoff, all other revocations sequential in one transaction; current Session preserved. Final caller Session/JWT deadline check before callback success, failure rolls back all. Creation serialized before snapshot is included if active; later creation can survive. No refresh credential read/clearing or compromise alert."
       "security":
         - "accessBearer": []
@@ -641,6 +961,462 @@
           "$ref": "#/components/responses/Error503"
 "components":
   "schemas":
+    CompleteOnboardingBody:
+      type: "object"
+      additionalProperties: false
+      properties:
+        firstName:
+          type: "string"
+          minLength: 1
+          maxLength: 80
+          description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units. See PROFILE_ONBOARDING.md."
+        lastName:
+          anyOf:
+            - type: "string"
+              minLength: 1
+              maxLength: 80
+              description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units. See PROFILE_ONBOARDING.md."
+            - type: "null"
+      required: []
+      description: "First completion requires firstName under the fenced User state. An already-completed User may submit {} to elevate another current onboarding Session; supplied names are validated but ignored."
+    PatchSelfProfileBody:
+      type: "object"
+      additionalProperties: false
+      properties:
+        firstName:
+          type: "string"
+          minLength: 1
+          maxLength: 80
+          description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units. See PROFILE_ONBOARDING.md."
+        lastName:
+          anyOf:
+            - type: "string"
+              minLength: 1
+              maxLength: 80
+              description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units. See PROFILE_ONBOARDING.md."
+            - type: "null"
+        birthday:
+          anyOf:
+            - type: "string"
+              format: "date"
+              pattern: "^(19|20|21)[0-9]{2}-[0-9]{2}-[0-9]{2}$"
+              description: "Real calendar date, at most the DB-observed UTC date. No age eligibility restriction."
+            - type: "null"
+        bio:
+          anyOf:
+            - type: "string"
+              minLength: 1
+              maxLength: 500
+              description: "Trimmed multiline text; LF allowed, other control/format characters rejected. Plain text, never HTML."
+            - type: "null"
+        education:
+          type: "object"
+          additionalProperties: false
+          properties:
+            program:
+              anyOf:
+                - type: "string"
+                  minLength: 1
+                  maxLength: 120
+                  description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units. See PROFILE_ONBOARDING.md."
+                - type: "null"
+            semester:
+              anyOf:
+                - type: "integer"
+                  minimum: 1
+                  maximum: 30
+                - type: "null"
+            expectedGraduation:
+              anyOf:
+                - type: "string"
+                  pattern: "^(19|20|21)[0-9]{2}-(0[1-9]|1[0-2])$"
+                - type: "null"
+          required: []
+          minProperties: 1
+        lifestyle:
+          type: "object"
+          additionalProperties: false
+          properties:
+            homeCountry:
+              anyOf:
+                - type: "string"
+                  minLength: 1
+                  maxLength: 100
+                  description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units. See PROFILE_ONBOARDING.md."
+                - type: "null"
+            city:
+              anyOf:
+                - type: "string"
+                  minLength: 1
+                  maxLength: 100
+                  description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units. See PROFILE_ONBOARDING.md."
+                - type: "null"
+            housing:
+              anyOf:
+                - type: "string"
+                  minLength: 1
+                  maxLength: 100
+                  description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units. See PROFILE_ONBOARDING.md."
+                - type: "null"
+            languages:
+              anyOf:
+                - type: "array"
+                  minItems: 1
+                  maxItems: 10
+                  items:
+                    type: "string"
+                    minLength: 1
+                    maxLength: 50
+                    description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units. See PROFILE_ONBOARDING.md."
+                  description: "Unique after trimmed lowercase comparison; whole-array replacement."
+                - type: "null"
+          required: []
+          minProperties: 1
+        privacy:
+          type: "object"
+          additionalProperties: false
+          properties:
+            profile:
+              type: "string"
+              enum:
+                - "private"
+                - "everyone"
+                - "friends"
+              default: "private"
+            presence:
+              type: "string"
+              enum:
+                - "hidden"
+                - "everyone"
+                - "friends"
+              default: "hidden"
+            fields:
+              type: "object"
+              additionalProperties: false
+              properties:
+                lastName:
+                  type: "string"
+                  enum:
+                    - "everyone"
+                    - "friends"
+                    - "onlyMe"
+                birthday:
+                  type: "string"
+                  enum:
+                    - "everyone"
+                    - "friends"
+                    - "onlyMe"
+                bio:
+                  type: "string"
+                  enum:
+                    - "everyone"
+                    - "friends"
+                    - "onlyMe"
+                program:
+                  type: "string"
+                  enum:
+                    - "everyone"
+                    - "friends"
+                    - "onlyMe"
+                semester:
+                  type: "string"
+                  enum:
+                    - "everyone"
+                    - "friends"
+                    - "onlyMe"
+                expectedGraduation:
+                  type: "string"
+                  enum:
+                    - "everyone"
+                    - "friends"
+                    - "onlyMe"
+                homeCountry:
+                  type: "string"
+                  enum:
+                    - "everyone"
+                    - "friends"
+                    - "onlyMe"
+                city:
+                  type: "string"
+                  enum:
+                    - "everyone"
+                    - "friends"
+                    - "onlyMe"
+                housing:
+                  type: "string"
+                  enum:
+                    - "everyone"
+                    - "friends"
+                    - "onlyMe"
+                languages:
+                  type: "string"
+                  enum:
+                    - "everyone"
+                    - "friends"
+                    - "onlyMe"
+              required: []
+              minProperties: 1
+          required: []
+          minProperties: 1
+      required: []
+      minProperties: 1
+    ProfilePrivacy:
+      type: "object"
+      additionalProperties: false
+      properties:
+        profile:
+          type: "string"
+          enum:
+            - "private"
+            - "everyone"
+            - "friends"
+          default: "private"
+        presence:
+          type: "string"
+          enum:
+            - "hidden"
+            - "everyone"
+            - "friends"
+          default: "hidden"
+        fields:
+          type: "object"
+          additionalProperties: false
+          properties:
+            lastName:
+              type: "string"
+              enum:
+                - "everyone"
+                - "friends"
+                - "onlyMe"
+            birthday:
+              type: "string"
+              enum:
+                - "everyone"
+                - "friends"
+                - "onlyMe"
+            bio:
+              type: "string"
+              enum:
+                - "everyone"
+                - "friends"
+                - "onlyMe"
+            program:
+              type: "string"
+              enum:
+                - "everyone"
+                - "friends"
+                - "onlyMe"
+            semester:
+              type: "string"
+              enum:
+                - "everyone"
+                - "friends"
+                - "onlyMe"
+            expectedGraduation:
+              type: "string"
+              enum:
+                - "everyone"
+                - "friends"
+                - "onlyMe"
+            homeCountry:
+              type: "string"
+              enum:
+                - "everyone"
+                - "friends"
+                - "onlyMe"
+            city:
+              type: "string"
+              enum:
+                - "everyone"
+                - "friends"
+                - "onlyMe"
+            housing:
+              type: "string"
+              enum:
+                - "everyone"
+                - "friends"
+                - "onlyMe"
+            languages:
+              type: "string"
+              enum:
+                - "everyone"
+                - "friends"
+                - "onlyMe"
+          required:
+            - "lastName"
+            - "birthday"
+            - "bio"
+            - "program"
+            - "semester"
+            - "expectedGraduation"
+            - "homeCountry"
+            - "city"
+            - "housing"
+            - "languages"
+      required:
+        - "profile"
+        - "presence"
+        - "fields"
+    SelfProfileData:
+      type: "object"
+      additionalProperties: false
+      properties:
+        id:
+          type: "string"
+          pattern: "^[0-9a-fA-F]{24}$"
+        email:
+          type: "string"
+          format: "email"
+        emailVerifiedAt:
+          type: "string"
+          format: "date-time"
+          pattern: "Z$"
+        institution:
+          $ref: "#/components/schemas/InstitutionSelf"
+        onboardingCompletedAt:
+          anyOf:
+            - type: "string"
+              format: "date-time"
+              pattern: "Z$"
+            - type: "null"
+        onboardingState:
+          type: "string"
+          enum:
+            - "incomplete"
+            - "complete"
+        firstName:
+          type: "string"
+          minLength: 1
+          maxLength: 80
+          description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units. See PROFILE_ONBOARDING.md."
+        lastName:
+          type: "string"
+          minLength: 1
+          maxLength: 80
+          description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units. See PROFILE_ONBOARDING.md."
+        avatarUrl:
+          type: "string"
+          format: "uri"
+        birthday:
+          anyOf:
+            - type: "string"
+              format: "date"
+              pattern: "^(19|20|21)[0-9]{2}-[0-9]{2}-[0-9]{2}$"
+              description: "Real calendar date, at most the DB-observed UTC date. No age eligibility restriction."
+            - type: "null"
+        bio:
+          anyOf:
+            - type: "string"
+              minLength: 1
+              maxLength: 500
+              description: "Trimmed multiline text; LF allowed, other control/format characters rejected. Plain text, never HTML."
+            - type: "null"
+        education:
+          type: "object"
+          additionalProperties: false
+          properties:
+            program:
+              anyOf:
+                - type: "string"
+                  minLength: 1
+                  maxLength: 120
+                  description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units. See PROFILE_ONBOARDING.md."
+                - type: "null"
+            semester:
+              anyOf:
+                - type: "integer"
+                  minimum: 1
+                  maximum: 30
+                - type: "null"
+            expectedGraduation:
+              anyOf:
+                - type: "string"
+                  pattern: "^(19|20|21)[0-9]{2}-(0[1-9]|1[0-2])$"
+                - type: "null"
+          required:
+            - "program"
+            - "semester"
+            - "expectedGraduation"
+        lifestyle:
+          type: "object"
+          additionalProperties: false
+          properties:
+            homeCountry:
+              anyOf:
+                - type: "string"
+                  minLength: 1
+                  maxLength: 100
+                  description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units. See PROFILE_ONBOARDING.md."
+                - type: "null"
+            city:
+              anyOf:
+                - type: "string"
+                  minLength: 1
+                  maxLength: 100
+                  description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units. See PROFILE_ONBOARDING.md."
+                - type: "null"
+            housing:
+              anyOf:
+                - type: "string"
+                  minLength: 1
+                  maxLength: 100
+                  description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units. See PROFILE_ONBOARDING.md."
+                - type: "null"
+            languages:
+              anyOf:
+                - type: "array"
+                  minItems: 1
+                  maxItems: 10
+                  items:
+                    type: "string"
+                    minLength: 1
+                    maxLength: 50
+                    description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units. See PROFILE_ONBOARDING.md."
+                  description: "Unique after trimmed lowercase comparison; whole-array replacement."
+                - type: "null"
+          required:
+            - "homeCountry"
+            - "city"
+            - "housing"
+            - "languages"
+        privacy:
+          $ref: "#/components/schemas/ProfilePrivacy"
+      required:
+        - "id"
+        - "email"
+        - "emailVerifiedAt"
+        - "institution"
+        - "onboardingCompletedAt"
+        - "onboardingState"
+        - "birthday"
+        - "bio"
+        - "education"
+        - "lifestyle"
+        - "privacy"
+    SelfProfileResponse:
+      type: "object"
+      additionalProperties: false
+      properties:
+        success:
+          const: true
+        data:
+          $ref: "#/components/schemas/SelfProfileData"
+      required:
+        - "success"
+        - "data"
+    "AdminUser":
+      "type": "object"
+      "additionalProperties": false
+      "required": ["id", "email", "fullName", "status", "admin"]
+      "properties":
+        "id": { "type": "string", "pattern": "^[a-f0-9]{24}$" }
+        "email": { "type": "string", "format": "email" }
+        "firstName": { "type": "string" }
+        "lastName": { "type": "string" }
+        "fullName": { "type": "string" }
+        "status":
+          { "type": "string", "enum": ["active", "suspended", "deleted"] }
+        "admin": { "type": "boolean" }
     "Error":
       "type": "object"
       "additionalProperties": false
@@ -654,8 +1430,6 @@
         "code":
           "type": "string"
           "enum":
-            - "CREDENTIALS_REQUIRED"
-            - "INVALID_CREDENTIALS"
             - "AUTHENTICATION_REQUIRED"
             - "ACCESS_TOKEN_MALFORMED"
             - "ACCESS_TOKEN_INVALID"
@@ -663,7 +1437,6 @@
             - "ACCOUNT_UNAVAILABLE"
             - "ACCOUNT_INACTIVE"
             - "ADMIN_REQUIRED"
-            - "USER_NOT_FOUND"
             - "EVENT_NOT_FOUND"
             - "EVENT_FORBIDDEN"
             - "ROUTE_NOT_FOUND"
@@ -990,7 +1763,6 @@
               - "properties":
                   "code":
                     "enum":
-                      - "CREDENTIALS_REQUIRED"
                       - "VALIDATION_ERROR"
                       - "INVALID_JSON"
                       - "REQUEST_ABORTED"
@@ -1015,7 +1787,6 @@
               - "properties":
                   "code":
                     "enum":
-                      - "INVALID_CREDENTIALS"
                       - "AUTHENTICATION_REQUIRED"
                       - "ACCESS_TOKEN_MALFORMED"
                       - "ACCESS_TOKEN_INVALID"
@@ -1070,7 +1841,6 @@
               - "properties":
                   "code":
                     "enum":
-                      - "USER_NOT_FOUND"
                       - "EVENT_NOT_FOUND"
                       - "ROUTE_NOT_FOUND"
                       - "SESSION_NOT_FOUND"
@@ -1116,6 +1886,26 @@
                   "code":
                     "enum":
                       - "OTP_EXPIRED"
+    "Error413":
+      "description": "Safe 413 catalog error; no raw credentials or provider details."
+      "headers":
+        "X-Request-ID":
+          "schema":
+            "type": "string"
+            "format": "uuid"
+        "Cache-Control":
+          "schema":
+            "type": "string"
+            "const": "private, no-store"
+      "content":
+        "application/json":
+          "schema":
+            "allOf":
+              - "$ref": "#/components/schemas/Error"
+              - "properties":
+                  "code":
+                    "enum":
+                      - "PAYLOAD_TOO_LARGE"
     "Error415":
       "description": "Safe 415 catalog error; no raw credentials or provider details."
       "headers":

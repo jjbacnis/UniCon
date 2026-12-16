@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "mode": "default",
+  "operation": "refresh",
+  "fixture": "distributed",
+  "keyShape": "distributed",
+  "vus": 200,
+  "seconds": 5,
+  "pacingMs": 11000,
+  "warmupSeconds": 0,
+  "spike": false
+}

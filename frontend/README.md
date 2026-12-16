@@ -8,6 +8,10 @@ The production application now renders a guest shell and route placeholders. A s
 
 React/React DOM 18.3.1, Vite 5.4.2 and the React Vite plugin 4.3.1 remain unchanged. Use repository `.nvmrc`: Node 22.19.0 and npm 10.9.3. Frontend and backend remain separate npm packages; frontend is ESM.
 
+## Backend integration status
+
+The merged backend provides institutional OTP/Session authentication and P6 onboarding/self-profile APIs. Password routes have been removed. This frontend already replaces the legacy password/localStorage UI with shared FE-04 presentation; production authentication remains unavailable and demo uses an isolated in-memory adapter. P7 will connect the existing UI to the live backend contracts. Merging the branches does not implement API integration or establish production readiness.
+
 ## Local commands
 
 Run from `frontend/` after selecting the repository Node version:

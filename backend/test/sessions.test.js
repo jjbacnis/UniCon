@@ -146,8 +146,8 @@ test('creation inputs cannot set scope, first-session flags, permissions or owne
   for (const browser of ['', 'x'.repeat(81), 'Browser\nforged'])
     assert.equal(sessionCreationSchema.safeParse({ userId: id, browser }).success, false);
   assert.equal(User.schema.path('sessionMutationVersion').options.select, false);
-  assert.ok(User.schema.path('hashed_password'));
-  assert.ok(User.schema.path('qrToken'));
+  assert.equal(User.schema.path('hashed_password'), undefined);
+  assert.equal(User.schema.path('qrToken'), undefined);
 });
 test('initial refresh uses an independent fixed vector and never computes a MAC before commit', (context) => {
   context.mock.method(crypto, 'randomBytes', (size) => {

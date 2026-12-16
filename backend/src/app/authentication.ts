@@ -36,6 +36,11 @@ import { createSessionCommands } from '../modules/sessions/session-commands.serv
 import { createSessionCommandsRouter } from '../modules/sessions/session-commands.http';
 import { createSessionManagement } from '../modules/sessions/sessions.management.service';
 import { createSessionManagementRouter } from '../modules/sessions/sessions.management.http';
+import { createOnboardingProfile } from '../modules/users/users.onboarding';
+import { createOnboardingCompletion } from '../modules/sessions/sessions.onboarding.service';
+import { createOnboardingRouter } from '../modules/users/users.onboarding.http';
+import { createProfileManagement } from '../modules/users/users.profile.service';
+import { createProfileRouter } from '../modules/users/users.profile.http';
 export type ApplicationSettings = Pick<Environment, 'NODE_ENV' | 'JWT_SECRET' | 'authentication'>;
 export function createAuthentication(config: ApplicationSettings) {
   const connection = mongoose.connection,
@@ -158,7 +163,23 @@ export function createAuthentication(config: ApplicationSettings) {
   );
   sessionRouter.use(createSessionManagementRouter({ service: management }));
   sessionRouter.use((_req, _res, next) => next(new ApplicationError('ROUTE_NOT_FOUND')));
+  const completion = createOnboardingCompletion({
+    connection,
+    environment,
+    settings,
+    jwtSecret: config.JWT_SECRET,
+    rateLimits,
+    profile: createOnboardingProfile({ connection, environment }),
+  });
   return {
+    profileRouter: createProfileRouter({
+      service: createProfileManagement({ connection, environment, tokens, transactions }),
+    }),
+    onboardingRouter: createOnboardingRouter({
+      service: completion,
+      environment,
+      browser: settings.browser,
+    }),
     authRouter,
     sessionRouter,
     authenticate: createSessionAuthenticate(tokens, authorization),

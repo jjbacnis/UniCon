@@ -27,10 +27,17 @@ const flagsSchema = z.strictObject({
   'allow-production': z.boolean().default(false),
   'confirm-target': fingerprintSchema.optional(),
 });
-export type OperatorCommand = 'institutions:create' | 'auth:indexes';
+const promotionFlagsSchema = flagsSchema.omit({ 'input-file': true }).extend({
+  'user-id': z
+    .string()
+    .regex(/^[a-fA-F0-9]{24}$/)
+    .transform((value) => value.toLowerCase()),
+});
+export type OperatorCommand = 'institutions:create' | 'auth:indexes' | 'users:grant-admin';
 export type OperatorArguments =
   | (z.output<typeof flagsSchema> & { command: 'institutions:create' })
-  | (Omit<z.output<typeof flagsSchema>, 'input-file'> & { command: 'auth:indexes' });
+  | (Omit<z.output<typeof flagsSchema>, 'input-file'> & { command: 'auth:indexes' })
+  | (z.output<typeof promotionFlagsSchema> & { command: 'users:grant-admin' });
 /** Safe allowlisted identity also used by pre-validation and hard-timeout audit paths. */
 export function operatorInvocation(args: readonly string[]) {
   let command: OperatorCommand | 'operator' = 'operator';
@@ -38,7 +45,12 @@ export function operatorInvocation(args: readonly string[]) {
     command = parseOperatorArguments(args).command;
   } catch {
     // Malformed invocations still report only a known leading command, never raw input.
-    if (args[0] === 'auth:indexes' || args[0] === 'institutions:create') command = args[0];
+    if (
+      args[0] === 'auth:indexes' ||
+      args[0] === 'institutions:create' ||
+      args[0] === 'users:grant-admin'
+    )
+      command = args[0];
   }
   return { command, watchdogMs: command === 'auth:indexes' ? 75000 : 35000 } as const;
 }
@@ -61,6 +73,7 @@ export function parseOperatorArguments(args: readonly string[]): OperatorArgumen
       tokens: true,
       options: {
         'input-file': { type: 'string' },
+        'user-id': { type: 'string' },
         environment: { type: 'string' },
         'expect-database': { type: 'string' },
         'expect-target': { type: 'string' },
@@ -71,7 +84,7 @@ export function parseOperatorArguments(args: readonly string[]): OperatorArgumen
     });
     if (
       parsed.positionals.length !== 1 ||
-      !['institutions:create', 'auth:indexes'].includes(parsed.positionals[0])
+      !['institutions:create', 'auth:indexes', 'users:grant-admin'].includes(parsed.positionals[0])
     )
       throw new Error();
     const seen = new Set<string>();
@@ -80,6 +93,9 @@ export function parseOperatorArguments(args: readonly string[]): OperatorArgumen
         if (seen.has(token.name)) throw new Error();
         seen.add(token.name);
       }
+    }
+    if (parsed.positionals[0] === 'users:grant-admin') {
+      return { ...promotionFlagsSchema.parse(parsed.values), command: 'users:grant-admin' };
     }
     if (parsed.positionals[0] === 'auth:indexes') {
       return {

@@ -104,3 +104,6 @@ Events remain the independent primary academic entity in their own collection. P
 - [ ] Upload to designated course folder on time; confirm archive naming/inclusion rules with instructor if unspecified.
 
 No deployment, grade or complete compliance is asserted by this checklist.
+
+
+06G.1 Step 2B evidence: backend institutional OTP/Access/refresh/Session routes replace passwords; actual model-backed identity provisioning and current DB authorization preserve stable User IDs and existing Event owner/history/public DTO rules. Tests use Fake Email and synthetic isolated replica-set data. P6 profile completion and P7 frontend GUI remain required; the frontend build alone does not meet the Part 2 both-app functional gate. No instructor OTP approval, full academic compliance or live deployment is claimed. Existing original PDFs are unchanged.

@@ -15,6 +15,8 @@ function createRouter(config: ApplicationSettings) {
   router.get('/health', (_req, res) => res.json({ success: true, status: 'ok' }));
   router.use('/auth', auth.authRouter);
   router.use('/sessions', auth.sessionRouter);
+  router.use('/users', auth.onboardingRouter);
+  router.use('/users', auth.profileRouter);
   router.use('/users', createUsersRouter(auth.authenticate));
   router.use(express.json({ limit: 102400 }));
   router.use(express.urlencoded({ extended: false, limit: 102400 }));

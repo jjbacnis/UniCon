@@ -8,7 +8,8 @@ import { Types } from 'mongoose';
 import Institution = require('../institutions/institutions.model');
 import { ApplicationError } from '../../shared/errors';
 import { requireActiveAccount } from '../../shared/authorization';
-import { toSelfUserDTO, toAdminUserDTO } from './users.dto';
+import { toAdminUserDTO } from './users.dto';
+import { toSelfProfileDTO } from './users.profile.dto';
 const adminUserProjection = Object.freeze({
   _id: 1,
   email: 1,
@@ -23,6 +24,11 @@ const selfUserProjection = Object.freeze({
   emailVerifiedAt: 1,
   avatarUrl: 1,
   onboardingCompletedAt: 1,
+  birthday: 1,
+  bio: 1,
+  education: 1,
+  lifestyle: 1,
+  privacy: 1,
 });
 async function me(actorId: string) {
   const user = await User.findById(actorId, selfUserProjection).maxTimeMS(5000).lean();
@@ -43,7 +49,7 @@ async function me(actorId: string) {
   })
     .maxTimeMS(5000)
     .lean();
-  return toSelfUserDTO(user, college);
+  return toSelfProfileDTO(user, college);
 }
 async function usersList() {
   const users = await User.find({}, adminUserProjection).maxTimeMS(5000).lean();

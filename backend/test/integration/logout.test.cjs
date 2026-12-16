@@ -162,7 +162,7 @@ after(async () => {
   }
 });
 
-test('cleanup logout is independent of limiter/email infrastructure and does not mount on legacy router', async () => {
+test('cleanup logout is independent of limiter/email infrastructure in both isolated and mounted composition', async () => {
   await reset();
   const fixture = await pair();
   const existing = (await db().listCollections().toArray()).map((entry) => entry.name);
@@ -184,8 +184,8 @@ test('cleanup logout is independent of limiter/email infrastructure and does not
     headers,
     signal: AbortSignal.timeout(3000),
   });
-  assert.equal(main.status, 404);
-  assert.equal(main.headers.get('set-cookie'), null);
+  assert.equal(main.status, 204);
+  assert.match(main.headers.get('set-cookie'), /Expires=Thu, 01 Jan 1970/);
   const names = (await db().listCollections().toArray()).map((entry) => entry.name);
   for (const name of [
     stateCollectionName,

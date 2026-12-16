@@ -1,103 +1,73 @@
 /**
  * Application: UniCon
  * Developer: 301468504 - Vadim Iskakov
- * Checks authentication HTTP/service boundaries with synthetic inputs and no database.
+ * Proves validated real-model provisioning, owner connection/transaction and authoritative initial timestamp options.
  */
-
-const assert = require('node:assert/strict');
-const test = require('node:test');
-const jwt = require('jsonwebtoken');
+const assert = require('node:assert/strict'),
+  { test } = require('node:test'),
+  mongoose = require('mongoose');
 const User = require('../dist/modules/users/users.model');
-const createService = require('../dist/modules/auth/auth.service');
-const createController = require('../dist/modules/auth/auth.controller');
-const signingSecret = 'boundary-test-only-signing-secret-32-bytes';
-
-for (const [operation, status, message] of [
-    ['signin', 200, 'User authenticated successfully'],
-    ['register', 201, 'User registered successfully']
-]) {
-    test(`HTTP ${operation} delegates input without emitting account logs`, async context => {
-        const input = { email: 'student@example.invalid', password: 'synthetic-password' };
-        const result = { token: 'synthetic-token', user: { _id: 'synthetic-user', email: input.email } };
-        const operations = [];
-        context.mock.method(console, 'log', () => { operations.push('log'); });
-        const controller = createController({
-            [operation]: async body => {
-                assert.equal(body, input);
-                operations.push('service');
-                return result;
-            }
-        });
-        const response = {
-            locals: { validated: { body: input, params: {}, query: {} } },
-            statusCode: 200,
-            status(code) { this.statusCode = code; return this; },
-            json(body) {
-                assert.deepEqual(body, { success: true, message, token: result.token,
-                    user: { id: 'synthetic-user', email: input.email, fullName: '' } });
-                operations.push('response');
-                return this;
-            }
-        };
-        await controller[operation]({ body: input }, response, error => { throw error; });
-        assert.equal(response.statusCode, status);
-        assert.deepEqual(operations, ['service', 'response']);
-    });
-}
-
-test('HTTP handlers forward service failures once without mutating or logging them', async context => {
-    const log = context.mock.method(console, 'log', () => {});
-    for (const operation of ['signin', 'register']) {
-        const failure = Object.assign(new Error('Synthetic duplicate'), { code: 11000 });
-        const controller = createController({ [operation]: async () => { throw failure; } });
-        const forwarded = [];
-        await controller[operation]({ body: {} }, {
-            locals: { validated: { body: {}, params: {}, query: {} } },
-            status() { throw new Error('Unexpected response'); },
-            json() { throw new Error('Unexpected response'); }
-        }, error => { forwarded.push(error); });
-        assert.deepEqual(forwarded, [failure]);
-        assert.equal(failure.status, undefined);
-    }
-    assert.equal(log.mock.callCount(), 0);
+const { createUserProvisioner } = require('../dist/modules/users/users.provision');
+const draft = () => ({
+  userId: new mongoose.Types.ObjectId().toHexString(),
+  email: 'new@college.invalid',
+  institutionId: new mongoose.Types.ObjectId().toHexString(),
+  emailVerifiedAt: new Date('2035-01-01T00:00:00Z'),
+  status: 'active',
+  admin: false,
+  onboardingCompletedAt: null,
+  sessionMutationVersion: 0,
 });
-
-test('independent services issue JWTs only with their explicitly supplied secret', async context => {
-    const user = new User({ email: 'student@example.invalid', hashed_password: 'synthetic-placeholder' });
-    context.mock.method(user, 'authenticate', () => true);
-    context.mock.method(User, 'findOne', () => ({ select: async () => user }));
-    const otherSecret = 'another-boundary-test-only-secret-32-bytes';
-    const input = { email: user.email, password: 'synthetic-password' };
-    const first = await createService({ JWT_SECRET: signingSecret }).signin(input);
-    const second = await createService({ JWT_SECRET: otherSecret }).signin(input);
-    for (const [result, secret, wrongSecret] of [
-        [first, signingSecret, otherSecret], [second, otherSecret, signingSecret]
-    ]) {
-        assert.equal(result.user, user);
-        assert.equal(jwt.verify(result.token, secret).id, user._id.toString());
-        assert.throws(() => jwt.verify(result.token, wrongSecret), /invalid signature/);
-    }
+test('provisioner saves a validated true User with explicit identity/defaults and timestamps:false in the same transaction', async (context) => {
+  const session = { inTransaction: () => true },
+    input = draft();
+  let calls = 0;
+  context.mock.method(User.prototype, 'save', async function (options) {
+    calls++;
+    assert.deepEqual(options, { session, timestamps: false });
+    await this.validate();
+    assert.equal(this._id.toHexString(), input.userId);
+    assert.equal(this.institutionId.toHexString(), input.institutionId);
+    for (const key of ['createdAt', 'updatedAt', 'emailVerifiedAt'])
+      assert.deepEqual(this[key], input.emailVerifiedAt);
+    assert.equal(this.admin, false);
+    assert.equal(this.status, 'active');
+    assert.equal(this.sessionMutationVersion, 0);
+    assert.equal(this.onboardingCompletedAt, null);
+    return this;
+  });
+  assert.equal(await createUserProvisioner(mongoose.connection)(input, session), undefined);
+  assert.equal(calls, 1);
 });
-
-test('registration does not issue credentials before persistence succeeds', async context => {
-    const failure = new Error('Synthetic save failure');
-    const sign = context.mock.method(jwt, 'sign', () => { throw new Error('Unexpected JWT issuance'); });
-    context.mock.method(User.prototype, 'save', async () => { throw failure; });
-    await assert.rejects(createService({ JWT_SECRET: signingSecret }).register({
-        email: 'student@example.invalid', password: 'synthetic-password'
-    }), error => error === failure);
-    assert.equal(sign.mock.callCount(), 0);
-    assert.equal(failure.status, undefined);
+test('provisioner refuses absent transaction, foreign model connection and malformed/privileged drafts before save', async (context) => {
+  const save = context.mock.method(User.prototype, 'save', async () => {
+    assert.fail('Unexpected save');
+  });
+  const provision = createUserProvisioner(mongoose.connection),
+    session = { inTransaction: () => true };
+  await assert.rejects(provision(draft(), { inTransaction: () => false }));
+  await assert.rejects(createUserProvisioner({})(draft(), session));
+  for (const values of [
+    { admin: true },
+    { status: 'suspended' },
+    { sessionMutationVersion: 1 },
+    { email: ' NEW@college.invalid ' },
+    { emailVerifiedAt: 'invalid' },
+    { password: 'forbidden' },
+  ])
+    await assert.rejects(provision({ ...draft(), ...values }, session));
+  assert.equal(save.mock.callCount(), 0);
 });
-
-test('service registration still forces non-admin state for callers beyond the HTTP boundary', async context => {
-    context.mock.method(User.prototype, 'save', async function () {
-        assert.equal(this.admin, false);
-        return this;
-    });
-    const result = await createService({ JWT_SECRET: signingSecret }).register({
-        email: 'student@example.invalid', password: 'synthetic-password', admin: true
-    });
-    assert.equal(result.user.admin, false);
-    assert.equal(jwt.verify(result.token, signingSecret).admin, false);
+test('model save failure propagates without retry or credential issuance from provisioning', async (context) => {
+  const failure = new Error('synthetic save failure');
+  let calls = 0;
+  context.mock.method(User.prototype, 'save', async () => {
+    calls++;
+    throw failure;
+  });
+  await assert.rejects(
+    createUserProvisioner(mongoose.connection)(draft(), { inTransaction: () => true }),
+    (error) => error === failure,
+  );
+  assert.equal(calls, 1);
 });

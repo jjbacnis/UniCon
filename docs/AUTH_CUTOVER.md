@@ -1,6 +1,8 @@
 # P5 authentication storage and cutover preparation
 
-Status: Step 1 refresh transport is implemented/unmounted and owner-accepted at 5d6ef15. Step 2A implements guarded auth:indexes and aggregate read-only storage readiness, awaiting review. The composition/startup switch remains Step 2B, not implemented here. Main routing/server/User/password model remains unchanged. No new remote CI run/result was supplied. Tests do not authorize actual operator apply or production provisioning.
+Status: 06G.1 Step 2B implements the coordinated backend cutover: institutional OTP request/resend/verification, Access JWT/current User+Session authorization, hardened-C refresh, cleanup logout and Session management are mounted. The real password-free Users model provisions in the caller-owned transaction; initial timestamps equal authoritative email proof time. Password routes/claims/methods, qrToken model/default/index declaration and bcrypt are removed without database migration or physical index deletion. Startup performs read-only aggregate storage verification before listening, with implicit model/connection DDL disabled. Explicit guarded storage preparation and Institution provisioning remain separate operator actions and have NOT been performed here.
+
+P6 completion/profile APIs, P7 frontend authentication, P13 Sessions UI/in-app notifications and P14 production acceptance remain deferred. The existing frontend builds but its password login flow cannot authenticate against this backend. No temporary UI/bypass or public-production readiness is claimed. Earlier checkpoints below describe historical states; this checkpoint supersedes their unmounted/password descriptions.
 
 ## Implemented refresh transport
 
@@ -12,7 +14,7 @@ Success projects exactly success/data(accessToken, expiresIn, scope) and validat
 
 No verification dispatch lifecycle is reused. Normal refresh creates no new-sign-in alert; proven reuse keeps the existing atomic revoke+compromise event and service-owned AWAITED best-effort sending callback. Delivery failure cannot undo containment. Provider latency on that existing path is not changed by this adapter. See [REFRESH_ROTATION.md](REFRESH_ROTATION.md), [D12](D12_REFRESH_TOKEN_REVIEW.md) and [OTP_VERIFICATION.md](OTP_VERIFICATION.md).
 
-## Future composition contract — not wired before Step 2B
+## Application composition contract — implemented in Step 2B
 
 For the application runtime, only explicit server startup reads environment, validates settings and connects to the guarded configured database. Application imports/factories remain environment/database/side-effect free; building an Express app does not establish readiness or create indexes. No additional secret or configuration variable is introduced by refresh transport.
 
@@ -29,7 +31,7 @@ For the application runtime, only explicit server startup reads environment, val
 | HTTP | Request/resend/verify/refresh/logout and Session adapters receive their existing narrow services/settings. No controller creates a service per request |
 | Dispatch | Verification process-shared cap four/response-gated lifecycle stays separate from existing awaited refresh compromise sending |
 
-No new complete production composition factory is introduced until final User contracts are reviewed; no second User model, fake password or schema bypass may bridge the current password model.
+src/app/authentication.ts implements this composition with the reviewed real Users model and transactional provisioner; no second User model, fake password or production schema bypass exists.
 
 ## Middleware ordering at the coordinated switch
 
@@ -47,7 +49,7 @@ All collections require their normal _id uniqueness. Required semantic options m
 
 | Collection | Required contract | Existing preparation / verification |
 | --- | --- | --- |
-| users | Unconditional unique normalized email, no sparse/partial ownership loophole; stable Users model/reference. Final schema/index names reviewed at Step 2 | users.indexes.ts supplies email_1; aggregate apply/readiness accepts a semantically equivalent unconditional unique simple email index under another name; final model-backed provisioning remains Step 2B |
+| users | Unconditional unique normalized email, no sparse/partial ownership loophole; stable Users model/reference. Final schema/index names reviewed at Step 2 | users.indexes.ts supplies email_1; aggregate apply/readiness accepts a semantically equivalent unconditional unique simple email index under another name; real model-backed provisioning is implemented in Step 2B |
 | institutions | institution_slug_unique {slug:1}, institution_domain_unique {emailDomains:1}; unconditional uniqueness even when registration disabled | Guarded Institution operator ensureInstitutionIndexes; creation/domain checks remain existing internal primitives |
 | rateLimitStates | _id keys plus limiter_cleanup {cleanupAt:1}, expireAfterSeconds:0 | ensureRateLimitIndexes / verifyRateLimitIndexes |
 | emailQuotaCounters | _id keys plus limiter_cleanup {cleanupAt:1}, expireAfterSeconds:0 | Same rate-limit helpers |
@@ -76,13 +78,13 @@ See [Operator runbook](OPERATOR_RUNBOOK.md#authindexes--guarded-authentication-s
 
 verifyAuthenticationStorage(connection) performs topology plus required-structure checks and maps failures to safe AUTHENTICATION_UNAVAILABLE. It uses only hello/listCollections/build-aware listIndexes metadata reads; it never ensures structure, calls a model, changes an entity/budget/binding or invokes email. It is not connected to the active server or HTTP factory. Existing event-only, logout and other operation-specific readiness dependencies stay unchanged.
 
-Future Step 2B startup connects, calls aggregate verification and fails closed BEFORE listen. This validates observable structure/topology, NOT all write permissions, final User document schema or future transaction success. Guarded transaction/startup acceptance supplies separate evidence. Model autoCreate/autoIndex behavior must be reviewed at that switch so imports do not silently perform DDL. The rate binding remains initially established/checked inside reservations, not aggregate readiness; this task neither moves it nor rotates/deletes keys/state.
+Step 2B startup connects, calls aggregate verification and fails closed BEFORE listen. This validates observable structure/topology, NOT all write permissions, final User document schema or future transaction success. Guarded transaction/startup acceptance supplies separate evidence. Model autoCreate/autoIndex behavior is disabled on every runtime model and the connection so imports do not silently perform DDL. The rate binding remains initially established/checked inside reservations, not aggregate readiness; this task neither moves it nor rotates/deletes keys/state.
 
 ## Remaining cutover prerequisites
 
 - Review the final password-free User schema, real transaction-aware Mongoose provisioning, createdAt/updatedAt and optional profile defaults, immutable identity, same-name model/reference and Self/Admin DTO contracts.
 - Owner APPROVED removing qrToken from the model/default/index declaration at Step 2B. Step 2A keeps the model unchanged and explicitly tolerates its existing sparse index. Physical index removal remains forbidden.
-- Guarded preparation and aggregate verification now exist. Step 2B must review/wire startup verification and final model contracts; actual development/production apply requires separate operator authorization.
+- Guarded preparation and aggregate verification now exist. Step 2B wires read-only startup verification and the final model contracts; actual development/production apply requires separate operator authorization.
 - Verify actual active composition/route/parser replacement, approved legacy auth/self-route/bcrypt removal and fresh legacy-JWT rejection in one coordinated cutover.
 - Full quality/build/guarded correctness acceptance, then separate operator admin promotion and local load characterization. Frontend build stays required, legacy login may fail until P7; no public launch claim.
 
@@ -99,3 +101,24 @@ Step 1 identity/refresh tests use existing real unique indexes and explicitly sy
 ## Step 2A review amendment — collection metadata
 
 The owner accepted bfcd4c0's base design subject to collection-option validation. The ordinary-options allowlist above now rejects unsupported nonempty validators, clustered/collection TTL and unreviewed options before DDL and in read-only readiness. Empty validators with recognized validation settings remain compatible. No collMod/interpreter/repair or operator architecture change exists. Local checks: 439 unit/261 full guarded integration passes plus both apps' quality/build checks and git diff --check (existing Vite advisory); regressions prove persisted metadata remains intact and no earlier missing collection is created on conflict. Final acceptance is awaiting owner review, not a new remote CI claim. No 2B or actual operator apply was performed.
+
+
+## Step 2B regression coverage and remaining gates
+
+The coordinated cutover replaces password/register/profile-mutation tests with OTP request/verification boundaries, current Access authorization, exact Self/Admin projections and real-model provisioning checks. Event/controller/history/privacy/error/logging tests retain their existing business assertions with current Access fixtures. Unit fixtures may stub current facts for transport isolation; guarded cutover integration instead uses the actual mounted app, real Mongoose User model and run-owned replica set.
+
+Real-model scenarios prove authoritative initial timestamps despite a synthetic proof time different from host time, default identity facts, explicit version zero before the first fence, native-fence updatedAt preservation, actual unique-email driver errors, concurrent single consumption/creation, downstream transaction rollback and rejection of malformed lean profile data. Mounted coverage checks Session snapshot reads, fixed onboarding deadline across refresh, logout/revoked Access, current DB roles/status and unchanged Event owner/admin/public/history contracts. Earlier foundation concurrency/ambiguous-commit/reuse regressions remain in the suite. The production Fake guard and import/startup readiness tests remain mandatory.
+
+Successful automated checks do not authorize storage apply or provisioning in development/production. An unprepared runtime database fails closed before HTTP listen; request handlers never repair it. Continue only after owner review; 06G.1.1 administrator promotion and 06G.2 acceptance/load characterization are separately scoped. No full browser flow is available until P6/P7.
+
+
+## Step 2B acceptance and operator handoff
+
+The owner finally accepted Step 2B at 75251b7, with all three jobs successful in [CI run 49775963590](https://github.com/jjbacnis/UniCon/actions/runs/49775963590). Its local baseline was 353/353 unit and 268/268 guarded integration tests. 06G.1.1 adds only guarded existing User-ID administrator promotion through the operator runner; it does not change mounted HTTP/OpenAPI, cutover readiness or Session/issuance boundaries. The command validates current persisted eligibility under the shared User fence and uses the existing transaction coordinator directly, without extra readiness/DDL dependencies. The [operator runbook](OPERATOR_RUNBOOK.md#usersgrant-admin--guarded-existing-user-promotion) defines invocation, outcomes and uncertainty. First actual promotion waits for ordinary P6 onboarding and separate operator authorization; 06G.2 acceptance/load remains a separate stage.
+
+
+## 06G.2 Part A — correctness/security acceptance
+
+Owner accepted 06G.1.1/5eee45b with all three jobs green in [CI run 49778426519](https://github.com/jjbacnis/UniCon/actions/runs/49778426519); P5 remains 16/17 accepted pending all of 06G.2. [P5 acceptance matrix](P5_ACCEPTANCE.md) traces D01–D18 and D12 cases to evidence and deferred boundaries. Part A adds test/documentation coverage only: machine-checked mounted P5/OpenAPI parity, the existing storage test expanded to 2,000 rotations, and real two-app-process OTP/refresh/restart persistence with Fake Email/default policies on a verified disposable target. Workers borrow the parent's database, verify ownership before readiness/listen and never provision/delete storage. The ordinary startup database-name mapping is not relaxed; the test worker invokes the real aggregate verifier/app factory on the guarded test connection, not the production server entrypoint/dotenv path.
+
+The existing 90-second integration deadline and pool two remain. No API/security/rate policy change, actual operator apply, production environment, real mail or frontend change. Part B capacity manifest and traffic overrides need separate agreement and need not be restricted to IP limits if other admission bottlenecks are measured. Part C must agree/implement/retest final baseline policies after analysis. Neither B/C nor k6 installation has started. Part A does not close P5 or claim deployment/browser/delivery acceptance.

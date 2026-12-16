@@ -1,0 +1,139 @@
+{
+  "version": 1,
+  "status": "owner-approved",
+  "runs": [
+    {
+      "name": "capacity-refresh",
+      "profile": "baseline",
+      "manifest": {
+        "version": 1,
+        "mode": "capacity",
+        "operation": "refresh",
+        "fixture": "distributed",
+        "keyShape": "distributed",
+        "vus": 10,
+        "seconds": 60,
+        "pacingMs": 1000,
+        "warmupSeconds": 10,
+        "spike": false
+      },
+      "digest": "25b21482dd437d928b09904ab09e07a0378e689e91945205c28b4ae9fb0839c5"
+    },
+    {
+      "name": "capacity-refresh",
+      "profile": "normal",
+      "manifest": {
+        "version": 1,
+        "mode": "capacity",
+        "operation": "refresh",
+        "fixture": "distributed",
+        "keyShape": "distributed",
+        "vus": 50,
+        "seconds": 60,
+        "pacingMs": 1000,
+        "warmupSeconds": 10,
+        "spike": false
+      },
+      "digest": "bf2755de01aab46544b66c346ea2571d520c23a9e918a6d0633ba886ba73b678"
+    },
+    {
+      "name": "capacity-refresh",
+      "profile": "high",
+      "manifest": {
+        "version": 1,
+        "mode": "capacity",
+        "operation": "refresh",
+        "fixture": "distributed",
+        "keyShape": "distributed",
+        "vus": 100,
+        "seconds": 60,
+        "pacingMs": 1000,
+        "warmupSeconds": 10,
+        "spike": false
+      },
+      "digest": "a41fb3e2041544aba654399bdf5ff95da874e7154591de0194bba32c073c51f1"
+    },
+    {
+      "name": "capacity-refresh",
+      "profile": "stress",
+      "manifest": {
+        "version": 1,
+        "mode": "capacity",
+        "operation": "refresh",
+        "fixture": "distributed",
+        "keyShape": "distributed",
+        "vus": 200,
+        "seconds": 30,
+        "pacingMs": 1000,
+        "warmupSeconds": 10,
+        "spike": false
+      },
+      "digest": "e261a4091974376f9ecd818e433d044873d8d40fe5d943a9b88021bea836e539"
+    },
+    {
+      "name": "capacity-refresh",
+      "profile": "spike",
+      "manifest": {
+        "version": 1,
+        "mode": "capacity",
+        "operation": "refresh",
+        "fixture": "distributed",
+        "keyShape": "distributed",
+        "vus": 200,
+        "seconds": 60,
+        "pacingMs": 1000,
+        "warmupSeconds": 10,
+        "spike": true
+      },
+      "digest": "5a55d8586f1833b5706970b89d2453f29ac1eb9fdbf0d90419636ec8c144d0f8"
+    },
+    {
+      "name": "capacity-contention",
+      "manifest": {
+        "version": 1,
+        "mode": "capacity",
+        "operation": "refresh",
+        "fixture": "shared_user",
+        "keyShape": "distributed",
+        "vus": 100,
+        "seconds": 60,
+        "pacingMs": 1000,
+        "warmupSeconds": 10,
+        "spike": false
+      },
+      "digest": "b69a64c773fb5cf91fd0544008ddefd22b0f6d1d7fa16c4110291478c1246c75"
+    },
+    {
+      "name": "capacity-limiter-shared",
+      "manifest": {
+        "version": 1,
+        "mode": "capacity",
+        "operation": "limiter",
+        "fixture": "distributed",
+        "keyShape": "shared",
+        "vus": 100,
+        "seconds": 60,
+        "pacingMs": 1000,
+        "warmupSeconds": 10,
+        "spike": false
+      },
+      "digest": "92262dc819638171ebfebebeefb29355ad9eed3206c7a5042ba268cedf5bea71"
+    },
+    {
+      "name": "capacity-limiter-distributed",
+      "manifest": {
+        "version": 1,
+        "mode": "capacity",
+        "operation": "limiter",
+        "fixture": "distributed",
+        "keyShape": "distributed",
+        "vus": 100,
+        "seconds": 60,
+        "pacingMs": 1000,
+        "warmupSeconds": 10,
+        "spike": false
+      },
+      "digest": "deeacf383c8c637526496e91f19eeb9f2024663b23f810cb08a8af6c10c129d9"
+    }
+  ]
+}

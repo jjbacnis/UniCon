@@ -48,7 +48,7 @@ const policiesSchema = z
         resendCodeIp: gcra.default({ requests: 30, periodSeconds: 600, burst: 10 }),
         verifyCodeIp: gcra.default({ requests: 100, periodSeconds: 600, burst: 20 }),
         refreshSession: gcra.default({ requests: 6, periodSeconds: 60, burst: 2 }),
-        refreshIp: gcra.default({ requests: 120, periodSeconds: 60, burst: 20 }),
+        refreshIp: gcra.default({ requests: 300, periodSeconds: 60, burst: 20 }),
       })
       .prefault({}),
     rolling: z

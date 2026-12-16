@@ -32,5 +32,6 @@ module.exports = [
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
     },
   },
+  { files: ['load/scenarios.js'], languageOptions: { sourceType: 'module' } },
   prettier,
 ];
