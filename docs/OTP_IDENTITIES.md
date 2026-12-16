@@ -1,6 +1,6 @@
 # Transactional OTP identity boundary — 06F.2 Step 1
 
-Status: implemented internal foundation, unmounted; base architecture in 3c93533 accepted by owner with all three remote CI jobs reported successful (run ID not provided). The two closure amendments below await review. Owner previously accepted 06F.1 at cf5e364. Only Step 1 is implemented. There is no verify application/HTTP orchestration, Access issuance extension/shared helper, post-response Security dispatch or public routing change. Legacy User/password/QR behavior remains active.
+Status: implemented internal foundation, unmounted, accepted by owner through ab9df5b, with all three remote CI jobs reported successful (run ID not provided). This document covers Step 1 only. Step 2 now separately composes proof/identity/Session/event in [OTP_VERIFICATION.md](OTP_VERIFICATION.md). Access issuance extension, HTTP adapter, post-response Security dispatch and public routing remain later scope. Legacy User/password/QR behavior remains active.
 
 ## Trust and dependency boundary
 
