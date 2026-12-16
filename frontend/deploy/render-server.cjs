@@ -17,7 +17,7 @@ function createFrontendHandler(apiHandler, directory) {
   app.disable('x-powered-by');
   // Delegate API requests intact, including unknown routes and their JSON errors.
   app.use((req, res, next) => {
-    if (req.path === '/api' || req.path.startsWith('/api/')) return apiHandler(req, res);
+    if (/^\/api(?:\/|$)/i.test(req.path)) return apiHandler(req, res);
     next();
   });
   app.use(helmet());

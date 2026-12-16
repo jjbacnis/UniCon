@@ -8,13 +8,16 @@ Event query test and two browser coordination tests; integration was skipped.
 Existing service: `unicon-dev-api`, workspace `UniconCOMP229`, branch `feat/frontend`,
 root directory `backend`, free compute plan, automatic deployments off.
 
-- Build: `npm ci --include=dev && npm run build && npm --prefix ../frontend ci --include=dev && npm --prefix ../frontend run build`
+- Build: `npm ci --include=dev && npm run build && npm --prefix ../frontend ci --include=dev && NODE_ENV=production npm --prefix ../frontend run build`
 - Start: `node ../frontend/deploy/render-server.cjs`
 - Health: `/api/health`
 - Public URL: `https://unicon-dev-api.onrender.com`
 - `NODE_ENV=development`, `MONGODB_DATABASE_NAME=unicon_dev`, Node `22.19.0`.
 - Both `API_ORIGIN` and the sole `FRONTEND_ORIGINS_JSON` entry use the public URL.
 - Leave frontend `VITE_API_URL` unset so it uses same-origin `/api`.
+
+The frontend build alone overrides `NODE_ENV=production` to bundle release React;
+the backend runtime keeps the approved development database/configuration guards.
 
 The wrapper reuses the backend's ordinary validated startup and read-only storage
 readiness before serving traffic. API requests retain their original handler,

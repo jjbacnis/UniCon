@@ -35,6 +35,9 @@ test('same-origin demo serves SPA routes and retains API errors without exposing
     assert.equal(api.status, 404);
     assert.deepEqual(await api.json(), { code: 'ROUTE_NOT_FOUND' });
     assert.deepEqual(calls, ['/api/missing?example=1']);
+    const uppercaseApi = await fetch(base + '/API/missing');
+    assert.equal(uppercaseApi.status, 404);
+    assert.deepEqual(await uppercaseApi.json(), { code: 'ROUTE_NOT_FOUND' });
     for (const route of ['/.env', '/deploy/render-server.cjs', '/assets/missing.js']) {
       assert.equal((await fetch(base + route)).status, 404);
     }
