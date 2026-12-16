@@ -1,0 +1,14 @@
+/**
+ * Application: UniCon
+ * Developer: 301468504 - Vadim Iskakov
+ * Uses readable brand text for hints and the approved error color for validation.
+ */
+
+.unicon-form-message {
+  font-size: var(--font-size-small);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+.unicon-form-message--error {
+  color: var(--color-error);
+}

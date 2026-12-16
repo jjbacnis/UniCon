@@ -1,0 +1,46 @@
+/**
+ * Application: UniCon
+ * Developer: 301468504 - Vadim Iskakov
+ * Supports reference underline fields and compact outlined variants without changing palette.
+ */
+
+.unicon-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.unicon-field__label {
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-semibold);
+}
+.unicon-input {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--input-height);
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width) solid var(--color-border);
+  background: var(--color-background);
+  color: var(--color-text);
+}
+.unicon-input--underline {
+  border-width: 0 0 2px;
+  border-radius: 0;
+}
+.unicon-input--outlined {
+  border-radius: var(--radius-input);
+}
+.unicon-input::placeholder {
+  color: var(--color-text);
+  opacity: 1;
+}
+.unicon-input:focus {
+  border-color: var(--color-primary);
+}
+.unicon-input[aria-invalid='true'] {
+  border-color: var(--color-error);
+}
+.unicon-input:disabled {
+  color: var(--color-text-secondary);
+  cursor: not-allowed;
+}

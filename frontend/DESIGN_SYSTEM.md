@@ -1,0 +1,82 @@
+# Unicon design system — FE-02
+
+## Status and sources
+
+Implemented, awaiting owner visual review. Owner-provided values override screenshot estimates. Figma Welcome source: file `DzXnzo9NGRISTJtlRXb8T0`, node `691:1259`. MCP was unavailable; the owner explicitly authorized local references and provisional geometry. No font size or layout measurement below is claimed to come from Figma inspection.
+
+Local visual sources: `design/auth/01-welcome.png` for underline input and primary action; `02-verify.png` and `03-accountSetup.png` for form consistency/avatar; `design/guest/02-join.png` through `04-accountSetup.png` for rounded dialogs; feed/profile references for compact controls and avatar reuse. All existing PNG references were visually reviewed. Personal text/photos were not copied into runtime content. Production SVG copies retain their originals under `design/assets/`; do not redraw or recolor brand artwork.
+
+External assets/tooling: Inter by Rasmus Andersson (SIL OFL), self-hosted through [Fontsource](https://fontsource.org/fonts/inter); Bootstrap Authors, MIT, [grid/utilities](https://getbootstrap.com/docs/5.3/getting-started/contents/); Lucide contributors, ISC, [React icons](https://lucide.dev/guide/react). These are packages/assets rather than copied application templates. No instructor approval or external-code percentage interpretation is inferred.
+
+## Approved values
+
+| Token / rule              | Value                                                                |
+| ------------------------- | -------------------------------------------------------------------- |
+| `--color-primary`         | `#15418A`                                                            |
+| `--color-button-inactive` | `rgba(21, 65, 138, 0.45)`                                            |
+| `--color-border`          | `#C4CFE2`                                                            |
+| `--color-background`      | `#FFFFFF`                                                            |
+| `--color-text`            | `#1E1E1E`                                                            |
+| `--color-text-secondary`  | `rgba(30, 30, 30, 0.5)`                                              |
+| `--color-error`           | `#AE3535`                                                            |
+| Primary Button            | 60px minimum height, 24px radius; grows if enlarged text requires it |
+| `--font-family`           | `'Inter Variable', Inter, sans-serif`                                |
+| Weights                   | 400 / 500 / 600 / 700                                                |
+| Spacing                   | 4 / 8 / 12 / 16 / 24 / 32 / 48 / 64px                                |
+| Focus                     | 2px primary outline, 2px offset                                      |
+| Breakpoints               | mobile-first; sm 576, md 768, lg 992, xl 1200, xxl 1400px            |
+
+Breakpoint numbers are Bootstrap defaults, not Figma measurements; CSS media queries use literal values because CSS custom properties cannot drive media-query conditions. Bootstrap spacing classes follow its own scale: use project tokens/custom gaps for exact Unicon spacing, framework classes for layout and responsive utility behavior. Framework color/typography classes are not part of the visual API.
+
+## Provisional values
+
+All remaining base geometry is marked in `src/styles/tokens.css` so corrections stay local:
+
+| Purpose                        | Current provisional value                                                  |
+| ------------------------------ | -------------------------------------------------------------------------- |
+| Body / label / button          | 16px at default browser size; body line-height 1.5                         |
+| Supporting text                | 14px                                                                       |
+| Heading / section / subheading | 32 / 24 / 18px; heading line-height 1.2                                    |
+| Input                          | 56px minimum height; 12px outlined radius; underline variant has no radius |
+| Border                         | 1px; underline input 2px                                                   |
+| Dialog                         | maximum 480px width; 24px radius; 24px padding, 16px on narrow screens     |
+| Compact controls               | 44px target; never inherit the primary 60px height                         |
+| Avatar                         | 32 / 48 / 80px, circular crop                                              |
+| Icons                          | 16 / 20 / 24px, 2px stroke; currently 20px controls                        |
+
+Body rem values respect the browser's font-size preference. Dialog width is bounded by viewport minus 32px; maximum height is viewport minus 32px with internal scroll. Overlay reuses approved 50%-opacity text color; its application is provisional, not a new palette color. Hover underlines action text; pressed actions use a primary outline. No extra shade, shadow palette, dark mode or inferred status colors were introduced.
+
+## Components and CSS
+
+`src/styles/global.css` imports local Fontsource, Bootstrap grid/utilities and tokens, followed by minimal shared defaults. No Bootstrap Reboot/components/JavaScript, React Bootstrap or CSS-in-JS. Components have adjacent `.css`; `.unicon-*` names scope their visual rules. `src/main.tsx` uses global styles but keeps the minimal production App.
+
+- `Button`: primary/text, native props, default `type=button`, disabled/loading. Loading disables activation, keeps the accessible name and reserves label geometry; Spinner is decorative and pending is exposed through `aria-busy`.
+- `Input`: native input with visible label; auto-generated unique ID unless supplied; merges external/hint/error descriptions. Error message and `aria-invalid` accompany error color. Underline default follows Welcome; outlined is for dialog/profile needs. Placeholder uses main text for contrast and is never a label substitute.
+- `Avatar`: explicitly required alt text (empty allowed for decorative use), local anonymous fallback, image-error fallback and new-source recovery. No real mockup photos.
+- `Dialog`: controlled `open`/`onClose`, required visible title and children. Native `showModal()`/top layer/inert background; focus starts on close, wraps at first/last control, restores opener and prior document overflow on close/unmount. Escape requests controlled dismissal. Backdrop click deliberately does not dismiss. One modal at a time; nested modal coordination is outside FE-02. No arbitrary internal form submission/authorization behavior.
+- `IconButton`: explicit label, compact native button; used by Dialog close.
+- `Spinner`: decorative currentColor progress ring with reduced-motion override; used by Button.
+- `FormMessage`: associated hint/error text; used by Input, avoiding duplicate live-region announcements.
+
+Direct Lucide imports include only used icons. No universal icon registry, typography wrapper, form engine, theme provider, standalone feature directory or authentication state was added.
+
+## Contrast and accessibility limits
+
+Ratios use WCAG sRGB relative luminance with alpha composited over approved white:
+
+| Pair                    | Ratio   | Use / limitation                                                                                        |
+| ----------------------- | ------- | ------------------------------------------------------------------------------------------------------- |
+| Primary / white         | 9.74:1  | Enabled actions, links, focus                                                                           |
+| Text / white            | 16.67:1 | Body, labels, hints and placeholders                                                                    |
+| Error / white           | 6.25:1  | Error text plus wording/invalid semantics                                                               |
+| Secondary text / white  | 3.25:1  | Fails 4.5:1 for normal small text; not used for enabled small copy                                      |
+| White / inactive button | 2.37:1  | Genuinely disabled/loading controls only; inactive-component exception                                  |
+| Border / white          | 1.57:1  | Below 3:1 non-text target; retained approved default border, unresolved limitation for input boundaries |
+
+Palette values are unchanged. Focus/invalid boundaries use approved primary/error colors with sufficient contrast. Low default input boundary contrast is explicitly not claimed compliant; owner review can later authorize use of a stronger existing palette color or another design treatment. This iteration does not claim full WCAG conformance or screen-reader certification.
+
+## Preview and verification
+
+`ui-preview.html` and `src/dev/` form a separate development entry. Open `/ui-preview.html` on local Vite. Standard build targets only production `index.html`; no gallery entry/component or mock adapters are reachable from `src/main.tsx`. The dev-entry runtime guard is additional protection, not an access-control mechanism for a public development server.
+
+`src/components/ui/ui.test.tsx` checks behavior through user events and accessible queries; native dialog methods are stubbed only for jsdom lifecycle checks. `test/browser-review.js` uses external Playwright/Chromium against localhost to exercise real native modal behavior, sizing, local fonts, 200% text and reduced motion. See [screenshots/results](review/fe02/README.md). This evidence is separate from academic persisted both-app and production API acceptance. FE-03 routing/shell and all product screens remain unimplemented.

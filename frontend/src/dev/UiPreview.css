@@ -1,0 +1,103 @@
+/**
+ * Application: UniCon
+ * Developer: 301468504 - Vadim Iskakov
+ * Arranges component examples with Bootstrap grid and restrained brand styling.
+ */
+
+.unicon-preview {
+  padding-top: var(--space-8);
+  padding-bottom: var(--space-8);
+}
+.unicon-preview__header {
+  padding-bottom: var(--space-8);
+  border-bottom: 1px solid var(--color-border);
+}
+.unicon-preview__eyebrow {
+  color: var(--color-primary);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-semibold);
+}
+.unicon-preview__intro {
+  padding-top: var(--space-12);
+  padding-bottom: var(--space-8);
+}
+.unicon-preview__intro h1 {
+  max-width: 22ch;
+}
+.unicon-preview__note {
+  font-size: var(--font-size-small);
+}
+.unicon-preview__section {
+  padding: var(--space-8) 0;
+  border-top: 1px solid var(--color-border);
+}
+.unicon-preview__section-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-bottom: var(--space-2);
+}
+.unicon-preview__section-heading > span {
+  color: var(--color-primary);
+  font-weight: var(--font-weight-semibold);
+  font-size: var(--font-size-small);
+}
+.unicon-preview__palette {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+.unicon-preview__swatch {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: var(--font-size-small);
+  overflow-wrap: anywhere;
+}
+.unicon-preview__color {
+  height: 64px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-input);
+}
+.unicon-preview__weights {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.unicon-preview__weights p {
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--color-border);
+  padding-bottom: var(--space-2);
+}
+.unicon-preview__footer {
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--space-6);
+  font-size: var(--font-size-small);
+}
+@media (max-width: 991.98px) {
+  .unicon-preview__palette {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 575.98px) {
+  .unicon-preview {
+    padding-inline: var(--space-4);
+  }
+  .unicon-preview__header {
+    flex-wrap: wrap;
+  }
+  .unicon-preview__palette {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Keep Bootstrap row gutters on the approved pixel scale during text enlargement. */
+.unicon-preview .row {
+  --bs-gutter-x: var(--space-6);
+}
+
+.unicon-preview__section-heading h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

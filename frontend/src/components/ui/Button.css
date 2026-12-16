@@ -1,0 +1,61 @@
+/**
+ * Application: UniCon
+ * Developer: 301468504 - Vadim Iskakov
+ * Keeps approved primary geometry separate from compact text actions.
+ */
+
+.unicon-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  border: 0;
+  cursor: pointer;
+  font-size: var(--font-size-button);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-body);
+  text-align: center;
+}
+.unicon-button--primary {
+  min-height: var(--button-height);
+  padding: var(--space-3) var(--space-8);
+  border-radius: var(--button-radius);
+  color: var(--color-background);
+  background: var(--color-primary);
+}
+.unicon-button--primary:disabled {
+  background: var(--color-button-inactive);
+}
+.unicon-button--text {
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-input);
+  color: var(--color-primary);
+  background: transparent;
+}
+.unicon-button--text:disabled {
+  color: var(--color-text-secondary);
+}
+.unicon-button:not(:disabled):hover .unicon-button__label {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.unicon-button:not(:disabled):active {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+.unicon-button:disabled {
+  cursor: not-allowed;
+}
+.unicon-button[aria-busy='true'] {
+  cursor: wait;
+}
+/* Keep the original accessible name and label geometry while displaying progress. */
+.unicon-button[aria-busy='true'] .unicon-button__label {
+  opacity: 0;
+}
+.unicon-button__progress {
+  position: absolute;
+  display: inline-flex;
+}

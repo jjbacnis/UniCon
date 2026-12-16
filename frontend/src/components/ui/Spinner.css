@@ -1,0 +1,21 @@
+/**
+ * Application: UniCon
+ * Developer: 301468504 - Vadim Iskakov
+ * Styles progress with current text color and reduced-motion support.
+ */
+
+.unicon-spinner {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: unicon-spin 0.8s linear infinite;
+}
+@keyframes unicon-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

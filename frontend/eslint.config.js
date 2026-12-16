@@ -19,6 +19,11 @@ export default typescript.config(
     languageOptions: { globals: globals.node },
   },
   {
+    // Playwright callbacks execute in the page while the review runner uses Node.
+    files: ['test/browser-review.js'],
+    languageOptions: { globals: globals.browser },
+  },
+  {
     files: ['**/*.{ts,tsx}'],
     extends: [javascript.configs.recommended, ...typescript.configs.recommendedTypeChecked],
     languageOptions: {

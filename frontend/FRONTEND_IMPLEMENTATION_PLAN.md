@@ -2,7 +2,7 @@
 
 ## Decision and ownership
 
-Owner-approved direction: start a new frontend from scratch in `feat/frontend`. This supersedes the previous frontend parity migration, legacy-entry preservation, map-replacement prerequisite and branch-creation instructions. FE-01 alone is currently authorized for implementation. Later steps require scoped review; this roadmap does not authorize all modules at once.
+Owner-approved direction: start a new frontend from scratch in `feat/frontend`. This supersedes the previous frontend parity migration, legacy-entry preservation, map-replacement prerequisite and branch-creation instructions. FE-01 was accepted at `1abc3c3`; FE-02 is authorized and implemented pending owner review. Later steps require scoped review; this roadmap does not authorize all modules at once.
 
 Build an interactive presentation frontend that can become the production frontend through accepted API integration. Backend develops independently. Do not modify backend, root CI or design originals in this workstream without separate coordination. No automatic branch switches, commits, pushes, PR publication or deployment.
 
@@ -12,8 +12,8 @@ Read `../AGENTS.md`, `README.md`, product/architecture/academic requirements, `.
 
 | Step                                     | Deliverable                                                                                                                        | Dependency and acceptance                                                                                        |
 | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| FE-01 — Technical Foundation             | Fresh React/strict TypeScript/Vite app; ESLint/Prettier/Vitest/Testing Library; no product screens                                 | Implemented locally; owner review pending. Quality checks recorded below                                         |
-| FE-02 — Design System                    | Brand assets, tokens, typography, semantic UI primitives, accessible dialogs and common states                                     | FE-01 accepted; approve tokens/dependencies and inspect component states                                         |
+| FE-01 — Technical Foundation             | Fresh React/strict TypeScript/Vite app; ESLint/Prettier/Vitest/Testing Library; no product screens                                 | Owner-accepted at `1abc3c3`. Quality checks recorded below                                                       |
+| FE-02 — Design System                    | Brand assets, tokens, typography, semantic UI primitives, accessible dialogs and common states                                     | Implemented; pending owner visual review. See FE-02 checkpoint below                                             |
 | FE-03 — Application Shell & Routing      | React Router, Bootstrap grid/utilities with custom UI, responsive guest/student layouts; separate demo composition                 | FE-02; establish production/demo import separation before adding mocks                                           |
 | FE-04 — Authentication & Onboarding      | Shared email/OTP/setup forms for full-page and modal presentation, explicit local demo scenarios                                   | FE-03; six-digit keyboard/paste, countdown/error states, mandatory first name, optional last name/photo          |
 | FE-05 — Feed & Events                    | Guest-safe content, Event cards/details/create/edit/cancel/history, Hosted/Joined and approved participation presentation          | FE-04; prioritize the academic Event journey; unresolved lifecycle/feed semantics reviewed before implementation |
@@ -100,3 +100,22 @@ Start responsive checks at 375/768/1440 px; test focus/keyboard/dialog return fo
 After each step provide changed files, purpose, actual verification, limitations and a proposed commit message. Stop before the next unapproved step. Coordinate backend contracts and shared files before integration. Keep fixtures synthetic; no real database/email tests or production use.
 
 Academic gates remain: both apps run; real auth/profile and owner-only Event management; no physical Event deletion; persisted lifecycle/history; guest-safe reads; responsive framework; required headers/attribution; Git/cloud deployment and final submission evidence. Production gates additionally require accepted API/security/privacy behavior, environment/hosting and end-to-end checks. A presentation demo satisfies neither gate by itself.
+
+## FE-02 — Design System checkpoint
+
+Owner authorized tokens/styles, primitives and a development-only preview as one reviewable change; no commit/push performed. Figma MCP absence is explicitly nonblocking. Owner-provided colors, primary button dimensions, Inter Variable family/400–700 weights, spacing scale, Bootstrap breakpoints and focus indicator are retained. Unconfirmed typography/geometry are provisional in `src/styles/tokens.css`; this is not a claim of exact Figma measurements.
+
+Implemented:
+
+- Copied original logo/icon/avatar SVGs, preserved `design/`; local Fontsource Inter Variable for all interface text.
+- Approved palette, spacing and focus tokens; provisional typography/dimensions, semantic global styles, Bootstrap grid/responsive utilities without framework component CSS or JS.
+- Button, Input, Avatar, native Dialog, IconButton, Spinner and FormMessage; strict typed props and local CSS with `.unicon-*` names. No feature/API/auth abstractions.
+- Separate dev gallery at `/ui-preview.html`, excluded from the production import graph/build. No demo adapters, product screens, router or authentication.
+- Native Dialog closes on Escape/close, cycles Tab/Shift+Tab, restores focus to the opener and restores previous page overflow on close/unmount.
+- Component behavior tests, real Chromium review script and six screenshots under `review/fe02/`.
+
+See [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) for component contracts, sources, exact approved/provisional distinctions, contrast calculations and limits. The accepted palette has low-contrast secondary text/borders; keep small active copy in primary text, reserve inactive colors for genuinely disabled controls and retain the documented input-border limitation without silently recoloring it.
+
+Verification: lint, format check, strict typecheck, 8/8 tests, production build and `git diff --check` passed locally. Chromium passes at 375/768/1440px: no page overflow, 200% text, expected primary/compact dimensions, keyboard activation, disabled/loading semantics, local fonts/no external requests, native Dialog focus/cancel/close/confirm and reduced-motion behavior. Standard production output contains no preview HTML, preview content, demo modules or UI-only icon library. Screenshots and JSON results are review artifacts, not a full accessibility/production acceptance report. Backend and root CI remain unchanged. FE-03 has not started.
+
+Suggested owner commit for all three parts: `feat(frontend): establish Unicon design system`.

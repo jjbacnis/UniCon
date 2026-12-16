@@ -1,0 +1,60 @@
+/**
+ * Application: UniCon
+ * Developer: 301468504 - Vadim Iskakov
+ * Defines approved brand values and explicitly provisional reference-derived dimensions.
+ */
+
+:root {
+  /* Owner-approved Figma values. Do not substitute framework theme colors. */
+  --color-primary: #15418a;
+  --color-button-inactive: rgba(21, 65, 138, 0.45);
+  --color-border: #c4cfe2;
+  --color-background: #ffffff;
+  --color-text: #1e1e1e;
+  --color-text-secondary: rgba(30, 30, 30, 0.5);
+  --color-error: #ae3535;
+  --button-height: 60px;
+  --button-radius: 24px;
+  --font-family: 'Inter Variable', Inter, sans-serif;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  /* Approved spacing scale; a token is not a measured Figma gap. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --focus-width: 2px;
+  --focus-offset: 2px;
+
+  /* PROVISIONAL: typography and remaining geometry inferred from local PNGs.
+     Figma MCP measurements were unavailable; adjust here after owner review. */
+  --font-size-small: 0.875rem;
+  --font-size-body: 1rem;
+  --font-size-label: 1rem;
+  --font-size-button: 1rem;
+  --font-size-heading: 2rem;
+  --font-size-section: 1.5rem;
+  --font-size-subheading: 1.125rem;
+  --line-height-body: 1.5;
+  --line-height-heading: 1.2;
+  --border-width: 1px;
+  --input-height: 56px;
+  --radius-input: 12px;
+  --radius-dialog: 24px;
+  --dialog-width: 480px;
+  --icon-button-size: 44px;
+  --avatar-small: 32px;
+  --avatar-medium: 48px;
+  --avatar-large: 80px;
+  --icon-size-small: 16px;
+  --icon-size-medium: 20px;
+  --icon-size-large: 24px;
+  --icon-stroke: 2;
+}
