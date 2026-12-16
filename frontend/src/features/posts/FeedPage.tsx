@@ -6,16 +6,19 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useSearchParams } from 'react-router';
+import { NotebookText } from 'lucide-react';
+import { Avatar } from '../../components/ui/Avatar';
 import { useAuthRuntime, useAuthSnapshot } from '../../app/AppProviders';
 import { Button } from '../../components/ui/Button';
 import { createPostsApi, type PostFeed } from './posts.api';
 
-export function FeedPage() {
+export function FeedPage({ profileView = false }: { profileView?: boolean }) {
   const runtime = useAuthRuntime();
   const state = useAuthSnapshot();
+  const self = runtime.getSelf();
   const api = useMemo(() => createPostsApi(runtime), [runtime]);
   const [parameters] = useSearchParams();
-  const events = parameters.get('tab') === 'events';
+  const events = !profileView && parameters.get('tab') === 'events';
   const [content, setContent] = useState('');
   const [pending, setPending] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -87,23 +90,28 @@ export function FeedPage() {
     }
   }
   return (
-    <section className="unicon-mvp">
-      <h1>Home</h1>
-      <nav className="unicon-feed-tabs" aria-label="Feed navigation">
-        {[
-          ['for-you', 'For you'],
-          ['events', 'Events'],
-          ['posts', 'Posts'],
-        ].map(([tab, label]) => (
-          <Link
-            key={tab}
-            to={`/feed?tab=${tab}`}
-            aria-current={(parameters.get('tab') ?? 'for-you') === tab ? 'page' : undefined}
-          >
-            {label}
-          </Link>
-        ))}
-      </nav>
+    <section
+      className={profileView ? 'unicon-profile-wall' : 'unicon-mvp'}
+      aria-label={profileView ? 'Your publications' : 'Feed'}
+    >
+      {!profileView && <h1>Home</h1>}
+      {!profileView && (
+        <nav className="unicon-feed-tabs" aria-label="Feed navigation">
+          {[
+            ['for-you', 'For you'],
+            ['events', 'Events'],
+            ['posts', 'Posts'],
+          ].map(([tab, label]) => (
+            <Link
+              key={tab}
+              to={`/feed?tab=${tab}`}
+              aria-current={(parameters.get('tab') ?? 'for-you') === tab ? 'page' : undefined}
+            >
+              {label}
+            </Link>
+          ))}
+        </nav>
+      )}
       {state.status !== 'full' ? (
         <p>
           <Link to="/auth">Sign in</Link> and complete your profile to create and view your
@@ -113,15 +121,19 @@ export function FeedPage() {
         <p>Events are not available yet. Open Posts to view your publications.</p>
       ) : (
         <>
-          <p>My publications · only you can read these posts.</p>
+          {!profileView && <p>My publications · only you can read these posts.</p>}
           <form
+            className={profileView ? 'unicon-profile-wall__composer' : undefined}
             onSubmit={(event) => {
               event.preventDefault();
               void create();
             }}
           >
+            {profileView && (
+              <Avatar {...(self?.avatarUrl ? { src: self.avatarUrl } : {})} alt="Your avatar" />
+            )}
             <label>
-              New publication
+              {profileView ? 'Share something' : 'New publication'}
               <textarea
                 required
                 maxLength={300}
@@ -129,6 +141,7 @@ export function FeedPage() {
                 value={content}
                 onChange={(event) => setContent(event.target.value)}
                 placeholder="What would you like to share?"
+                rows={profileView ? 2 : undefined}
               />
             </label>
             <small>{content.length}/300</small>
@@ -136,6 +149,12 @@ export function FeedPage() {
               Create post
             </Button>
           </form>
+          {profileView && (
+            <h2 className="unicon-profile-wall__title">
+              <NotebookText size={24} aria-hidden="true" />
+              Blog
+            </h2>
+          )}
           {problem && <p role="alert">{problem}</p>}
           <Button
             variant="text"
@@ -150,12 +169,24 @@ export function FeedPage() {
           )}
           {feed?.data.map((post) => (
             <article key={post.id}>
-              <h2>{post.author.firstName}</h2>
-              <time dateTime={post.createdAt}>{new Date(post.createdAt).toLocaleString()}</time>
+              <header>
+                {profileView && (
+                  <Avatar {...(self?.avatarUrl ? { src: self.avatarUrl } : {})} alt="Your avatar" />
+                )}
+                <div>
+                  {profileView ? (
+                    <h3>{post.author.firstName}</h3>
+                  ) : (
+                    <h2>{post.author.firstName}</h2>
+                  )}
+                  {profileView && <span>{self?.institution.name}</span>}
+                </div>
+                <time dateTime={post.createdAt}>{new Date(post.createdAt).toLocaleString()}</time>
+              </header>
               <p>{post.content}</p>
             </article>
           ))}
-          <Link to="/profile">My profile and logout</Link>
+          {!profileView && <Link to="/profile">My profile and logout</Link>}
         </>
       )}
     </section>

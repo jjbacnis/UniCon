@@ -6,6 +6,11 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
+import { Pencil, LockKeyhole } from 'lucide-react';
+import { Avatar } from '../../components/ui/Avatar';
+import { Dialog } from '../../components/ui/Dialog';
+import { FeedPage } from '../posts/FeedPage';
+import './Profile.css';
 import { useAuthRuntime, useAuthSnapshot } from '../../app/AppProviders';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
@@ -30,6 +35,7 @@ function values(profile: SelfProfile) {
 function ProfileEditor({ profile, onSaved }: { profile: SelfProfile; onSaved: () => void }) {
   const runtime = useAuthRuntime();
   const api = useMemo(() => createProfileApi(runtime), [runtime]);
+  const [tab, setTab] = useState<'Personal' | 'Education' | 'General'>('Personal');
   const [original] = useState(() => values(profile));
   const [draft, setDraft] = useState(original);
   const [pending, setPending] = useState(false);
@@ -103,45 +109,102 @@ function ProfileEditor({ profile, onSaved }: { profile: SelfProfile; onSaved: ()
     ['housing', 'Housing', 'text', 100],
     ['languages', 'Languages (comma separated, up to 10)', 'text', 510],
   ] as const;
+  const groups = {
+    Personal: ['firstName', 'lastName', 'birthday'],
+    Education: ['program', 'semester', 'expectedGraduation'],
+    General: ['homeCountry', 'city', 'housing', 'languages'],
+  };
   return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        void save();
-      }}
-    >
-      {fields.map(([key, label, type, maxLength]) => (
-        <Input
-          key={key}
-          label={label}
-          type={type}
-          maxLength={maxLength}
-          required={key === 'firstName'}
-          disabled={pending}
-          value={draft[key]}
-          {...(key === 'semester' ? { min: 1, max: 30, step: 1 } : {})}
-          onChange={(event) => setDraft({ ...draft, [key]: event.target.value })}
-        />
-      ))}
-      <label>
-        Bio (up to 500 characters)
-        <textarea
-          maxLength={500}
-          disabled={pending}
-          value={draft.bio}
-          onChange={(event) => setDraft({ ...draft, bio: event.target.value })}
-        />
-      </label>
-      {error && <p role="alert">{error}</p>}
-      <div className="unicon-mvp-actions">
-        <Button type="submit" loading={pending}>
-          Save profile
-        </Button>
-        <Button disabled={pending} variant="text" onClick={onSaved}>
-          Cancel
-        </Button>
-      </div>
-    </form>
+    <div className="unicon-profile-editor">
+      <Dialog
+        open
+        title="Edit profile"
+        onClose={() => {
+          if (!pending) onSaved();
+        }}
+      >
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void save();
+          }}
+        >
+          <nav className="unicon-profile-editor__tabs" aria-label="Profile sections">
+            {(['Personal', 'Education', 'General'] as const).map((name) => (
+              <button
+                key={name}
+                type="button"
+                aria-pressed={tab === name}
+                onClick={() => setTab(name)}
+              >
+                {name}
+              </button>
+            ))}
+          </nav>
+          <div className="unicon-profile-editor__fields">
+            {tab === 'Personal' && (
+              <div className="unicon-profile-editor__photo">
+                <Avatar
+                  {...(profile.avatarUrl ? { src: profile.avatarUrl } : {})}
+                  alt="Your profile photo"
+                  size="large"
+                />
+              </div>
+            )}
+            {tab === 'Education' && (
+              <p className="unicon-profile-editor__institution">
+                {profile.institution.name}
+                <small>Verified institution</small>
+              </p>
+            )}
+            <div className="unicon-profile-editor__grid">
+              {fields
+                .filter(([key]) => groups[tab].includes(key))
+                .map(([key, label, type, maxLength]) => (
+                  <Input
+                    key={key}
+                    label={label}
+                    type={type}
+                    maxLength={maxLength}
+                    required={key === 'firstName'}
+                    disabled={pending}
+                    value={draft[key]}
+                    {...(key === 'semester' ? { min: 1, max: 30, step: 1 } : {})}
+                    onChange={(event) => setDraft({ ...draft, [key]: event.target.value })}
+                  />
+                ))}
+            </div>
+            {tab === 'Personal' && (
+              <div className="unicon-profile-editor__bio">
+                <label htmlFor="profile-bio">Bio</label>
+                <textarea
+                  id="profile-bio"
+                  maxLength={500}
+                  disabled={pending}
+                  value={draft.bio}
+                  placeholder="A little about you"
+                  onChange={(event) => setDraft({ ...draft, bio: event.target.value })}
+                />
+                <small>{draft.bio.length}/500</small>
+              </div>
+            )}
+          </div>
+          {error && (
+            <p className="unicon-profile-error" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="unicon-profile-editor__actions">
+            <Button disabled={pending} variant="text" onClick={onSaved}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={pending}>
+              Save changes
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+    </div>
   );
 }
 export function ProfilePage() {
@@ -149,6 +212,7 @@ export function ProfilePage() {
   const state = useAuthSnapshot();
   const profile = runtime.getSelf();
   const [editing, setEditing] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const navigate = useNavigate();
@@ -173,65 +237,104 @@ export function ProfilePage() {
         <p role="status">Your profile is unavailable. Restore your session to continue.</p>
       </section>
     );
-  const details = values(profile);
+  const formatDate = (date: string) =>
+    new Intl.DateTimeFormat('en', {
+      month: 'long',
+      day: 'numeric',
+      year: 'numeric',
+      timeZone: 'UTC',
+    }).format(new Date(date));
+  const summary = [
+    ['Birthday', profile.birthday ? formatDate(profile.birthday) : null],
+    ['Program', profile.education.program],
+    ['Semester', profile.education.semester?.toString()],
+    ['Housing', profile.lifestyle.housing],
+  ];
   return (
-    <section className="unicon-mvp">
-      <h1>Profile</h1>
-      <p>
-        {profile.email}
-        <br />
-        {profile.institution.name}
-      </p>
-      <p>
-        Your profile is {profile.privacy.profile}. Presence is {profile.privacy.presence}. Optional
-        field visibility preferences are stored independently.
-      </p>
-      {error && <p role="alert">{error}</p>}
-      {editing ? (
+    <div className="unicon-profile">
+      <section className="unicon-profile__header" aria-label="Your profile">
+        <div className="unicon-profile__portrait">
+          <Avatar
+            {...(profile.avatarUrl ? { src: profile.avatarUrl } : {})}
+            alt="Your profile photo"
+            size="large"
+          />
+        </div>
+        <div className="unicon-profile__identity">
+          <h1>
+            {profile.firstName} {profile.lastName}
+          </h1>
+          <p className="unicon-profile__institution">{profile.institution.name}</p>
+          {profile.bio && <p className="unicon-profile__bio">{profile.bio}</p>}
+          <dl className="unicon-profile__facts">
+            {summary.map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}:</dt>
+                <dd>{value || 'Not provided'}</dd>
+              </div>
+            ))}
+          </dl>
+          <button
+            className="unicon-profile__details-toggle"
+            type="button"
+            aria-expanded={expanded}
+            aria-controls="profile-details"
+            onClick={() => setExpanded(!expanded)}
+          >
+            {expanded ? 'See fewer details' : 'See more details'}
+          </button>
+        </div>
+        {expanded && (
+          <dl id="profile-details" className="unicon-profile__facts unicon-profile__extra">
+            {[
+              ['Email', profile.email],
+              ['Expected graduation', profile.education.expectedGraduation],
+              ['Home country', profile.lifestyle.homeCountry],
+              ['City', profile.lifestyle.city],
+              ['Languages', profile.lifestyle.languages?.join(', ')],
+            ].map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}:</dt>
+                <dd>{value || 'Not provided'}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+        <div className="unicon-profile__toolbar">
+          <span className="unicon-profile__privacy">
+            <LockKeyhole size={16} aria-hidden="true" />
+            Only you can view this profile
+          </span>
+          <Button onClick={() => setEditing(true)}>
+            <Pencil size={18} aria-hidden="true" />
+            Edit profile
+          </Button>
+        </div>
+      </section>
+      {error && (
+        <p className="unicon-profile-error" role="alert">
+          {error}
+        </p>
+      )}
+      <FeedPage profileView />
+      <div className="unicon-profile__footer">
+        <Button
+          variant="text"
+          loading={pending}
+          onClick={() => {
+            void logout();
+          }}
+        >
+          Log out
+        </Button>
+      </div>
+      {editing && (
         <ProfileEditor
           key={`${state.generation}:${profile.id}`}
           profile={profile}
           onSaved={() => setEditing(false)}
         />
-      ) : (
-        <>
-          <h2>
-            {profile.firstName} {profile.lastName}
-          </h2>
-          <dl>
-            {Object.entries(details)
-              .filter(([key]) => key !== 'firstName' && key !== 'lastName')
-              .map(([key, value]) => (
-                <div key={key}>
-                  <dt>
-                    {key.replace(/([A-Z])/g, ' $1').replace(/^./, (letter) => letter.toUpperCase())}
-                  </dt>
-                  <dd>{value || 'Not provided'}</dd>
-                </div>
-              ))}
-          </dl>
-          <div className="unicon-mvp-actions">
-            <Button onClick={() => setEditing(true)}>Edit profile</Button>
-            <Button
-              variant="text"
-              onClick={() => {
-                void navigate('/feed');
-              }}
-            >
-              Open Feed
-            </Button>
-          </div>
-        </>
       )}
-      <Button
-        variant="text"
-        loading={pending}
-        onClick={() => {
-          void logout();
-        }}
-      >
-        Log out
-      </Button>
-    </section>
+    </div>
   );
 }

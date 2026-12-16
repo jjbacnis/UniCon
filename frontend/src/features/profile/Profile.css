@@ -1,0 +1,313 @@
+/* Application: UniCon | Developer: 301468504 - Vadim Iskakov
+   Self-profile and sectioned editor adapted from the owner's profile references. */
+.unicon-profile {
+  --button-height: 44px;
+  --button-radius: 20px;
+  min-width: 0;
+}
+.unicon-profile__header {
+  display: grid;
+  grid-template-columns: minmax(130px, 0.8fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 24px;
+  padding-bottom: 24px;
+}
+.unicon-profile__portrait .unicon-avatar {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 4;
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+  object-fit: cover;
+  background: var(--color-background);
+}
+.unicon-profile__identity h1 {
+  margin: 0;
+  font-size: clamp(1.5rem, 2.3vw, 2rem);
+  line-height: 1.2;
+}
+.unicon-profile__institution {
+  color: var(--color-text-secondary);
+  font-size: 1.125rem;
+  margin: 4px 0 16px;
+}
+.unicon-profile__bio {
+  white-space: pre-wrap;
+  margin-bottom: 24px;
+  font-size: 1.125rem;
+}
+.unicon-profile__facts {
+  display: grid;
+  gap: 12px;
+  margin: 24px 0 0;
+}
+.unicon-profile__facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.unicon-profile__facts dt {
+  color: var(--color-text-secondary);
+  font-weight: 500;
+}
+.unicon-profile__facts dd {
+  text-align: right;
+  margin: 0;
+  max-width: 65%;
+  overflow-wrap: anywhere;
+}
+.unicon-profile__facts > div:first-child dd {
+  color: var(--color-primary);
+}
+.unicon-profile__details-toggle {
+  border: 0;
+  background: none;
+  padding: 8px 0;
+  min-height: 44px;
+  color: var(--color-primary);
+  font-weight: 500;
+  text-align: left;
+}
+.unicon-profile__extra {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.unicon-profile__toolbar {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.unicon-profile__privacy {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-text-secondary);
+  font-size: 0.875rem;
+}
+.unicon-profile__toolbar .unicon-button__label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.unicon-profile__footer {
+  padding-top: 24px;
+  border-top: 1px solid var(--color-border);
+}
+.unicon-profile-error {
+  color: var(--color-error);
+  margin: 16px 0;
+}
+/* Native dialog preserves shared focus containment, Escape and focus return behavior. */
+.unicon-profile-editor {
+  --dialog-width: 680px;
+  --button-height: 44px;
+  --button-radius: 24px;
+  --input-height: 48px;
+}
+.unicon-profile-editor .unicon-dialog__header h2 {
+  font-size: 1.75rem;
+  margin: 0;
+}
+.unicon-profile-editor__tabs {
+  display: flex;
+  border-bottom: 1px solid var(--color-border);
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.unicon-profile-editor__tabs button {
+  flex: 1;
+  position: relative;
+  border: 0;
+  background: none;
+  min-height: 48px;
+  padding: 8px 0 16px;
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--color-text);
+}
+.unicon-profile-editor__tabs button[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 15%;
+  right: 15%;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--color-primary);
+}
+.unicon-profile-editor__fields {
+  display: grid;
+  gap: 24px;
+}
+.unicon-profile-editor__photo {
+  display: flex;
+  justify-content: center;
+}
+.unicon-profile-editor__photo .unicon-avatar {
+  width: 160px;
+  height: 210px;
+  object-fit: cover;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+}
+.unicon-profile-editor__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+.unicon-profile-editor .unicon-field {
+  min-width: 0;
+  gap: 4px;
+}
+.unicon-profile-editor .unicon-input {
+  font-size: 1.125rem;
+  padding: 8px 0;
+}
+.unicon-profile-editor__institution {
+  margin: 0;
+  font-size: 1.125rem;
+}
+.unicon-profile-editor__institution small {
+  display: block;
+  color: var(--color-text-secondary);
+  font-size: 0.875rem;
+}
+.unicon-profile-editor__bio {
+  display: grid;
+  gap: 4px;
+  font-weight: 600;
+}
+.unicon-profile-editor__bio textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 64px;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 2px solid var(--color-border);
+  border-radius: 0;
+  background: var(--color-background);
+  color: var(--color-text);
+  font-weight: 400;
+  font-size: 1.125rem;
+}
+.unicon-profile-editor__bio textarea:focus {
+  border-color: var(--color-primary);
+}
+.unicon-profile-editor__bio small {
+  color: var(--color-text-secondary);
+  font-size: 0.75rem;
+  font-weight: 400;
+  text-align: right;
+}
+.unicon-profile-editor__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 16px;
+  margin-top: 24px;
+}
+.unicon-profile-wall {
+  border-top: 1px solid var(--color-border);
+}
+.unicon-profile-wall__composer {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: 12px 16px;
+  padding: 24px 0;
+}
+.unicon-profile-wall__composer label {
+  min-width: 0;
+  color: var(--color-text-secondary);
+}
+.unicon-profile-wall__composer textarea {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  padding: 8px 0;
+  border-radius: 0;
+  resize: vertical;
+  color: var(--color-text);
+  background: var(--color-background);
+}
+.unicon-profile-wall__composer small {
+  grid-column: 2;
+  color: var(--color-text-secondary);
+}
+.unicon-profile-wall__composer .unicon-button {
+  grid-column: 2;
+  justify-self: end;
+}
+.unicon-profile-wall__title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 1.25rem;
+  border-block: 1px solid var(--color-border);
+  margin: 0;
+  padding: 16px 0;
+}
+.unicon-profile-wall article {
+  padding: 24px 0;
+  border-top: 1px solid var(--color-border);
+}
+.unicon-profile-wall article header {
+  display: flex;
+  align-items: start;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.unicon-profile-wall article h3 {
+  font-size: 1.125rem;
+  margin: 0;
+}
+.unicon-profile-wall article header span,
+.unicon-profile-wall time {
+  color: var(--color-text-secondary);
+  font-size: 0.875rem;
+}
+.unicon-profile-wall time {
+  margin-left: auto;
+  text-align: right;
+}
+.unicon-profile-wall article p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin-left: 60px;
+}
+@media (max-width: 991.98px) {
+  .unicon-profile__header {
+    gap: 16px;
+    grid-template-columns: minmax(110px, 0.6fr) minmax(0, 1fr);
+  }
+}
+@media (max-width: 575.98px) {
+  .unicon-profile__header {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .unicon-profile__portrait {
+    max-width: 220px;
+  }
+  .unicon-profile-editor__grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .unicon-profile-editor__photo .unicon-avatar {
+    width: 120px;
+    height: 160px;
+  }
+  .unicon-profile-editor__tabs {
+    gap: 8px;
+  }
+  .unicon-profile-editor__tabs button {
+    font-size: 1rem;
+  }
+  .unicon-profile-wall article header {
+    flex-wrap: wrap;
+  }
+  .unicon-profile-wall article p {
+    margin-left: 0;
+  }
+}
