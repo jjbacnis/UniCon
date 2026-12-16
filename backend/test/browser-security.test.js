@@ -216,15 +216,20 @@ test('live auth has an 8 KiB limit; ordinary resources keep the explicit 100 KiB
   quiet(context);
   const app = createApplication(applicationSettings());
   const body = JSON.stringify({ text: 'a'.repeat(9000) });
-  const auth = await dispatch(app, { method: 'POST', url: '/api/auth/login', body });
+  const auth = await dispatch(app, {
+    method: 'POST',
+    url: '/api/auth/request-code',
+    body,
+    headers: validHeaders,
+  });
   assert.equal(auth.status, 413);
   assert.equal(auth.body.code, 'PAYLOAD_TOO_LARGE');
   assert.equal(auth.headers['cache-control'], 'private, no-store');
-  const resource = await dispatch(app, { method: 'POST', url: '/absent', body });
+  const resource = await dispatch(app, { method: 'POST', url: '/api/absent', body });
   assert.equal(resource.status, 404);
   const oversized = await dispatch(app, {
     method: 'POST',
-    url: '/absent',
+    url: '/api/absent',
     body: JSON.stringify({ text: 'a'.repeat(102400) }),
   });
   assert.equal(oversized.status, 413);
@@ -256,8 +261,9 @@ test('proxy trust is explicit, ignores spoofing and walks only trusted hops', as
     [['127.0.0.1/32'], '127.0.0.1', '203.0.113.3', '203.0.113.3'],
     [['127.0.0.1/32'], '127.0.0.1', '198.51.100.4, 192.0.2.8', '192.0.2.8'],
   ]) {
-    const settings = applicationSettings();
-    settings.browser.trustedProxyCidrs = trustedProxyCidrs;
+    const settings = applicationSettings({
+      browser: { ...applicationSettings().browser, trustedProxyCidrs },
+    });
     const app = createApplication(settings);
     // Inspect IP before the existing production router, without adding a route or network listener.
     let actual;

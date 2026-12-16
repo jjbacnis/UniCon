@@ -2,13 +2,13 @@
 
 CommonJS Express API backed by MongoDB/Mongoose. Sessions 02A-02E complete the initial TypeScript migration for all backend application code, retaining CommonJS output. Tests remain JavaScript and import compiled modules. Current behavior is still Part 1, not the planned Part 2 API. Read [root instructions](../AGENTS.md), [Architecture](../docs/ARCHITECTURE.md) and [academic gaps](../docs/ACADEMIC_REQUIREMENTS.md) before changes.
 
-## Session 06 status and P5 transition (planned)
+## Current backend cutover status
 
-P4 is closed: [Actions run 49045805392](https://github.com/jjbacnis/UniCon/actions/runs/49045805392), commit `b78c09101816cab5a101f8734df5e3c4cec4042d`, succeeded in all three jobs. Owner-reported totals are 219/219 backend database-free tests and 4/4 integration scenarios; Session 06 checked remote job summaries and changed documentation only. Scripts/current API below describe implemented code; the 06A.1–06E.1 checkpoints are recorded below, while mounted OTP/session functionality remains planned. Rate-limit primitives are unmounted, not active request enforcement.
+06G.1 Step 2B implements the coordinated backend cutover: institutional OTP request/resend/verification, Access JWT/current User+Session authorization, hardened-C refresh, cleanup logout and Session management are mounted. The real password-free Users model provisions in the caller-owned transaction; initial timestamps equal authoritative email proof time. Password routes/claims/methods, qrToken model/default/index declaration and bcrypt are removed without database migration or physical index deletion. Startup performs read-only aggregate storage verification before listening, with implicit model/connection DDL disabled. Explicit guarded storage preparation and Institution provisioning remain separate operator actions and have NOT been performed here.
 
-See [P5 architecture/review register](../docs/ARCHITECTURE.md#p5-architecture-session-06-planned) and [implementation iterations](../docs/IMPLEMENTATION_PLAN.md#p5---institutions-otp-authentication-jwt-and-sessions-planned). P5 selects institutional OTP, Resend through a small adapter, persistent MongoDB admission limits and JWT/refresh/server sessions. Final owner review approves D01-D18 targets; Institution provisioning is operator-only with no P5 Admin HTTP API. D12 selects hardened C in the [refresh architecture decision](../docs/D12_REFRESH_TOKEN_REVIEW.md): constant-size Session state, no refreshTokens history collection, post-commit HMAC signing, eight-entry grace ring and bounded key lifecycle. D18 retains GET me, schedules PATCH in P6 and removes legacy PUT/DELETE self at cutover. These are approved future contracts, not implemented routes; 06A.1 configuration/contracts, 06A.2 browser security and 06B.1 Institution identity primitives and the 06B.1.1 guarded command are implemented; later iterations remain separately scoped. P6 owns completion/profile APIs; P7 owns frontend auth; P13 owns Sessions UI/in-app notifications; P14 owns remote loads/deployment acceptance.
+P6 completion/profile APIs, P7 frontend authentication, P13 Sessions UI/in-app notifications and P14 production acceptance remain deferred. The existing frontend builds but its password login flow cannot authenticate against this backend. No temporary UI/bypass or public-production readiness is claimed. Earlier checkpoints below describe historical states; this checkpoint supersedes their unmounted/password descriptions.
 
-The reviewed P5 backend cutover removes passwords/legacy JWTs with no compatibility/data migration. Until P7, backend must run/tests pass and frontend must build, while legacy frontend authentication may fail. No temporary authentication UI or bypass; P7 removes localStorage credentials and restores the complete in-memory-JWT/browser session flow. Do not treat the intermediate state as public-production/submission ready.
+See [cutover contract](../docs/AUTH_CUTOVER.md), [operator runbook](../docs/OPERATOR_RUNBOOK.md) and [OpenAPI](../docs/openapi.yaml). Historical checkpoints retain their original evidence; Step 2A/84ac416 is accepted with owner-reported all-green [CI run 49746836510](https://github.com/jjbacnis/UniCon/actions/runs/49746836510). No CI result is claimed for these uncommitted follow-up changes.
 
 ## 06B.2 - Implemented persistent rate-limit primitives (unmounted)
 
@@ -91,69 +91,15 @@ OpenAPI 3.1 describes future P5 paths with x-implementation-status:planned and e
 
 ## Structure and initialization
 
-```text
-src/server.ts                                       Exports start(); explicit startup loads dotenv, validates, connects/listens
-src/config/db.ts                                    mongoose.connect(MONGODB_URI, { dbName }) with safe failures
-src/config/environment.ts                           Pure Zod parser and target guards used before connection
-src/config/express.ts                               createApplication({ JWT_SECRET }); no startup side effects
-src/app/routers/index.ts                            createRouter(config); same routes/protection order
-src/modules/auth/auth.routes.ts                     Public /register and /login routes
-src/modules/auth/auth.controller.ts                 HTTP responses/errors; receives the auth service
-src/modules/auth/auth.service.ts                    Password registration/sign-in and JWT issuance
-src/modules/auth/auth.validation.ts                 Strict body/params/query schemas and parsed input types
-src/modules/auth/auth-claims.validation.ts          JWT claim schema and verified payload type
-src/middleware/validate-request.ts                  Parsed locals boundary without raw request mutation
-src/middleware/private-response.ts                  private, no-store for credentials/personalized routes
-src/middleware/authenticate.ts                      HS256/claims verification and one current-account lookup
-src/middleware/require-admin.ts                     Strict administrator policy using the current account
-src/shared/errors.ts                                Fixed error catalog and persistence-error mapping
-src/shared/authorization.ts                         Current-account, administrator and Event update policies
-src/middleware/request-context.ts                   Server UUID and monotonic request start time
-src/middleware/request-logger.ts                    One safe JSON completion/abort record
-src/middleware/error-handler.ts                     Parser boundary and safe final error handler
-src/app/types/auth.d.ts                             Separate issued/verified claims and current request actor
-src/modules/users/users.routes.ts                   Per-route token/admin gates for account operations
-src/modules/users/users.controller.ts               HTTP responses using the current account actor
-src/modules/users/users.service.ts                  Narrow account facts, listing, self-update and soft deletion
-src/modules/users/users.validation.ts               Strict body/params/query schemas and update input type
-src/modules/users/users.dto.ts                      SelfUserDTO and AdminUserDTO explicit allowlists
-src/modules/events/events.routes.ts                 Separate public/authenticated reads, owner updates and admin history
-src/modules/events/events.controller.ts             HTTP responses using the current account actor
-src/modules/events/events.service.ts                Event operations and audit orchestration
-src/modules/events/events.validation.ts             Strict Event request schemas and input types
-src/modules/events/events.dto.ts                    PublicEventDTO and owner-aware AuthenticatedEventDTO
-src/modules/users/users.model.ts                    User, bcrypt password virtual and admin/status fields
-src/modules/events/events.model.ts                  Event including required map coordinates
-src/modules/event-history/event-history.model.ts    Event/actor references, action and timestamps
-src/modules/event-history/event-history.service.ts  Append/read audit records without Event commands
-src/modules/event-history/event-history.dto.ts      Authorized audit allowlist with ISO createdAt
-test/events.test.js                                 Three database-free schema validation tests
-test/startup.test.js                                Nine isolated compiled startup/import/fail-closed tests
-test/db.test.js                                     Three mocked connector/safe-error tests
-test/environment.test.js                            Eleven pure configuration/import tests
-test/models.test.js                                 Ten compiled model/controller behavior regressions
-test/auth.test.js                                   Sixteen legacy auth/middleware regressions
-test/users.test.js                                  Eighteen User controller parity regressions
-test/event-controller.test.js                       Fifteen Event/history controller/service regressions
-test/routes.test.js                                 Nineteen real router/middleware dispatch cases
-test/auth-boundaries.test.js                        Six auth service/controller boundary checks
-test/auth-policies.test.js                          Eight JWT/account/projection/authorization cases
-test/users-boundaries.test.js                       Seven User service/controller boundary checks
-test/event-boundaries.test.js                       Eleven Event/controller/service/audit checks
-test/event-behavior.test.js                         Two ownership/cancellation preservation cases
-test/errors-http.test.js                            Thirty-six in-memory Express/parser/error/privacy cases
-test/request-logging.test.js                        Eight request-lifecycle/timing/error cases
-test/auth-validation.test.js                        Nine schema/validator/parsed-controller boundary cases
-test/users-validation.test.js                       Eight User schema/parsed-controller boundary cases
-test/events-validation.test.js                      Ten Event schema/controller/service boundary cases
-test/dtos.test.js                                   Five DTO allowlist/serialization/ownership cases
-tsconfig.json                                       Strict TS, TS-only runtime sources, no JS interoperability
-dist/                                               Generated CommonJS runtime files (ignored)
-```
-
-Session 04A moves all application sources under `src/`, with `rootDir: "src"` and compiler input `src/**/*.ts`. Compiled paths remain `dist/server.js`, `dist/config/` and `dist/app/`; tests keep their existing compiled imports. `.env` stays at the backend package root and is not copied into `src/` or `dist/`.
-
-Session 04B extracts the first feature module: auth routes construct a controller with an explicitly configured auth service. The controller handles HTTP responses and forwards failures; the service performs User operations and JWT issuance without Express objects. Bearer verification and the admin gate are reusable middleware. Session 04C extracts User routes/controller/service/model into src/modules/users/. Session 04D extracts Event routes/controller/service/model and a separate Event History service/model. All existing feature controllers now delegate persistence to services. Event service calls the narrow history writer sequentially, with no reverse history-to-Event dependency. User routes receive the existing token middleware, while the controller receives the stateless service and uses the current account actor. Auth now imports the moved User model without a reverse Users-to-Auth dependency. CommonJS factories remain: config/express exports createApplication({ JWT_SECRET }), the router constructs authentication components with the same narrow settings, and server exports async start(). Importing any of these modules loads no .env, validates no runtime config, connects to no database and starts no listener. Tests supply synthetic settings explicitly. Only start() loads dotenv quietly, validates process.env, constructs the app and awaits MongoDB before listening. No graceful shutdown/readiness redesign is implemented.
+- src/server.ts: explicit environment validation, guarded connection, read-only aggregate readiness, then HTTP listen; readiness failure closes the connection and prevents listening.
+- src/config/express.ts and src/app/authentication.ts: import-safe factory and once-per-app composition with validated narrow settings, no environment reads or construction-time I/O.
+- src/app/routers/index.ts: P5 auth/Session/self routers precede broad resource parsers. Each adapter retains its own browser, physical-body and operation-specific authorization/readiness checks.
+- src/modules/auth/: OTP application/HTTP adapters, Access verification, logout and refresh transport; no password routes.
+- src/modules/users/: immutable identity model, real-model transactional provisioning, lean projected Self/Admin DTOs and read-only current HTTP routes. Native Session fences never update profile updatedAt.
+- src/modules/sessions/: shared creation/issuance, current-state authorization, hardened-C rotation, revocation/list/rename. No historical refresh-token collection.
+- src/shared/: existing transactions/DB time, persistent limits, Email Adapter/ledger and durable Security event primitives.
+- src/operator/: guarded explicit storage preparation and Institution creation; administrator promotion is deferred to 06G.1.1.
+- src/modules/events/ and event-history/: existing business/DTO/owner/admin policies; runtime implicit collection/index creation disabled.
 
 ## Installation and running
 
@@ -217,51 +163,33 @@ No .env, database connection or HTTP listener is required to construct that app.
 
 ## Actual API contract
 
-Base `/api`; JSON successes generally contain `success: true`. Event reads use `events`/`event`; user routes use `data`; authentication returns `token` and `user`. Errors contain `{ success: false, code, message }` after 06A.1; other current success envelopes remain; all entities use explicit DTOs with string id and ISO dates.
+Base /api. Errors are success:false/code/message. P5 success envelopes are success:true/data; Event routes preserve events/event/history envelopes. IDs are strings named id and dates are ISO UTC. Sensitive routes set private, no-store before access/validation. See [OpenAPI](../docs/openapi.yaml) for exact P5 request/response schemas and errors.
 
-| Method and path | Access | Current behavior |
-| --- | --- | --- |
-| `GET /` (outside `/api`) | Public | API name/success |
-| `GET /api/health` | Public | Static status `ok`, no DB check |
-| `POST /api/auth/register` | Public | firstName, lastName, email, password; creates non-admin, 201 + token/user |
-| `POST /api/auth/login` | Public | email/password; active account only, 200 + token/user |
-| `GET /api/users` | JWT + admin | AdminUserDTO list, no pagination |
-| `GET /api/users/me` | JWT | Self profile; requires a current active account |
-| `PATCH /api/users/me` | JWT | Allows firstName/lastName/email and optional password |
-| `PUT /api/users/me` | JWT | Same partial-update implementation as PATCH |
-| `DELETE /api/users/me` | JWT | Sets status `deleted`; subsequent protected requests are denied |
-| `GET /api/public/events` | Public | PublicEventDTO list; synthetic test data only until visibility policy exists |
-| `GET /api/public/events/:id` | Public | PublicEventDTO; valid missing ID returns 404 |
-| `GET /api/events` | JWT/current active account | AuthenticatedEventDTO list; no visibility/status filter or pagination |
-| `GET /api/events/:id` | JWT/current active account | AuthenticatedEventDTO; valid missing ID returns 404 |
-| `POST /api/events` | JWT | Creates validated event with current actor ownership; separate history write |
-| `PATCH /api/events/:id` | JWT | Owner only, including owners who are admin; mutable-field allowlist and separate history write |
-| `DELETE /api/events/:id` | Unavailable | Route removed; safe 404 for all callers without persistence |
-| `GET /api/events/:id/history` | JWT + admin | Unpaginated EventHistoryDTO list; no GUI |
+| Method/path | Access and behavior |
+| --- | --- |
+| GET /, GET /api/health | Public static API identity / health; health is not a DB readiness probe |
+| POST /api/auth/request-code, /resend-code, /verify-code | Trusted browser context, strict JSON; account-neutral pre-proof flow, independent IP admission and existing transactional inner limits |
+| POST /api/auth/refresh | Trusted browser context, physically absent body, refresh cookie; successor cookie/AccessResponse only after full successful issuance |
+| POST /api/auth/logout | Trusted browser context, physically absent body; idempotent credential-proven cleanup, safe confirmed outcome before clearing |
+| GET /api/users/me | Current onboarding or full Access; explicit SelfUserDTO with identity/Institution/onboarding summary |
+| GET /api/users | Current full Access and DB administrator permission; separate AdminUserDTO, no pagination |
+| GET /api/sessions | Current Access, read-only consistent snapshot; no refresh-cookie read or activity write |
+| PATCH /api/sessions/:id | Current Access, validated name, management permission for another Session |
+| DELETE /api/sessions/:id, POST /api/sessions/revoke-others | Current Access and transactional authorization; other management requires cooldown/full scope; browser context affects self-cookie clearing only |
+| GET /api/public/events, /:id | Existing PublicEventDTO, synthetic content only until audience/privacy policy exists |
+| GET /api/events, /:id | Current full Access; existing AuthenticatedEventDTO with owner-derived canEdit |
+| POST /api/events, PATCH /api/events/:id | Current full Access; existing owner-only commands, cancellation and separate audit writes |
+| GET /api/events/:id/history | Current full Access + current DB admin; existing EventHistoryDTO |
 
-There is no API logout, participation, check-in, post, messaging or OTP endpoint. Do not document planned routes as already available.
+Password register/login/signin, legacy PUT/DELETE self, all self mutation routes and Event DELETE are unavailable (404). PATCH self and complete-onboarding are P6. No Institution HTTP API exists. Ordinary protected resources use Bearer, not refresh-cookie authentication.
 
-All entity JSON fields are explicitly allowlisted below. Optional fields are omitted when absent; supplied empty string names/location remain strings. Entity identifiers use string id only, references retain string eventId/userId, and returned dates are explicitly formatted as ISO strings. No mapper spreads or serializes a full document. Safe DTO reuse is intentional.
-
-| DTO | Exact fields | Endpoints |
-| --- | --- | --- |
-| SelfUserDTO | id, email, optional firstName, optional lastName, fullName | login/register user; GET/PATCH/PUT/DELETE /api/users/me data |
-| AdminUserDTO | SelfUserDTO fields + status, admin | GET /api/users data[]; admin-only |
-| PublicEventDTO | id, title, description, optional location, date (ISO), lat, lng, status | GET /api/public/events events[] and /:id event |
-| AuthenticatedEventDTO | PublicEventDTO fields + canEdit (boolean owner policy) | GET /api/events events[], GET /:id and POST/PATCH event |
-| EventHistoryDTO | id, eventId, userId, action, createdAt (ISO) | GET /api/events/:id/history history[]; admin-only |
-
-Credential/account/authenticated Event routes set Cache-Control: private, no-store before validation/access work, including route-level failures. Public Event routes never choose a personalized DTO based on an optional Authorization header and perform no account lookup. No former public aliases exist at /api/events: guest reads there receive 401. Public reads retain the existing unfiltered Event set, including cancelled records; this is not a visibility policy. Use safe synthetic test data only until actual visibility is implemented. User-authored text/location may itself contain personal information; DTO allowlists cannot sanitize it.
-
-Event creation requests require title (<=150), description (<=2000), an ISO datetime with explicit timezone, and geographic lat/lng. Location text is optional (<=250). Status enum is `published`, `cancelled`, default `published`; createdBy comes only from the authenticated actor and createdAt/updatedAt are automatic. There is no end time, activation enforcement, attendance or capacity model.
-
-History stores eventId, userId, action and timestamps; generic action strings are not detailed diffs, and no actor-name snapshot is stored. Event and audit writes are not atomic.
+SelfUserDTO contains id, email, emailVerifiedAt, institution(id/name/shortName/slug), optional firstName/lastName/avatarUrl, onboardingCompletedAt and onboardingState. It excludes admin/status/internal state. AdminUserDTO separately contains id/email/optional names/computed fullName/status/admin. Both validate narrow lean persisted facts rather than applying Mongoose hydration defaults to malformed data. Event DTOs/visibility/ownership are unchanged; public reads never infer personalized access from an optional token.
 
 ## Authentication and security limitations
 
-Passwords are synchronously hashed with bcrypt cost 12 (minimum six characters); password hash is excluded from queries by default and removed by serialization. Registration does not verify institutional email. JWT HS256 includes ID, email and admin, expires after 20 minutes; Bearer header required. Session 04I validates claims and resolves current account facts once per protected request. Missing/deleted accounts receive 401; suspended/unknown states or malformed stored admin receive 403. Role grants/revocations take effect on subsequent requests using current DB roles, independently of token email/admin. No server-side logout/session revocation, request rate limiting or OTP security exists.
+Access is HS256 with exact issuer/audience/purpose/epoch/time checks and live MongoDB User/Session authorization. Full sessions slide for 30 days without absolute lifetime; onboarding is capped at 24 hours. Revocation takes effect on subsequent requests. The server stores no plaintext OTP/refresh credentials. Fake Email is allowed only outside production and never bypasses institutional proof; automated checks derive synthetic OTPs privately in tests without a debug endpoint. Production uses Resend; actual deliverability/DNS/quota/proxy/HTTPS/browser cookie checks remain deployment gates.
 
-Public Event DTOs exclude author identity and internal fields. SelfUserDTO excludes qrToken/password/hash/admin/status; only the admin listing includes allowed admin/status fields. Session 04E supplies safe errors/logs and 04K explicit response allowlists. 06A.2 now enforces exact-origin CORS; full visibility/privacy policies remain pending; public reads must use safe synthetic test data only until visibility is implemented. Sessions 04F-04H validate auth, User and Event requests through strict Zod schemas; invalid bodies, params, types, extra fields and queries fail before feature persistence. Event ownership/internal fields are excluded at both request and service boundaries. Claims/current-account policies and owner-only Event editing are enforced. Physical Event deletion and the deleted Event status are removed in 04J. These are findings to fix in scoped sessions, not changes made here.
+Existing Event visibility filtering, pagination and atomic Event-history writes remain future work. Public routes must use synthetic data until privacy policies are implemented. P7 must replace localStorage and legacy frontend authentication before a complete browser journey or public launch.
 
 ## Tests and deployment
 

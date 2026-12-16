@@ -89,9 +89,9 @@ test(
     });
     assert.equal(wrongType.status, 415);
     await wrongType.arrayBuffer();
-    const large = await request(api, '/api/auth/login', {
+    const large = await request(api, '/api/auth/request-code', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { ...validHeaders, 'content-type': 'application/json' },
       body: JSON.stringify({ data: 'a'.repeat(8192) }),
     });
     assert.equal(large.status, 413);

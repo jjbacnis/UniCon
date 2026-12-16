@@ -1,6 +1,6 @@
 # UniCon product specification
 
-Status: Session 06 planning, December 12, 2026. P4 is complete; P5 below is approved product direction, not implemented functionality. This specifies Part 2 target behavior; it is not a description of implemented features. Approved rules come from the owner's brief, subject to [academic requirements](ACADEMIC_REQUIREMENTS.md). Physical storage and technical proposals belong in [Architecture](ARCHITECTURE.md). Delivery scope belongs in [Implementation plan](IMPLEMENTATION_PLAN.md).
+Status: approved target behavior with backend identity/authentication/Session routes implemented through 06G.1 Step 2B. Profile completion (P6), frontend authentication (P7), Notifications/Sessions UI (P13) and deployment acceptance (P14) remain future work. This specifies Part 2 target behavior; it is not a description of implemented features. Approved rules come from the owner's brief, subject to [academic requirements](ACADEMIC_REQUIREMENTS.md). Physical storage and technical proposals belong in [Architecture](ARCHITECTURE.md). Delivery scope belongs in [Implementation plan](IMPLEMENTATION_PLAN.md).
 
 ## Product and core concepts
 

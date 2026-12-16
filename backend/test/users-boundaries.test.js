@@ -1,102 +1,67 @@
 /**
  * Application: UniCon
  * Developer: 301468504 - Vadim Iskakov
- * Checks account HTTP/service boundaries with synthetic identities and mocked persistence.
+ * Preserves thin-controller validated-local/current-actor and safe failure boundaries for read-only Users.
  */
-
-const assert = require('node:assert/strict');
-const test = require('node:test');
-const User = require('../dist/modules/users/users.model');
-const service = require('../dist/modules/users/users.service');
-const createController = require('../dist/modules/users/users.controller');
-
-for (const [operation, message] of [
-    ['usersList', 'Users List Retrieved Successfully'],
-    ['me', undefined],
-    ['updateMe', 'User updated successfully'],
-    ['softDeleteMe', 'User deleted successfully']
-]) {
-    test(`HTTP ${operation} delegates account input and retains its response`, async () => {
-        const actorId = 'synthetic-token-actor';
-        const body = { firstName: 'Changed', id: 'untrusted-body-actor' };
-        const data = operation === 'usersList' ? [] : { _id: actorId, email: 'student@example.invalid' };
-        const controller = createController({ [operation]: async (...args) => {
-            const expectedArgs = operation === 'usersList' ? []
-                : operation === 'updateMe' ? [actorId, body] : [actorId];
-            assert.deepEqual(args, expectedArgs);
-            return data;
-        } });
-        let response;
-        await controller[operation]({
-            actor: { id: actorId }, params: { id: 'untrusted-route-actor' }, body
-        }, {
-            locals: { validated: { body, params: {}, query: {} } },
-            json(value) { response = value; }
-        }, error => { throw error; });
-        const expected = { success: true, data: operation === 'usersList' ? []
-            : { id: actorId, email: 'student@example.invalid', fullName: '' } };
-        if (message !== undefined) expected.message = message;
-        assert.deepEqual(response, expected);
-        assert.notEqual(response.data, data);
-    });
+const assert = require('node:assert/strict'),
+  { test } = require('node:test');
+const controller = require('../dist/modules/users/users.controller');
+async function invoke(
+  handler,
+  req = {},
+  locals = { validated: { body: undefined, params: {}, query: {} } },
+) {
+  let data, error;
+  await handler(
+    req,
+    {
+      locals,
+      json: (value) => {
+        data = value;
+      },
+    },
+    (value) => {
+      error = value;
+    },
+  );
+  return { data, error };
 }
-
-test('HTTP account handlers forward failures once without logging raw errors', async context => {
-    const log = context.mock.method(console, 'log', () => {});
-    for (const operation of ['usersList', 'me', 'updateMe', 'softDeleteMe']) {
-        const failure = new Error('Synthetic account failure');
-        const controller = createController({ [operation]: async () => { throw failure; } });
-        const forwarded = [];
-        await controller[operation]({ actor: { id: 'synthetic-actor' }, body: {} }, {
-            locals: { validated: { body: {}, params: {}, query: {} } },
-            json() { throw new Error('Unexpected response'); }
-        }, error => { forwarded.push(error); });
-        assert.deepEqual(forwarded, [failure]);
-        assert.equal(failure.status, undefined);
-    }
-    assert.equal(log.mock.callCount(), 0);
+test('read handlers use current actor, service-owned explicit DTO and original response envelopes', async () => {
+  const dto = { id: 'synthetic' },
+    c = controller({
+      me: async (id) => {
+        assert.equal(id, 'current');
+        return dto;
+      },
+      usersList: async () => [dto],
+    });
+  assert.deepEqual((await invoke(c.me, { actor: { id: 'current' } })).data, {
+    success: true,
+    data: dto,
+  });
+  assert.deepEqual((await invoke(c.usersList, { actor: { id: 'current' } })).data, {
+    success: true,
+    message: 'Users List Retrieved Successfully',
+    data: [dto],
+  });
 });
-
-test('service preserves the legacy password write when a later profile update fails', async context => {
-    const user = new User({ email: 'student@example.invalid', hashed_password: 'synthetic-placeholder' });
-    const actorId = user._id.toString();
-    const failure = new Error('Synthetic profile update failure');
-    let passwordSaved = false;
-    context.mock.method(User, 'findById', async id => {
-        assert.equal(id, actorId);
-        return user;
-    });
-    context.mock.method(user, 'save', async () => {
-        passwordSaved = true;
-        assert.equal(user.authenticate('new-synthetic-password'), true);
-        return user;
-    });
-    context.mock.method(User, 'findByIdAndUpdate', async (id, update) => {
-        assert.equal(passwordSaved, true);
-        assert.equal(id, actorId);
-        assert.deepEqual(update, { $set: { firstName: 'Changed' } });
-        throw failure;
-    });
-    await assert.rejects(service.updateMe(actorId, {
-        firstName: 'Changed', password: 'new-synthetic-password', admin: true
-    }), error => error === failure);
-    assert.equal(passwordSaved, true);
-    assert.equal(user.admin, false);
-});
-
-test('service soft deletion changes status for the supplied actor without physical removal', async context => {
-    const user = new User({ email: 'student@example.invalid', status: 'deleted' });
-    const actorId = user._id.toString();
-    context.mock.method(User, 'findByIdAndUpdate', async (id, update) => {
-        assert.equal(id, actorId);
-        assert.equal(update.$set.status, 'deleted');
-        assert.ok(update.$set.updated instanceof Date);
-        assert.deepEqual(Object.keys(update.$set).sort(), ['status', 'updated']);
-        return user;
-    });
-    const remove = context.mock.method(User.collection, 'deleteOne', () => {
-        throw new Error('Unexpected physical deletion');
-    });
-    assert.equal(await service.softDeleteMe(actorId), user);
-    assert.equal(remove.mock.callCount(), 0);
+test('missing validation or actor cannot be substituted with raw body/token claims; read failures forward once', async () => {
+  let calls = 0;
+  const failure = new Error('synthetic');
+  const c = controller({
+    me: async () => {
+      calls++;
+      throw failure;
+    },
+    usersList: async () => {
+      calls++;
+      throw failure;
+    },
+  });
+  for (const handler of [c.me, c.usersList]) {
+    assert.ok((await invoke(handler, { auth: { id: 'untrusted' } })).error);
+    assert.ok((await invoke(handler, { actor: { id: 'current' } }, {})).error);
+    assert.equal((await invoke(handler, { actor: { id: 'current' } })).error, failure);
+  }
+  assert.equal(calls, 2);
 });

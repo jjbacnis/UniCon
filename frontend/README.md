@@ -1,6 +1,10 @@
 # UniCon frontend
 
-## Session 06 status and P5 transition (planned)
+## Current P5 backend transition
+
+06G.1 Step 2B mounts backend OTP/Session authentication and removes password routes. Frontend source is unchanged: its legacy login/localStorage flow cannot authenticate against the new backend. Frontend builds remain required; P7 owns the complete frontend cutover. No temporary bypass or production-ready claim. The planning/checkpoint notes below are historical.
+
+## Session 06 planning history
 
 P4 is closed: [Actions run 49045805392](https://github.com/jjbacnis/UniCon/actions/runs/49045805392), commit `b78c09101816cab5a101f8734df5e3c4cec4042d`, succeeded in all three jobs. Owner-reported totals are 219/219 backend database-free tests and 4/4 integration scenarios; Session 06 checked remote job summaries and changed documentation only. Scripts and current API below remain descriptions of implemented code; P5 is not implemented.
 
