@@ -2,7 +2,7 @@
 "info":
   "title": "UniCon P5 authentication contracts"
   "version": "0.1.0"
-  "description": "06A.1 contracts with 06A.2 browser-security and 06B.1 internal Institution identity foundations. Every operation below is a planned P5 contract; OTP/session handlers are NOT mounted. GET /api/users/me currently has a different legacy contract documented in backend/README.md. Live legacy password routes remain until 06G.1 cutover. No Institution Admin HTTP API. No real personal data or credentials in examples."
+  "description": "06A.1 contracts with 06A.2 browser-security and 06B.1 internal Institution identity foundations. Operations below describe the target P5 API; implemented internal adapters remain unmounted, with individual implementation status noted. GET /api/users/me currently has a different legacy contract documented in backend/README.md. Live legacy password routes remain until 06G.1 cutover. No Institution Admin HTTP API. No real personal data or credentials in examples."
 "x-browser-security-foundation":
   "implemented": "Exact configured-origin credentialed CORS, checked OPTIONS preflight before auth/parsing, Vary: Origin, allowed Content-Type/Authorization/X-UniCon-Client and exposed Retry-After/X-Request-ID. Helmet and explicit trusted proxy IP/CIDR handling are connected."
   "limits": "Auth request bodies: 8192 bytes; general resource bodies: 102400 bytes. Safe PAYLOAD_TOO_LARGE 413. Auth responses are private, no-store before parsing/CORS."
@@ -19,26 +19,29 @@
   "prerequisites": "Explicit index readiness, trusted req.ip, stable pseudonym key/policy identity, correct traffic bundles and post-commit effects. See RATE_LIMITING.md."
 "x-otp-lifecycle-foundation":
   "implemented": "06C.1 internal deterministic OTP slots and transaction-safe lifecycle only. Same-code resend, immutable expiry/attempt continuity, single-use consumption, check-only failed-verification window and 24-hour terminal-slot cleanup. See OTP_CHALLENGES.md."
-  "boundary": "No mounted OTP handlers, live email delivery, User/Session creation or issuance. 06C.2 supplies separate unmounted email orchestration. All operation statuses below remain planned; legacy password routes remain active."
+  "boundary": "No mounted OTP handlers, live email delivery, User/Session creation or issuance. 06C.2 supplies separate unmounted email orchestration. Operation status is specified per path; legacy password routes remain active."
 "x-email-delivery-foundation":
   "implemented": "06C.2 unmounted Fake/native-fetch Resend adapters, transactional budgets/ledger and OTP request/resend orchestration; shared versioned HTML/plain-text templates and durable future Security events. See EMAIL_DELIVERY.md."
-  "boundary": "All P5 operations below remain planned/unmounted. No real delivery or User/Session creation; existing legacy authentication stays active. Visual/client smoke and sender activation remain pending."
+  "boundary": "All P5 operations below remain unmounted. No real delivery or User/Session creation; existing legacy authentication stays active. Visual/client smoke and sender activation remain pending."
 "x-session-creation-foundation":
   "implemented": "06D.1 unmounted Session creation, User serialization fence/hard 20 limit, scope/deadline/cooldown policies and initial body commitment with private post-confirmed-commit signing. See SESSION_CREATION.md."
-  "boundary": "No mounted Session/auth handlers or OTP/User integration; later 06D.2/06E.1 add unmounted Access/rotation foundations. Legacy password/User APIs remain active; P5 HTTP contracts below remain planned."
+  "boundary": "No mounted Session/auth handlers or OTP/User integration; later 06D.2/06E.1 add unmounted Access/rotation foundations. Legacy password/User APIs remain active; P5 HTTP paths remain unmounted."
 "x-access-authorization-foundation":
   "implemented": "06D.2 unmounted HS256 P5 issuer/strict claims/current Session+User middleware, separate P5 runtime contexts, scope gates and conditional lastActiveAt. Narrow authorization projections exclude refresh/password/profile state. See ACCESS_AUTHORIZATION.md."
-  "boundary": "No active route cutover, Cookie/refresh/OTP handler or P6 completion. Legacy routes still use legacy auth. Historical onboarding expiry limits onboarding scope only; P5 operations below remain planned."
+  "boundary": "No active route cutover, Cookie/refresh/OTP handler or P6 completion. Legacy routes still use legacy auth. Historical onboarding expiry limits onboarding scope only; P5 operations below remain unmounted."
 "x-refresh-rotation-foundation":
   "implemented": "06E.1 unmounted hardened-C rotation, independent IP/inner Session admission, User-to-Session CAS, complete grace ring and targeted revoke with durable Security event. Shared confirmed-commit signing; no history collection. See REFRESH_ROTATION.md."
-  "boundary": "All HTTP operations remain planned. No refresh cookie handler/logout/management/OTP integration or legacy cutover. Service errors issue no credentials/cookie instructions; 409 never mutates cookie. Security email is post-commit best effort."
+  "boundary": "All HTTP operations remain unmounted. No refresh cookie handler/logout/management/OTP integration or legacy cutover. Service errors issue no credentials/cookie instructions; 409 never mutates cookie. Security email is post-commit best effort."
 "x-logout-foundation":
   "implemented": "06E.2 Step 2 unmounted current-credential cleanup logout and browser adapter. Known active/suspended/deleted facts use a separate cleanup policy; ordinary eligibility stays strict. No refresh budgets, issuance gate or Security/email readiness. See LOGOUT.md."
-  "boundary": "All HTTP paths below remain planned, not mounted. Duplicate refresh cookies are invalid as a whole; physical body absence is enforced independently of Content-Type. Safe outcomes clear only after confirmed resolution; required storage/clock/facts failure or unresolved commit returns 503 without clearing."
+  "boundary": "All HTTP paths below remain unmounted. Duplicate refresh cookies are invalid as a whole; physical body absence is enforced independently of Content-Type. Safe outcomes clear only after confirmed resolution; required storage/clock/facts failure or unresolved commit returns 503 without clearing."
 "x-session-revocation-commands":
   "implemented": "06E.2 Step 3 unmounted self/other/revoke-others commands; raw Access crypto plus shared current account/Session/management validators in User-fenced transactions. See SESSION_COMMANDS.md."
   "atomicity": "Self JWT deadline bound to guarded mutation; other/bulk final caller/JWT revalidation. Bulk sequential in one transaction at a checked complete membership cutoff; expiry no-op allowed, storage/integrity failure rolls back all. No compromise alerts."
-  "cookies": "Browser context permits self clearing only; never gates Bearer authorization. Current MAC/retention/epoch/generation/key/commitment proof inside transaction before self revoke. Other/revoke-others do not read refresh cookie. No clear/success on unresolved commit. All actual HTTP paths remain planned/unmounted."
+  "cookies": "Browser context permits self clearing only; never gates Bearer authorization. Current MAC/retention/epoch/generation/key/commitment proof inside transaction before self revoke. Other/revoke-others do not read refresh cookie. No clear/success on unresolved commit. All actual HTTP paths remain unmounted."
+"x-verification-foundation":
+  "implemented": "06F.2 unmounted verification application and browser adapter: atomic OTP/identity/Session/event, complete guarded Access issuance, exact AccessResponse and effective-deadline refresh cookie only on success. Existing User schema/legacy routing remain unchanged; final model-backed new-user cutover is 06G.1. See OTP_VERIFICATION.md."
+  "dispatch": "Requires verification settlement with confirmed event ID AND response finish/close, in either order and once-only. Process-local cap four, no queue/retry/scanner or fake cancellation; actual settlement releases a slot. Exhaustion leaves the durable event intact. Provider failure/latency never gates response; no eventual-delivery guarantee. Refresh compromise dispatch is unchanged."
 "x-deferred-paths":
   "POST /api/users/me/complete-onboarding": "P6; same-Session credential-epoch elevation."
   "PATCH /api/users/me": "P6; legacy PUT/DELETE self removed at P5 cutover."
@@ -285,16 +288,16 @@
       "operationId": "verifyCode"
       "tags":
         - "Authentication"
-      "x-implementation-status": "planned"
-      "summary": "verifyCode (planned, not mounted)"
-      "description": "Strict empty params/query. Required exact trusted Origin and X-UniCon-Client: web. Credentials only after successful commit. Refresh credential is in HttpOnly cookie, never JSON."
+      "x-implementation-status": "implemented-unmounted"
+      "summary": "verifyCode (implemented adapter, not mounted)"
+      "description": "Unmounted adapter; public activation remains 06G.1. Strict empty params/query, six-digit code and canonical challenge ID. Exact trusted Origin and X-UniCon-Client: web before bounded JSON parsing and trusted-IP admission. Credentials only after confirmed commit and complete current-state issuance; exact AccessResponse is validated before setting the effective-deadline HttpOnly refresh cookie. Error paths never set or clear cookies. Existing-account Security email is best effort only after verification settles with a confirmed event ID AND response finish/close, once-only under process-local in-flight cap four. Neither provider latency nor failure delays or changes authentication. Closed responses receive no credentials; committed state may remain after failed issuance/lost response. No automatic replay, eviction or delivery guarantee."
       "parameters":
         - "$ref": "#/components/parameters/Origin"
         - "$ref": "#/components/parameters/Client"
       "security": []
       "responses":
         "200":
-          "description": "Planned P5 success; this operation is not mounted yet."
+          "description": "Implemented internal transport contract; operation remains unmounted until 06G.1."
           "headers":
             "X-Request-ID":
               "schema":
@@ -307,7 +310,7 @@
             "Set-Cookie":
               "schema":
                 "type": "string"
-              "description": "HttpOnly host-only refresh cookie. Production __Host-unicon-refresh; development unicon-refresh-dev. Never present on refresh conflict."
+              "description": "HttpOnly host-only refresh cookie. Production __Host-unicon-refresh; development unicon-refresh-dev. Set only on complete successful verification; absent on all error paths."
           "content":
             "application/json":
               "schema":
