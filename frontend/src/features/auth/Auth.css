@@ -5,17 +5,17 @@
   --auth-page-inset: 60px; /* Owner-approved desktop top and horizontal inset. */
   --auth-footer-bottom-inset: 25px; /* Independent distance from viewport bottom. */
   --auth-form-width: 660px;
-  --auth-heading-size: 3.5rem; /* Owner-approved desktop title: 56px at default root size. */
+  --auth-heading-size: 3rem; /* Owner-approved desktop title: 48px at default root size. */
   --auth-otp-height: 80px;
   --auth-otp-radius: 18px;
   --auth-modal-width: 600px;
   /* Owner-approved Welcome typography; sizes use the default 16px root. */
-  --auth-field-label-size: 1.5rem;
-  --auth-input-size: 1.75rem;
-  --auth-button-size: 1.75rem;
-  --auth-secondary-action-size: 1.5rem;
+  --auth-field-label-size: 1rem;
+  --auth-input-size: 1.3125rem;
+  --auth-button-size: 1.3125rem;
+  --auth-secondary-action-size: 1.125rem;
   --auth-guest-color: rgba(21, 65, 138, 0.75);
-  --auth-footer-font-size: 1.125rem; /* Owner-approved footer navigation: 18px. */
+  --auth-footer-font-size: 0.875rem; /* Owner-reviewed footer navigation: 14px. */
 }
 .unicon-auth-page {
   min-height: 100dvh;
@@ -82,7 +82,7 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: var(--space-8);
+  gap: var(--space-6);
   font-size: var(--auth-footer-font-size);
   font-weight: var(--font-weight-bold);
 }
@@ -247,7 +247,7 @@
 }
 
 @media (min-width: 992px) {
-  /* Keep the approved 56px Welcome title on two lines; let the illustration yield space. */
+  /* Keep the approved 48px Welcome title on two lines; let the illustration yield space. */
   .unicon-auth-layout {
     grid-template-columns: minmax(0, 1fr) 1.2fr;
   }
@@ -263,6 +263,11 @@
 }
 
 .unicon-auth-flow[data-step='email'] {
+  --auth-form-width: 560px;
+  --button-height: 52px;
+  --button-radius: 20px;
+  --input-height: 48px;
+  max-width: 600px;
   --font-size-label: var(--auth-field-label-size);
   --font-size-button: var(--auth-button-size);
 }
@@ -277,7 +282,8 @@
   opacity: 1; /* Alpha is already part of the color; do not apply it twice. */
 }
 .unicon-auth-flow[data-step='email'] .unicon-button--primary {
-  /* Keep 28px text inside the approved 60px button at normal text size. */
+  /* Welcome uses owner-requested compact geometry; enlarged text can grow controls. */
+  padding: var(--space-2) var(--space-6);
   line-height: var(--line-height-heading);
 }
 .unicon-auth-guest {
@@ -316,4 +322,25 @@
   .unicon-auth-page .unicon-auth-form--profile > .unicon-auth-note {
     grid-column: 1 / -1;
   }
+}
+
+/* Compact Welcome composition is shared by the page and modal, never demo-specific. */
+.unicon-auth-flow[data-step='email'] .unicon-auth-form {
+  gap: var(--space-3);
+}
+.unicon-auth-flow[data-step='email'] .unicon-field {
+  gap: var(--space-1);
+}
+.unicon-auth-flow[data-step='email'] .unicon-input {
+  padding: var(--space-2) var(--space-3);
+}
+.unicon-auth-page .unicon-auth-flow[data-step='email'] h1 {
+  /* Keep the first phrase together at normal size, but allow text zoom to reflow. */
+  white-space: normal;
+  margin-bottom: clamp(var(--space-3), calc((100dvh - 720px) / 6), var(--space-6));
+}
+.unicon-auth-flow[data-step='email'] + .unicon-auth-guest {
+  max-width: 560px;
+  min-height: 44px;
+  margin-top: var(--space-2);
 }
