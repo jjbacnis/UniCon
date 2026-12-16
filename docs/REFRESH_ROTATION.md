@@ -1,6 +1,6 @@
 # Internal refresh rotation and reuse containment — 06E.1
 
-Status: implemented, unmounted, awaiting owner review. The application still mounts legacy authentication. This service adds no HTTP endpoint/cookie writer, OTP verification integration, logout/session-management API, P6 elevation or frontend change. [D12](D12_REFRESH_TOKEN_REVIEW.md) remains the binding architecture/security decision; this document specifies its concrete implementation. No dependency, collection, Session schema/index or environment variable is added. The existing refresh key-ring JSON gains explicit staging support.
+Status: implemented, unmounted service foundation; the application still mounts legacy authentication. 06G.1 Step 1 adds a separate unmounted HTTP adapter, awaiting review; see [AUTH_CUTOVER.md](AUTH_CUTOVER.md). This service adds no HTTP endpoint/cookie writer, OTP verification integration, logout/session-management API, P6 elevation or frontend change. [D12](D12_REFRESH_TOKEN_REVIEW.md) remains the binding architecture/security decision; this document specifies its concrete implementation. No dependency, collection, Session schema/index or environment variable is added. The existing refresh key-ring JSON gains explicit staging support.
 
 ## Modules and internal API
 
@@ -96,3 +96,7 @@ Correction evidence: 344 database-free tests and 102 guarded integration scenari
 ## 06F.2 Step 3A — shared Access issuance
 
 The success tail now delegates to the internal one-shot issueCommittedAccess helper, also used by authentication creation. It preserves current narrow authorization loading without activity touch, expected owner/Session/scope/epoch, DB-sampled iat, conservative expiresIn/deadline checks and the original credential-commit monotonic bound through signing. Refresh transaction/classification, inner spending, majority commitment proof, private refresh signing, reuse containment and its existing post-commit delivery semantics are unchanged. No public finalize/recovery capability is added.
+
+## 06G.1 Step 1 — unmounted refresh HTTP preparation
+
+[AUTH_CUTOVER.md](AUTH_CUTOVER.md) defines transport/error/cookie behavior and future composition/index readiness. The adapter reuses browser/physical absent-body/envelope checks, duplicate-safe cookie selection and trusted req.ip, then delegates exactly once. Exact accessResponseSchema precedes successor cookie.set with the effective deadline; all errors leave cookies untouched, including conflict/invalid/reuse/availability, and closed responses receive no credentials. No rate reservation/retry/refund, activity mutation, public mount or source change to the service is introduced. Existing provenance/monotonic issuance, admitted classification spending, grace and awaited compromise sending semantics remain unchanged. Synthetic native fixture coverage is not evidence of final Mongoose User provisioning; that remains the coordinated cutover.

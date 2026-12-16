@@ -31,7 +31,7 @@
   "boundary": "No active route cutover, Cookie/refresh/OTP handler or P6 completion. Legacy routes still use legacy auth. Historical onboarding expiry limits onboarding scope only; P5 operations below remain unmounted."
 "x-refresh-rotation-foundation":
   "implemented": "06E.1 unmounted hardened-C rotation, independent IP/inner Session admission, User-to-Session CAS, complete grace ring and targeted revoke with durable Security event. Shared confirmed-commit signing; no history collection. See REFRESH_ROTATION.md."
-  "boundary": "All HTTP operations remain unmounted. No refresh cookie handler/logout/management/OTP integration or legacy cutover. Service errors issue no credentials/cookie instructions; 409 never mutates cookie. Security email is post-commit best effort."
+  "boundary": "All HTTP operations remain unmounted. 06G.1 Step 1 adds refresh cookie transport; logout/management/OTP adapters are also internal foundations, with no legacy cutover. Service errors issue no credentials/cookie instructions; 409 never mutates cookie. Security email is post-commit best effort."
 "x-logout-foundation":
   "implemented": "06E.2 Step 2 unmounted current-credential cleanup logout and browser adapter. Known active/suspended/deleted facts use a separate cleanup policy; ordinary eligibility stays strict. No refresh budgets, issuance gate or Security/email readiness. See LOGOUT.md."
   "boundary": "All HTTP paths below remain unmounted. Duplicate refresh cookies are invalid as a whole; physical body absence is enforced independently of Content-Type. Safe outcomes clear only after confirmed resolution; required storage/clock/facts failure or unresolved commit returns 503 without clearing."
@@ -42,6 +42,9 @@
 "x-verification-foundation":
   "implemented": "06F.2 unmounted verification application and browser adapter: atomic OTP/identity/Session/event, complete guarded Access issuance, exact AccessResponse and effective-deadline refresh cookie only on success. Existing User schema/legacy routing remain unchanged; final model-backed new-user cutover is 06G.1. See OTP_VERIFICATION.md."
   "dispatch": "Requires verification settlement with confirmed event ID AND response finish/close, in either order and once-only. Process-local cap four, no queue/retry/scanner or fake cancellation; actual settlement releases a slot. Exhaustion leaves the durable event intact. Provider failure/latency never gates response; no eventual-delivery guarantee. Refresh compromise dispatch is unchanged."
+"x-cutover-preparation":
+  "status": "06G.1 Step 1 adds only unmounted refresh HTTP transport. Existing app/server/User/password routing is unchanged. See AUTH_CUTOVER.md for future composition/middleware/index readiness contracts."
+  "readiness": "Explicit guarded index preparation and read-only startup verification before listening are future cutover work. No index operator command or startup provisioning is implemented here; never sync/drop indexes, seed institutions/users or rotate limiter state as readiness."
 "x-deferred-paths":
   "POST /api/users/me/complete-onboarding": "P6; same-Session credential-epoch elevation."
   "PATCH /api/users/me": "P6; legacy PUT/DELETE self removed at P5 cutover."
@@ -342,9 +345,9 @@
       "operationId": "refresh"
       "tags":
         - "Authentication"
-      "x-implementation-status": "planned"
-      "summary": "refresh (planned, not mounted)"
-      "description": "Strict empty params/query. Required exact trusted Origin and X-UniCon-Client: web. Body MUST be absent, including JSON {}. Hardened C, same Session; 409 REFRESH_CONFLICT issues no credentials and MUST NOT set or clear cookie. Unknown credential never revokes a Session."
+      "x-implementation-status": "implemented-unmounted"
+      "summary": "refresh (implemented adapter, not mounted)"
+      "description": "Strict empty params/query. Required exact trusted Origin and X-UniCon-Client: web. Body MUST be absent, including JSON {}, unsupported-media payloads and transfer framing. Hardened C, same Session; 409 REFRESH_CONFLICT issues no credentials and MUST NOT set or clear cookie. Duplicate cookies select no credential. The existing service owns syntax, independent IP admission, MAC-before-target lookup, transactional Session limits and complete issuance. Success validates exact AccessResponse before setting the successor cookie with the effective Session deadline; onboarding never extends. Every error leaves cookies untouched. Closed responses receive no credentials; committed rotation may remain after failed issuance or lost response, without recovery/reissue. Unknown credential never revokes a Session. Existing compromise-event persistence and awaited best-effort delivery remain unchanged."
       "parameters":
         - "$ref": "#/components/parameters/Origin"
         - "$ref": "#/components/parameters/Client"
@@ -352,7 +355,7 @@
         - "refreshCookie": []
       "responses":
         "200":
-          "description": "Planned P5 success; this operation is not mounted yet."
+          "description": "Implemented internal transport contract; operation remains unmounted until coordinated cutover."
           "headers":
             "X-Request-ID":
               "schema":
@@ -365,7 +368,7 @@
             "Set-Cookie":
               "schema":
                 "type": "string"
-              "description": "HttpOnly host-only refresh cookie. Production __Host-unicon-refresh; development unicon-refresh-dev. Never present on refresh conflict."
+              "description": "HttpOnly host-only refresh cookie. Production __Host-unicon-refresh; development unicon-refresh-dev. Set only on complete successful refresh; all errors leave cookies untouched."
           "content":
             "application/json":
               "schema":
@@ -378,8 +381,6 @@
           "$ref": "#/components/responses/Error403"
         "409":
           "$ref": "#/components/responses/Error409"
-        "415":
-          "$ref": "#/components/responses/Error415"
         "429":
           "$ref": "#/components/responses/Error429"
         "503":
