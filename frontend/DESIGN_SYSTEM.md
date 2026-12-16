@@ -2,7 +2,7 @@
 
 ## Status and sources
 
-Implemented, awaiting owner visual review. Owner-provided values override screenshot estimates. Figma Welcome source: file `DzXnzo9NGRISTJtlRXb8T0`, node `691:1259`. MCP was unavailable; the owner explicitly authorized local references and provisional geometry. No font size or layout measurement below is claimed to come from Figma inspection.
+Technically accepted at `4ee865f`; visual parameters can be refined during screen assembly. Owner-provided values override screenshot estimates. Figma Welcome source: file `DzXnzo9NGRISTJtlRXb8T0`, node `691:1259`. MCP was unavailable; the owner explicitly authorized local references and provisional geometry. No font size or layout measurement below is claimed to come from Figma inspection.
 
 Local visual sources: `design/auth/01-welcome.png` for underline input and primary action; `02-verify.png` and `03-accountSetup.png` for form consistency/avatar; `design/guest/02-join.png` through `04-accountSetup.png` for rounded dialogs; feed/profile references for compact controls and avatar reuse. All existing PNG references were visually reviewed. Personal text/photos were not copied into runtime content. Production SVG copies retain their originals under `design/assets/`; do not redraw or recolor brand artwork.
 
@@ -48,7 +48,7 @@ Body rem values respect the browser's font-size preference. Dialog width is boun
 
 ## Components and CSS
 
-`src/styles/global.css` imports local Fontsource, Bootstrap grid/utilities and tokens, followed by minimal shared defaults. No Bootstrap Reboot/components/JavaScript, React Bootstrap or CSS-in-JS. Components have adjacent `.css`; `.unicon-*` names scope their visual rules. `src/main.tsx` uses global styles but keeps the minimal production App.
+`src/styles/global.css` imports local Fontsource, Bootstrap grid/utilities and tokens, followed by minimal shared defaults. No Bootstrap Reboot/components/JavaScript, React Bootstrap or CSS-in-JS. Components have adjacent `.css`; `.unicon-*` names scope their visual rules. `src/main.tsx` uses global styles; FE-03 adds shared routing/layouts around production Guest placeholders.
 
 - `Button`: primary/text, native props, default `type=button`, disabled/loading. Loading disables activation, keeps the accessible name and reserves label geometry; Spinner is decorative and pending is exposed through `aria-busy`.
 - `Input`: native input with visible label; auto-generated unique ID unless supplied; merges external/hint/error descriptions. Error message and `aria-invalid` accompany error color. Underline default follows Welcome; outlined is for dialog/profile needs. Placeholder uses main text for contrast and is never a label substitute.
@@ -79,4 +79,4 @@ Palette values are unchanged. Focus/invalid boundaries use approved primary/erro
 
 `ui-preview.html` and `src/dev/` form a separate development entry. Open `/ui-preview.html` on local Vite. Standard build targets only production `index.html`; no gallery entry/component or mock adapters are reachable from `src/main.tsx`. The dev-entry runtime guard is additional protection, not an access-control mechanism for a public development server.
 
-`src/components/ui/ui.test.tsx` checks behavior through user events and accessible queries; native dialog methods are stubbed only for jsdom lifecycle checks. `test/browser-review.js` uses external Playwright/Chromium against localhost to exercise real native modal behavior, sizing, local fonts, 200% text and reduced motion. See [screenshots/results](review/fe02/README.md). This evidence is separate from academic persisted both-app and production API acceptance. FE-03 routing/shell and all product screens remain unimplemented.
+`src/components/ui/ui.test.tsx` checks behavior through user events and accessible queries; native dialog methods are stubbed only for jsdom lifecycle checks. `test/browser-review.js` uses external Playwright/Chromium against localhost to exercise real native modal behavior, sizing, local fonts, 200% text and reduced motion. See [screenshots/results](review/fe02/README.md). This evidence is separate from academic persisted both-app and production API acceptance. FE-03 routing/shell is implemented in a separate checkpoint; all full product screens remain unimplemented.

@@ -1,0 +1,105 @@
+/**
+ * Application: UniCon
+ * Developer: 301468504 - Vadim Iskakov
+ * Defines provisional shell geometry and Bootstrap 3/6/3 desktop proportions.
+ */
+
+/* All shell dimensions/proportions are provisional, not measured Figma geometry. */
+.unicon-shell {
+  --shell-max-width: 1440px;
+}
+.unicon-shell .unicon-shell__container {
+  max-width: var(--shell-max-width);
+  padding-inline: var(--space-4);
+}
+.unicon-shell .unicon-shell__main {
+  border-inline: 1px solid var(--color-border);
+  min-width: 0;
+  min-height: 100dvh;
+  padding: var(--space-8);
+  overflow-wrap: anywhere;
+}
+.unicon-shell .unicon-shell__rail {
+  padding-left: var(--space-6);
+}
+.unicon-shell-caption {
+  color: var(--color-primary);
+  font-size: var(--font-size-small);
+}
+.unicon-shell-title {
+  scroll-margin-top: var(--space-6);
+}
+.unicon-shell-title:focus {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 6px;
+}
+.unicon-placeholder {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+.unicon-placeholder__surface {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-dialog);
+  padding: var(--space-6);
+  min-height: 240px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.unicon-route-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.unicon-feed-tabs {
+  display: flex;
+  gap: var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  padding-block: var(--space-4);
+  flex-wrap: wrap;
+}
+.unicon-feed-tabs a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+}
+.unicon-feed-tabs a[aria-current] {
+  text-decoration: underline;
+  text-underline-offset: 8px;
+  font-weight: var(--font-weight-bold);
+}
+.unicon-skip-link {
+  position: fixed;
+  z-index: 30;
+  top: var(--space-2);
+  left: var(--space-2);
+  padding: var(--space-3);
+  background: var(--color-background);
+  transform: translateY(-200%);
+}
+.unicon-skip-link:focus {
+  transform: translateY(0);
+}
+.unicon-shell--messaging .unicon-shell__main {
+  padding: 0;
+}
+@media (max-width: 767.98px) {
+  .unicon-shell .unicon-shell__container {
+    padding: 0;
+  }
+  .unicon-shell .unicon-shell__main {
+    padding: var(--space-6) var(--space-4)
+      calc(var(--mobile-navigation-height, 112px) + var(--space-6));
+    min-height: calc(100dvh - 80px);
+    border: 0;
+  }
+  .unicon-shell--messaging .unicon-shell__main {
+    padding: 0 0 calc(var(--mobile-navigation-height, 112px) + var(--space-6));
+  }
+}

@@ -8,7 +8,19 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    {
+      name: 'unicon-production-boundary',
+      apply: 'build',
+      generateBundle() {
+        const modules = Array.from(this.getModuleIds()).map((id) => id.replaceAll('\\', '/'));
+        if (modules.some((id) => /\/src\/(demo|dev)\//.test(id))) {
+          this.error('Production graph must not import demo or development-only modules.');
+        }
+      },
+    },
+  ],
   server: { proxy: { '/api/': 'http://localhost:3000' } },
   test: {
     environment: 'jsdom',

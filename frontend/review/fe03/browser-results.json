@@ -1,0 +1,87 @@
+{
+  "browser": "148.0.7778.96",
+  "productionGuestOnly": true,
+  "results": [
+    {
+      "width": 1440,
+      "scenario": "guest",
+      "builtDemo": true,
+      "passed": true,
+      "historyNavigation": true,
+      "focusManagement": true,
+      "textResize200": true
+    },
+    {
+      "width": 1440,
+      "scenario": "student",
+      "builtDemo": true,
+      "passed": true,
+      "historyNavigation": true,
+      "focusManagement": true,
+      "textResize200": true
+    },
+    {
+      "width": 1440,
+      "scenario": "messages",
+      "builtDemo": true,
+      "passed": true,
+      "historyNavigation": true,
+      "focusManagement": true,
+      "textResize200": true
+    },
+    {
+      "width": 768,
+      "scenario": "guest",
+      "builtDemo": true,
+      "passed": true,
+      "historyNavigation": true,
+      "focusManagement": true,
+      "textResize200": true
+    },
+    {
+      "width": 768,
+      "scenario": "student",
+      "builtDemo": true,
+      "passed": true,
+      "historyNavigation": true,
+      "focusManagement": true,
+      "textResize200": true
+    },
+    {
+      "width": 768,
+      "scenario": "messages",
+      "builtDemo": true,
+      "passed": true,
+      "historyNavigation": true,
+      "focusManagement": true,
+      "textResize200": true
+    },
+    {
+      "width": 375,
+      "scenario": "guest",
+      "builtDemo": true,
+      "passed": true,
+      "historyNavigation": true,
+      "focusManagement": true,
+      "textResize200": true
+    },
+    {
+      "width": 375,
+      "scenario": "student",
+      "builtDemo": true,
+      "passed": true,
+      "historyNavigation": true,
+      "focusManagement": true,
+      "textResize200": true
+    },
+    {
+      "width": 375,
+      "scenario": "messages",
+      "builtDemo": true,
+      "passed": true,
+      "historyNavigation": true,
+      "focusManagement": true,
+      "textResize200": true
+    }
+  ]
+}

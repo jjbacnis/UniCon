@@ -1,20 +1,35 @@
 /**
  * Application: UniCon
  * Developer: 301468504 - Vadim Iskakov
- * Checks accessible foundation content without backend access.
+ * Verifies production remains guest-only without network or browser-storage authentication.
  */
 
 import { render, screen } from '@testing-library/react';
-import { expect, test, vi } from 'vitest';
+import { beforeEach, expect, test, vi } from 'vitest';
 import App from './App';
 
-test('renders the foundation without making API requests', () => {
+beforeEach(() => {
+  window.history.replaceState(null, '', '/feed');
+  vi.stubGlobal('scrollTo', vi.fn());
+});
+
+test('renders guest navigation without API requests', () => {
   const fetchMock = vi.fn<typeof fetch>();
   vi.stubGlobal('fetch', fetchMock);
-
   render(<App />);
-
-  const heading = screen.getByRole('heading', { name: 'Unicon', level: 1 });
-  expect(screen.getByRole('main').contains(heading)).toBe(true);
+  expect(screen.getByRole('heading', { name: 'Home', level: 1 })).toBeTruthy();
+  expect(screen.queryByRole('link', { name: 'Notifications' })).toBeNull();
   expect(fetchMock).not.toHaveBeenCalled();
+});
+
+test('URL parameters and synthetic stored tokens cannot enable the student shell', () => {
+  window.history.replaceState(null, '', '/profile?variant=student&demo=true');
+  localStorage.setItem('token', 'synthetic-unused-value');
+  try {
+    render(<App />);
+    expect(screen.getByRole('heading', { name: 'This section is not available yet' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Notifications' })).toBeNull();
+  } finally {
+    localStorage.removeItem('token');
+  }
 });

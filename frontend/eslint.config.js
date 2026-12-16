@@ -12,7 +12,7 @@ import typescript from 'typescript-eslint';
 import prettier from 'eslint-config-prettier';
 
 export default typescript.config(
-  { ignores: ['dist/**', 'node_modules/**', 'coverage/**'] },
+  { ignores: ['dist/**', 'dist-demo/**', 'node_modules/**', 'coverage/**'] },
   {
     files: ['**/*.js'],
     extends: [javascript.configs.recommended],
@@ -20,7 +20,7 @@ export default typescript.config(
   },
   {
     // Playwright callbacks execute in the page while the review runner uses Node.
-    files: ['test/browser-review.js'],
+    files: ['test/browser-review.js', 'test/shell-browser-review.js'],
     languageOptions: { globals: globals.browser },
   },
   {

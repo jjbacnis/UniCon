@@ -2,7 +2,7 @@
 
 ## Decision and ownership
 
-Owner-approved direction: start a new frontend from scratch in `feat/frontend`. This supersedes the previous frontend parity migration, legacy-entry preservation, map-replacement prerequisite and branch-creation instructions. FE-01 was accepted at `1abc3c3`; FE-02 is authorized and implemented pending owner review. Later steps require scoped review; this roadmap does not authorize all modules at once.
+Owner-approved direction: start a new frontend from scratch in `feat/frontend`. This supersedes the previous frontend parity migration, legacy-entry preservation, map-replacement prerequisite and branch-creation instructions. FE-01 was accepted at `1abc3c3`; FE-02 was technically accepted at `4ee865f`; FE-03 is authorized and implemented pending owner review. Later steps require scoped review; this roadmap does not authorize all modules at once.
 
 Build an interactive presentation frontend that can become the production frontend through accepted API integration. Backend develops independently. Do not modify backend, root CI or design originals in this workstream without separate coordination. No automatic branch switches, commits, pushes, PR publication or deployment.
 
@@ -13,8 +13,8 @@ Read `../AGENTS.md`, `README.md`, product/architecture/academic requirements, `.
 | Step                                     | Deliverable                                                                                                                        | Dependency and acceptance                                                                                        |
 | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | FE-01 — Technical Foundation             | Fresh React/strict TypeScript/Vite app; ESLint/Prettier/Vitest/Testing Library; no product screens                                 | Owner-accepted at `1abc3c3`. Quality checks recorded below                                                       |
-| FE-02 — Design System                    | Brand assets, tokens, typography, semantic UI primitives, accessible dialogs and common states                                     | Implemented; pending owner visual review. See FE-02 checkpoint below                                             |
-| FE-03 — Application Shell & Routing      | React Router, Bootstrap grid/utilities with custom UI, responsive guest/student layouts; separate demo composition                 | FE-02; establish production/demo import separation before adding mocks                                           |
+| FE-02 — Design System                    | Brand assets, tokens, typography, semantic UI primitives, accessible dialogs and common states                                     | Technically accepted at `4ee865f`; visual values remain refinable                                                |
+| FE-03 — Application Shell & Routing      | React Router, Bootstrap grid/utilities with custom UI, responsive guest/student layouts; separate demo composition                 | Implemented; awaiting owner review. Shared shell/routes and isolated demo build                                  |
 | FE-04 — Authentication & Onboarding      | Shared email/OTP/setup forms for full-page and modal presentation, explicit local demo scenarios                                   | FE-03; six-digit keyboard/paste, countdown/error states, mandatory first name, optional last name/photo          |
 | FE-05 — Feed & Events                    | Guest-safe content, Event cards/details/create/edit/cancel/history, Hosted/Joined and approved participation presentation          | FE-04; prioritize the academic Event journey; unresolved lifecycle/feed semantics reviewed before implementation |
 | FE-06 — Profile & Social                 | Own/other/empty/private/blocked presentation, profile editing and approved relationship interactions                               | FE-05; synthetic demo only until actual privacy/social policies are accepted                                     |
@@ -101,7 +101,7 @@ After each step provide changed files, purpose, actual verification, limitations
 
 Academic gates remain: both apps run; real auth/profile and owner-only Event management; no physical Event deletion; persisted lifecycle/history; guest-safe reads; responsive framework; required headers/attribution; Git/cloud deployment and final submission evidence. Production gates additionally require accepted API/security/privacy behavior, environment/hosting and end-to-end checks. A presentation demo satisfies neither gate by itself.
 
-## FE-02 — Design System checkpoint
+## FE-02 — Design System checkpoint (technically accepted at 4ee865f)
 
 Owner authorized tokens/styles, primitives and a development-only preview as one reviewable change; no commit/push performed. Figma MCP absence is explicitly nonblocking. Owner-provided colors, primary button dimensions, Inter Variable family/400–700 weights, spacing scale, Bootstrap breakpoints and focus indicator are retained. Unconfirmed typography/geometry are provisional in `src/styles/tokens.css`; this is not a claim of exact Figma measurements.
 
@@ -119,3 +119,22 @@ See [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) for component contracts, sources, exact
 Verification: lint, format check, strict typecheck, 8/8 tests, production build and `git diff --check` passed locally. Chromium passes at 375/768/1440px: no page overflow, 200% text, expected primary/compact dimensions, keyboard activation, disabled/loading semantics, local fonts/no external requests, native Dialog focus/cancel/close/confirm and reduced-motion behavior. Standard production output contains no preview HTML, preview content, demo modules or UI-only icon library. Screenshots and JSON results are review artifacts, not a full accessibility/production acceptance report. Backend and root CI remain unchanged. FE-03 has not started.
 
 Suggested owner commit for all three parts: `feat(frontend): establish Unicon design system`.
+
+## FE-03 — Application Shell & Routing checkpoint
+
+Implemented as one reviewable frontend change; no commit/push performed. FE-02 is technically accepted at `4ee865f`, without freezing provisional visual geometry. FE-04 has not started.
+
+- Added pinned React Router 7.18.7, compatible with React 18.3.1/Node 22.19.0, declarative BrowserRouter/HashRouter composition. React/Vite/Node, API proxy and environment conventions are unchanged.
+- One shared `AppRoutes` tree and shared `ApplicationLayout`, `MessagingLayout`, navigation links and discovery placeholders. No duplicated product UI/route map, feature directory, real-auth gate or adapter layer. Student/Guest are presentation variants only.
+- Production uses fixed Guest presentation. Private route destinations render unavailable placeholders; neither query/storage nor demo state enables Student or loads protected content. No fake Session/token/cookie/account or auth simulation exists.
+- Reserved `/profiles/:userId`, `/posts/:postId`, `/events/:eventId/history`, `/events/:eventId/edit`; no feature implementation or inferred resource/privacy semantics.
+- Responsive desktop sidebar/content/discovery, tablet compact navigation/content and mobile header/bottom navigation/menu. Desktop 3/6/3/max-width 1440px and responsive layout dimensions are provisional, not measured Figma values. Messaging has separate list/detail frame without discovery, one pane at a time on mobile.
+- Demo `demo.html` → `src/demo/main.tsx`, HashRouter with `/guest` and `/student` prefixes, visible banner, independent `dist-demo`. Static presentation placeholders suffice: no mock adapter was created. UI Preview remains a separate dev-only entry.
+- `vite.demo.config.ts` is included in tooling typecheck. Frontend-local `.gitignore`, ESLint and Prettier exclude `dist-demo`. Production build rejects any reachable `src/demo`/`src/dev` modules; negative real-build tests exercise both entries.
+- Route title/focus/scroll handling, active links, Back/Forward, skip link, mobile menu close on navigation and dynamic bottom padding for enlarged navigation/safe-area.
+
+Local checks: clean install, lint, format check, typecheck, 24 tests, production build, demo build and `git diff --check` pass. Built demo was served directly by Vite preview from `dist-demo` on localhost, with nine Guest/Student/Messages scenarios at 375/768/1440px. Direct links/reload, active state, history, focus, menu Escape/navigation close, Messages list/detail, 200% text and no API/source requests pass. Production preview confirms deep-link fallback and fixed Guest behavior. See [review evidence](review/fe03/README.md).
+
+Implementation files: `src/app/`, `src/layouts/`, `src/components/navigation/`, `src/components/layout/`, minimal `src/pages/`, separate `src/demo/`, demo HTML/config and frontend-local tests/docs. Exact routes, build commands and responsibilities are documented in [README](README.md). Existing FE-02 palette/font/contrast limitations are preserved. Backend, root CI and design originals remain unchanged; academic and production acceptance gates remain open.
+
+Suggested owner commit: `feat(frontend): establish application shell and isolated demo routing`.

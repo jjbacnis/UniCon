@@ -1,10 +1,10 @@
 # UniCon frontend
 
-## Current scope: FE-02 Design System
+## Current scope: FE-03 Application Shell & Routing
 
 The owner authorized a fresh frontend in `feat/frontend`, superseding the earlier Part 1 parity-migration plan. The password/map UI, API wrapper, localStorage authentication and MapLibre dependency have been removed. Existing browser storage is not read, migrated or cleared by this application.
 
-The production application remains the minimal Unicon foundation, now using local Inter Variable and shared global styles. FE-02 adds design tokens and reusable UI primitives, reviewed through a separate development-only gallery. There are no product screens, API calls, authentication, routing or demo adapters. FE-01 was owner-accepted at `1abc3c3`; FE-02 awaits visual review. Neither step constitutes production or academic functional acceptance.
+The production application now renders a guest shell and route placeholders. A separate demo entry uses the same route tree/layouts to preview Guest, Student and Messages presentations. Student is a visual scenario, not authentication state. No feature screen, API client, real authentication, credential storage or mock adapter is implemented. FE-01 was owner-accepted at `1abc3c3`; FE-02 was technically accepted at `4ee865f`. FE-03 awaits owner review. Academic and production acceptance gates remain unchanged.
 
 React/React DOM 18.3.1, Vite 5.4.2 and the React Vite plugin 4.3.1 remain unchanged. Use repository `.nvmrc`: Node 22.19.0 and npm 10.9.3. Frontend and backend remain separate npm packages; frontend is ESM.
 
@@ -17,7 +17,7 @@ npm ci
 npm run dev
 ```
 
-The minimal application runs without a backend. Vite retains `/api/` proxying to `http://localhost:3000`; the proxy is development-only. `.env.example` retains `VITE_API_URL`, an optional public backend origin without `/api`. No API client consumes it yet. A future accepted adapter will append `/api`; empty origin will use same-origin requests and the development proxy. Vite environment values are public build-time data, never secrets. Existing private `.env` files must not be committed or overwritten.
+Both compositions run without a backend. Vite retains `/api/` proxying to `http://localhost:3000`; the proxy is development-only. `.env.example` retains `VITE_API_URL`, an optional public backend origin without `/api`. No API client consumes it yet. A future accepted adapter will append `/api`; empty origin will use same-origin requests and the development proxy. Vite environment values are public build-time data, never secrets. Existing private `.env` files must not be committed or overwritten.
 
 | Command                     | Purpose                                                                       |
 | --------------------------- | ----------------------------------------------------------------------------- |
@@ -35,21 +35,21 @@ Preview is a local verification server, not a production hosting plan. Build out
 ## Source and tooling
 
 - `src/main.tsx`: guarded DOM mount with React StrictMode.
-- `src/App.tsx`: minimal semantic content; no product behavior.
+- `src/App.tsx`: production BrowserRouter with a fixed guest presentation.
 - `src/vite-env.d.ts`: Vite types and optional public API-origin declaration.
-- `src/App.test.tsx`, `test/setup.ts`: isolated render/no-network regression and DOM cleanup.
+- `src/App.test.tsx`, colocated route/UI tests and `test/setup.ts`: production isolation, routes, component behavior and DOM cleanup.
 - `tsconfig.json`: strict application/tests, Bundler resolution, automatic JSX, no emit or JS interoperability; unchecked indexing and exact optional properties enabled.
 - `tsconfig.node.json`: Node tooling configuration, checked separately.
-- `vite.config.ts`: React plugin, unchanged API proxy, Vitest/jsdom setup.
+- `vite.config.ts`: React plugin, unchanged API proxy, Vitest setup and production graph guard. `vite.demo.config.ts` builds the separate demo entry; both configs receive tooling typechecking.
 - `eslint.config.js`: TypeScript type-aware recommended rules, React/Hooks checks, browser/Node scopes and Prettier conflict suppression.
 
-FE-01 dev dependencies are pinned in `package.json`: TypeScript 5.9.3; React types 18.3.18/React DOM types 18.3.5; Node types 22.15.32; typescript-eslint 8.48.1; Vitest 3.2.6; jsdom 26.1.0; Testing Library React 16.3.0, DOM 10.4.0 and user-event 14.6.1. user-event prepares interaction tests for subsequent screens; this static foundation has no artificial interactive test component. FE-01 added no test UI, coverage package, state manager or runtime framework. `skipLibCheck` skips external declaration checking because retained Vite 5.4.2 declarations conflict with Rollup under `exactOptionalPropertyTypes`; application, tests and tooling source still receive strict checking, including exact optional properties. This is a documented dependency-type limitation, not evidence that all dependency declarations are valid. The retained ESLint 9/Vite 5 baseline has tooling maintenance limitations; FE-01 does not assert current security or production readiness.
+FE-01 dev dependencies are pinned in `package.json`: TypeScript 5.9.3; React types 18.3.18/React DOM types 18.3.5; Node types 22.15.32; typescript-eslint 8.48.1; Vitest 3.2.6; jsdom 26.1.0; Testing Library React 16.3.0, DOM 10.4.0 and user-event 14.6.1. user-event tests actual UI/navigation behavior; there are no test-only product widgets. FE-01 added no test UI, coverage package, state manager or runtime framework. `skipLibCheck` skips external declaration checking because retained Vite 5.4.2 declarations conflict with Rollup under `exactOptionalPropertyTypes`; application, tests and tooling source still receive strict checking, including exact optional properties. This is a documented dependency-type limitation, not evidence that all dependency declarations are valid. The retained ESLint 9/Vite 5 baseline has tooling maintenance limitations; FE-01 does not assert current security or production readiness.
 
 ## Next steps and boundaries
 
-See [frontend roadmap](FRONTEND_IMPLEMENTATION_PLAN.md) and [design system specification](DESIGN_SYSTEM.md). FE-02 implementation is complete pending owner review; FE-03 has not started. Original brand/avatar SVGs were copied into `src/assets/`; `../design/` is unchanged.
+See [frontend roadmap](FRONTEND_IMPLEMENTATION_PLAN.md) and [design system specification](DESIGN_SYSTEM.md). FE-02 is technically accepted at `4ee865f`; FE-03 shell/routing is implemented pending owner review. FE-04 has not started. Original brand/avatar SVGs were copied into `src/assets/`; `../design/` is unchanged.
 
-A later separate demo composition will use synthetic fixtures and isolated mock adapters. The production entry/build must not import demo adapters or silently fall back to mocks when an API fails. Shared presentation components will support both compositions; no real-auth bypass is permitted.
+The separate demo composition currently needs only static presentation placeholders. Add synthetic fixtures/isolated adapters only when features need them. Production must never fall back to mocks or consume demo presentation selection as authentication. Shared layouts/routes already serve both compositions.
 
 Real API integration follows backend acceptance and confirmed activation, not merely the presence of an OpenAPI path. The target is institutional OTP, memory-only Access JWT, browser-owned HttpOnly refresh cookie and current-account/session enforcement. No password compatibility is planned. [Product](../docs/PRODUCT_SPEC.md), [architecture](../docs/ARCHITECTURE.md), [OpenAPI](../docs/openapi.yaml), [canonical delivery plan](../docs/IMPLEMENTATION_PLAN.md) and [academic gates](../docs/ACADEMIC_REQUIREMENTS.md) remain authoritative except for the owner's explicit fresh-frontend decision.
 
@@ -57,11 +57,11 @@ Both-app functionality, persisted Event lifecycle/history, guest privacy, respon
 
 ## FE-02 development preview
 
-Start `npm run dev`, then open `http://localhost:5173/ui-preview.html` (use the actual port printed by Vite). The separate `ui-preview.html` → `src/dev/main.tsx` entry renders component states, not a product screen. The entry checks `import.meta.env.DEV`; production `src/main.tsx` never imports it. Standard `npm run build` produces only `index.html`, application assets and locally served fonts, with no gallery output or demo adapters. The dev server is for local development only; this is not a publicly protected preview route.
+Start `npm run dev`, then open `http://localhost:5173/ui-preview.html` (use the actual port printed by Vite). The separate `ui-preview.html` → `src/dev/main.tsx` entry renders component states, not a product screen. The entry checks `import.meta.env.DEV`; production `src/main.tsx` never imports it. Standard `npm run build` produces only production `index.html`, application assets and locally served fonts. Its module-graph guard rejects `src/dev/` and `src/demo/`. The dev server is for local development only; this is not a publicly protected preview route.
 
 Runtime additions are pinned: Bootstrap 5.3.8, Lucide React 0.468.0 and Fontsource Inter Variable 5.3.2. Lucide declares React 18 compatibility; all installed peers resolve without changing React/Vite. Bootstrap's Popper peer is installed transitively by npm but no Bootstrap/Popper JavaScript is imported. Only grid/utilities CSS is loaded; do not use Bootstrap component, color or typography classes. Inter uses Fontsource local WOFF2 files with `font-display: swap`, no Google Fonts requests.
 
-Approved primary Button geometry is 60px minimum height and 24px radius (60px at normal text size); text enlargement can increase height to preserve content. Text Button and IconButton are compact 44px controls. All controls and dialogs inherit `--font-family`. Detailed approved/provisional tokens, component contracts and contrast limitations are in [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md).
+Approved primary Button geometry is 60px minimum height and 24px radius (60px at normal text size); text enlargement can increase height to preserve content. Text Button and IconButton are compact 44px controls. All controls and dialogs inherit `--font-family`. Detailed approved/provisional tokens, component contracts and retained contrast limitations are in [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md).
 
 Component tests cover disabled/loading behavior, keyboard activation, accessible input descriptions, avatar fallback, icon names and controlled dialog dismissal. jsdom stubs only native dialog methods for lifecycle testing; actual focus behavior is checked in Chromium. Optional manual browser evidence script:
 
@@ -71,3 +71,65 @@ node test/browser-review.js /absolute/path/to/playwright/index.mjs
 ```
 
 Playwright is external review tooling, not a project dependency or root CI change. The script writes [review evidence](review/fe02/README.md), tests 375/768/1440px and 200% text, and records native Dialog Tab/Escape/focus behavior. This does not claim screen-reader certification, a full accessibility audit or production end-to-end acceptance.
+
+## FE-03 shell, routing and compositions
+
+Only new dependency: `react-router@7.18.7`, declarative mode. Its React >=18 and Node >=20 peers/engine match the retained baseline; no framework plugin, React Router DOM wrapper, state manager or Query integration was added.
+
+| Command                                                      | Result                                                                            |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------- |
+| `npm run dev`                                                | Production composition in local Vite; open `/feed`                                |
+| `npm run dev:demo`                                           | Demo-config Vite; open `/demo.html#/guest/feed`                                   |
+| `npm run build`                                              | Typecheck and guarded production graph → `dist/index.html`                        |
+| `npm run build:demo`                                         | Typecheck and demo-only entry → `dist-demo/demo.html`                             |
+| `npm run preview:demo`                                       | Serve built `dist-demo` on `http://127.0.0.1:4174`; open `/demo.html#/guest/feed` |
+| `PORT=4175 npm run preview -- --host 127.0.0.1 --strictPort` | Serve production bundle locally on port 4175                                      |
+
+The default Vite dev server also exposes the separate development entries; it must not be treated as a public production server. Neither isolated entry is part of the production bundle. `dist-demo/` is ignored by frontend-local Git/ESLint/Prettier rules. The demo build intentionally uses Vite production compilation with a visible Demo banner; `import.meta.env.DEV` is not used as authentication or as a demo-build gate.
+
+Production uses BrowserRouter. Future static hosting needs SPA fallback to `index.html` for direct routes; Vite preview supplies this for local smoke checks. Demo uses HashRouter under `demo.html`, so nested routes need no server rewrite. Build output was tested through HTTP from `dist-demo`, not via a dev server or `file://`.
+
+`src/app/AppRoutes.tsx` is the single shared route tree. `src/demo/DemoApp.tsx` adds only Guest/Student scenario prefixes and a visible presentation selector, reusing that tree. `src/app/navigation.ts` provides shared navigation metadata; sidebar, mobile bottom navigation and mobile menu use `NavigationLinks`. `ShellVariant` controls presentation only; it is not a user/session claim, frontend authorization policy or API permission. Production never reads a demo selector, stored token or URL parameter to select Student. Private destinations show an unavailable placeholder until accepted real authentication/feature integration.
+
+### Routes
+
+Paths below are production-relative. Demo uses the same paths after `/demo.html#/guest` or `/demo.html#/student`.
+
+| Path                                       | FE-03 destination                                                    |
+| ------------------------------------------ | -------------------------------------------------------------------- |
+| `/`                                        | Replace redirect to `/feed`                                          |
+| `/feed?tab=for-you`, `events`, `posts`     | Feed placeholder with URL filter links; unknown tab displays For you |
+| `/events/:eventId`                         | Independent Event detail placeholder                                 |
+| `/auth`                                    | Auth placeholder; no form, token or sign-in simulation               |
+| `/profile`, `/notifications`, `/settings`  | Student placeholders; unavailable in Guest/production                |
+| `/messages`, `/messages/:conversationId`   | Student list/detail frame; unavailable in Guest/production           |
+| `/profiles/:userId`                        | Reserved other-user profile; Student only                            |
+| `/posts/:postId`                           | Reserved Post Details placeholder                                    |
+| `/events/:eventId/history`                 | Reserved Event History; Student only                                 |
+| `/events/:eventId/edit`                    | Reserved Event Edit; Student only                                    |
+| `/about`, `/privacy`, `/terms`, `/contact` | Information placeholders, not approved legal copy                    |
+| unmatched path                             | Not Found with return-home link                                      |
+
+Reserved routes implement no feature, permissions or data fetch. URL IDs are illustrative routing parameters, not validated backend identifiers or evidence of resource existence. Production is guest-only presentation; its unavailable page is not a substitute for future server authorization.
+
+### Layout and accessibility
+
+`ApplicationLayout` composes sidebar, `main`/Outlet, discovery and mobile navigation. Desktop >=1200px uses provisional Bootstrap 3/6/3 proportions/max-width 1440px. Tablet 768–1199px uses a compact accessible icon rail and main content, without discovery. Mobile <768px uses a brand/menu header, one content column and fixed bottom navigation; ResizeObserver measures navigation height so content padding follows enlarged text and safe-area. The sidebar is sticky/scrollable, and the main area uses page scrolling. These are provisional responsive compositions, not Figma measurements.
+
+`MessagingLayout` has a compact navigation rail and list/detail areas without discovery. At mobile width `/messages` displays the list; choosing the sample route displays the conversation area with Back to conversations. No composer, messages, presence, read state or borrowed mockup identities were implemented.
+
+Navigation uses real links, `aria-current`, visible active treatment, accessible icon names and a skip link. Route transitions update document title, reset page scroll and focus the new main heading after Dialog cleanup. The native mobile menu closes on link navigation/location change; Escape returns focus to its opener. Essential navigation remains available when discovery is hidden. Palette, Inter and component styles are reused from FE-02; existing contrast caveats remain unchanged.
+
+### FE-03 verification and evidence
+
+Local quality gates: clean lockfile install, lint, paired format check, strict typecheck (including demo Vite config), 24 tests, production build, demo build and `git diff --check`. Tests include guest-only production even with synthetic storage/query values, shared routes/reserved destinations, query navigation, Messages routing and negative real-build checks for both demo and UI Preview graphs. The graph tests run in Node; UI tests remain in jsdom.
+
+[FE-03 screenshots and results](review/fe03/README.md) cover Guest/Student/Messages at 375/768/1440px from the built demo. The browser review exercises direct links/reload, Back/Forward, active states, heading focus, mobile menu keyboard/dismissal/navigation, Messages list/detail, 200% text, no overflow/content overlap and no API/source-module requests. Production preview additionally checks deep-link fallback and guest-only behavior. No root CI, real auth/backend, deployment, screen-reader certification or academic persisted-workflow acceptance is claimed.
+
+To reproduce with both built previews running and an external Playwright/Chromium installation:
+
+```sh
+node test/shell-browser-review.js /absolute/path/to/playwright/index.mjs
+```
+
+No Playwright dependency or browser download was added to the application. No mock adapter was added because static placeholders suffice. Suggested owner commit: `feat(frontend): establish application shell and isolated demo routing`.

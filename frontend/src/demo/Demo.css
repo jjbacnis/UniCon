@@ -1,0 +1,37 @@
+/**
+ * Application: UniCon
+ * Developer: 301468504 - Vadim Iskakov
+ * Clearly identifies the demo composition using existing approved design tokens.
+ */
+
+.unicon-demo__banner {
+  max-width: 1440px;
+  margin-inline: auto;
+  padding: var(--space-4) var(--space-6);
+  border-bottom: 2px solid var(--color-primary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+.unicon-demo__banner strong {
+  color: var(--color-primary);
+}
+.unicon-demo__banner p {
+  font-size: var(--font-size-small);
+}
+.unicon-demo__banner nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+.unicon-demo__banner nav a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+.unicon-demo__banner a[aria-current] {
+  font-weight: var(--font-weight-bold);
+  text-decoration-thickness: 2px;
+}

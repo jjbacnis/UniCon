@@ -1,14 +1,16 @@
 /**
  * Application: UniCon
  * Developer: 301468504 - Vadim Iskakov
- * Provides the minimal frontend foundation before product screens.
+ * Composes only the production guest shell until real authentication is integrated.
  */
+
+import { BrowserRouter } from 'react-router';
+import { AppRoutes } from './app/AppRoutes';
 
 export default function App() {
   return (
-    <main>
-      <h1>Unicon</h1>
-      <p>Frontend foundation is ready.</p>
-    </main>
+    <BrowserRouter>
+      <AppRoutes />
+    </BrowserRouter>
   );
 }
