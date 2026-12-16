@@ -27,7 +27,21 @@ const flagsSchema = z.strictObject({
   'allow-production': z.boolean().default(false),
   'confirm-target': fingerprintSchema.optional(),
 });
-export type OperatorArguments = z.output<typeof flagsSchema>;
+export type OperatorCommand = 'institutions:create' | 'auth:indexes';
+export type OperatorArguments =
+  | (z.output<typeof flagsSchema> & { command: 'institutions:create' })
+  | (Omit<z.output<typeof flagsSchema>, 'input-file'> & { command: 'auth:indexes' });
+/** Safe allowlisted identity also used by pre-validation and hard-timeout audit paths. */
+export function operatorInvocation(args: readonly string[]) {
+  let command: OperatorCommand | 'operator' = 'operator';
+  try {
+    command = parseOperatorArguments(args).command;
+  } catch {
+    // Malformed invocations still report only a known leading command, never raw input.
+    if (args[0] === 'auth:indexes' || args[0] === 'institutions:create') command = args[0];
+  }
+  return { command, watchdogMs: command === 'auth:indexes' ? 75000 : 35000 } as const;
+}
 const maximumInputBytes = 16384;
 
 export function parseOperatorArguments(args: readonly string[]): OperatorArguments {
@@ -55,7 +69,10 @@ export function parseOperatorArguments(args: readonly string[]): OperatorArgumen
         'confirm-target': { type: 'string' },
       },
     });
-    if (parsed.positionals.length !== 1 || parsed.positionals[0] !== 'institutions:create')
+    if (
+      parsed.positionals.length !== 1 ||
+      !['institutions:create', 'auth:indexes'].includes(parsed.positionals[0])
+    )
       throw new Error();
     const seen = new Set<string>();
     for (const token of parsed.tokens) {
@@ -64,7 +81,13 @@ export function parseOperatorArguments(args: readonly string[]): OperatorArgumen
         seen.add(token.name);
       }
     }
-    return flagsSchema.parse(parsed.values);
+    if (parsed.positionals[0] === 'auth:indexes') {
+      return {
+        ...flagsSchema.omit({ 'input-file': true }).parse(parsed.values),
+        command: 'auth:indexes',
+      };
+    }
+    return { ...flagsSchema.parse(parsed.values), command: 'institutions:create' };
   } catch {
     throw new OperatorError('OPERATOR_INVALID_INPUT');
   }

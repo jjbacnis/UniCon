@@ -44,7 +44,7 @@
   "dispatch": "Requires verification settlement with confirmed event ID AND response finish/close, in either order and once-only. Process-local cap four, no queue/retry/scanner or fake cancellation; actual settlement releases a slot. Exhaustion leaves the durable event intact. Provider failure/latency never gates response; no eventual-delivery guarantee. Refresh compromise dispatch is unchanged."
 "x-cutover-preparation":
   "status": "06G.1 Step 1 adds only unmounted refresh HTTP transport. Existing app/server/User/password routing is unchanged. See AUTH_CUTOVER.md for future composition/middleware/index readiness contracts."
-  "readiness": "Explicit guarded index preparation and read-only startup verification before listening are future cutover work. No index operator command or startup provisioning is implemented here; never sync/drop indexes, seed institutions/users or rotate limiter state as readiness."
+  "readiness": "Explicit guarded index preparation and read-only aggregate verification are implemented; invocation from startup before listening is future cutover work. 06G.1 Step 2A implements guarded auth:indexes and read-only aggregate storage verification, including events/eventhistories. Startup wiring remains Step 2B; never sync/drop indexes, seed institutions/users or rotate limiter state as readiness."
 "x-deferred-paths":
   "POST /api/users/me/complete-onboarding": "P6; same-Session credential-epoch elevation."
   "PATCH /api/users/me": "P6; legacy PUT/DELETE self removed at P5 cutover."

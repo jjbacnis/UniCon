@@ -1,12 +1,12 @@
-# UniCon Institution operator runbook
+# UniCon guarded operator runbook
 
-Status: 06B.1.1 implements `institutions:create`. This document describes explicit future operator invocation; implementation/tests do not authorize actual development/production provisioning. No Admin HTTP endpoint, startup seed, user registration shortcut or automatic first-user admin exists. `users:grant-admin` remains 06G.1.1 and is rejected by the current runner.
+Status: 06B.1.1 implements `institutions:create`; 06G.1 Step 2A adds `auth:indexes`. This document describes explicit future operator invocation; implementation/tests do not authorize actual development/production provisioning. No Admin HTTP endpoint, startup seed, user registration shortcut or automatic first-user admin exists. `users:grant-admin` remains 06G.1.1 and is rejected by the current runner.
 
 ## Scope and prerequisites
 
 Use the retained Node runtime and build from `backend/` with `npm run build`. The binary is `backend/dist/operator/run.js`; it never imports the Express app/server or needs JWT, OTP, refresh, rate-limit or Resend secrets. Only this explicit process entrypoint loads dotenv (quietly) and reads environment. It loads `.env` from the working directory without overwriting already supplied environment values. A dedicated private working directory/environment can therefore contain only operator settings; do not commit it or reuse broad application credentials by default.
 
-Before actual apply, obtain the task's write authorization, independently review the environment/endpoint/database and input, and use a scoped operator credential. Required actions are find/insert and the explicit collection/index establishment/inspection actions for `institutions`; no update/remove/drop/index removal or access to unrelated collections is needed. Have the database administrator provision the appropriate role separately. Runtime code does not grant permissions.
+Before actual apply, obtain the task's write authorization, independently review the environment/endpoint/database and input, and use a scoped operator credential. For institutions:create, required actions are find/insert and the explicit collection/index establishment/inspection actions for institutions; no update/remove/drop/index removal or access to unrelated collections is needed. auth:indexes needs only the fixed-inventory metadata/topology and collection/index creation permissions described below, never entity writes. Have the database administrator provision the appropriate role separately. Runtime code does not grant permissions.
 
 The approved initial Centennial payload and institutional-use references are in [Architecture](ARCHITECTURE.md#institution-identity-and-guarded-operator-commands). Copy that reviewed payload into a private regular UTF-8 JSON input file; only the two approved exact domains belong in that payload. The same tool can later create other separately reviewed Institutions. Email control is not enrollment/employment/role proof. Domain retirement, edits and transfers are outside this command; disabled registration does not release ownership.
 
@@ -80,6 +80,37 @@ Database-free tests cover guards, regular-file/size/encoding checks, redaction, 
 
 Legacy authentication, the User model/qrToken, admin promotion, OTP/email/rate/session features and public API contracts remain unchanged by this iteration. No real email or deployment is performed.
 
-## Future P5 index preparation — proposed, not callable
+## auth:indexes — guarded authentication storage preparation
 
-[AUTH_CUTOVER.md](AUTH_CUTOVER.md) inventories required structure and proposes a separately reviewed auth:indexes command over these same target/apply/production/audit guards. It is not implemented by 06G.1 Step 1; do not run an invented CLI invocation or use production to test it. Preparation must not provision Institutions/Users, issue credentials, sync/drop indexes or assume DDL rollback after timeout. Final User indexes and explicit apply remain cutover prerequisites; no current institutions:create behavior is changed.
+Implemented by 06G.1 Step 2A; [AUTH_CUTOVER.md](AUTH_CUTOVER.md) is the canonical fixed-inventory/compatibility/readiness contract. This section documents the command, not authorization to run it against an actual target. Existing institutions:create behavior, input format and 20-second apply/35-second watchdog budgets remain unchanged.
+
+From backend after building, an independently authorized operator can use:
+
+```sh
+node dist/operator/run.js auth:indexes \
+  --environment development \
+  --expect-database unicon_dev \
+  --expect-target '<independently-reviewed-sha256-pin>'
+```
+
+The default is offline planned status: configuration/registry/pin validation only, no connection, file read or live readiness claim. Explicit --apply enables structure preparation. Production apply additionally requires --allow-production and --confirm-target with the same independently reviewed pin, exactly as the Institution command. auth:indexes rejects --input-file, arbitrary collection/index definitions, extra commands/unknown/repeated flags and target mismatch before I/O. Only database/operator settings are needed; never add JWT/OTP/refresh/rate/email credentials for this command or regenerate an approved pin from the current URI automatically.
+
+Fixed inventory: users, institutions, rateLimitStates, emailQuotaCounters, otpChallenges, sessions, emailDeliveries, authSecurityEvents, events and eventhistories. The latter two are the actual Mongoose names and currently need only _id indexes. The command does not import the live User/Event models; its owned connection disables autoCreate/autoIndex/buffering. No data records, institutions, users, administrators, budgets, limiter binding, secrets or credentials are created. Full read-only preflight of default collation and ALL actual indexes finishes before any DDL; views/capped/time-series, incompatible required definitions, unknown unique constraints or unplanned TTL produce conflict, not automatic repair.
+
+Validated existing indexes are skipped; new User email uniqueness uses email_1, while an existing equivalent unconditional unique simple email alias is retained. The existing sparse unique qrToken index is allowed and never dropped. Owner approval to remove qrToken from the MODEL at Step 2B does not authorize physical index removal. Plain extra indexes are accepted only under the canonical compatibility rules. No syncIndexes/dropIndexes/dropDatabase/document migration or destructive replacement exists.
+
+Apply sequentially creates missing approved structure and ALWAYS performs actual full verification before ready. Concurrent NamespaceExists or index specification visibility is insufficient. Build-aware metadata excludes unfinished indexes; preflight can retry its read-only observation three times with 25/50ms delays, not retry business work or queue DDL. Failed DDL can still yield ready if fresh complete verification proves another invocation established the required structure. Otherwise partial writes/timeout/unknown acknowledgment remain uncertain; inspect the pinned target before an explicit rerun. Structural ready describes observed readiness, not which invocation created each index or a claim of transactional DDL rollback.
+
+| Outcome | Audit code / exit | Meaning |
+| --- | --- | --- |
+| planned | OPERATOR_PLAN_VALID / 0 | Offline guard validation; no live inspection |
+| ready | AUTH_INDEXES_READY / 0 | Full actual metadata/topology verification succeeded |
+| conflict | AUTH_INDEXES_CONFLICT / 4 | Incompatible preflight; this invocation made no DDL |
+| uncertain | OPERATOR_UNCERTAIN / 75 | Apply entered but readiness was not safely confirmed; do not assume rollback |
+| denied | Existing safe guard/unavailable codes / 2, 3 or 1 | Input/target/connection failure before apply |
+
+Audit identifies auth:indexes in normal, failure and hard-timeout paths; it has no affectedId, input payload, URI, raw error or arbitrary index/collection details. Cleanup failure preserves the acknowledged ready/conflict/uncertain status and uses OPERATOR_CLEANUP_FAILED/exit 1 where appropriate; it does not imply DDL rollback. Existing stdout/owned-connection safety rules remain.
+
+Budgets: connect 6 seconds, apply 60 seconds, close 5 seconds, hard watchdog 75 seconds with the existing exit fallback. Individual structural operations are bounded; build-aware metadata commands use a 5-second client operation timeout. These limits do not prove MongoDB canceled an in-flight DDL after timeout/process exit. Only the invocation's own connection can be closed; no background scanner/retry/repair is introduced.
+
+The aggregate read-only verifier is implemented but NOT wired into current startup. Later Step 2B must call it before listen and review final User schema/auto-index behavior. Tests use mocked real CLI lifecycle plus the existing isolated Docker ownership guards for native structural apply; they never relax production/CLI target mapping or execute actual target apply. users:grant-admin remains separately scoped 06G.1.1.

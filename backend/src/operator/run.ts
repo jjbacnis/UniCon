@@ -12,15 +12,21 @@ import {
   type CreateInstitutionInput,
 } from '../modules/institutions/institutions.validation';
 import { applyInstitutionCreation, type InstitutionApplyOutcome } from './institutions-create';
-import { parseOperatorArguments, readInstitutionInput } from './operator.validation';
+import {
+  parseOperatorArguments,
+  readInstitutionInput,
+  operatorInvocation,
+} from './operator.validation';
 import { verifyTargetRegistry } from './operator-target';
 import { OperatorError } from './operator-error';
+import { applyAuthenticationIndexes, type AuthenticationIndexesOutcome } from './auth-indexes';
 
 interface OperatorDependencies {
   readInput(path: string): Promise<unknown>;
   connect(settings: DatabaseSettings): Promise<void>;
   apply(input: CreateInstitutionInput): Promise<InstitutionApplyOutcome>;
   close(): Promise<void>;
+  applyIndexes?(): Promise<AuthenticationIndexesOutcome>;
 }
 type AuditCode =
   | 'OPERATOR_PLAN_VALID'
@@ -31,14 +37,16 @@ type AuditCode =
   | 'OPERATOR_CLEANUP_FAILED'
   | 'INSTITUTION_CREATED'
   | 'INSTITUTION_UNCHANGED'
-  | 'INSTITUTION_CONFLICT';
+  | 'INSTITUTION_CONFLICT'
+  | 'AUTH_INDEXES_READY'
+  | 'AUTH_INDEXES_CONFLICT';
 interface OperatorAudit {
   operationId: string;
-  command: 'institutions:create';
+  command: 'institutions:create' | 'auth:indexes' | 'operator';
   environment?: DatabaseSettings['NODE_ENV'];
   targetFingerprint?: string;
   affectedId?: string;
-  status: 'planned' | 'created' | 'noop' | 'denied' | 'conflict' | 'uncertain';
+  status: 'planned' | 'created' | 'noop' | 'ready' | 'denied' | 'conflict' | 'uncertain';
   code: AuditCode;
 }
 export interface OperatorReport {
@@ -70,6 +78,7 @@ function createOperatorDependencies(): OperatorDependencies {
         throw new Error('Operator target mismatch');
     },
     apply: applyInstitutionCreation,
+    applyIndexes: () => applyAuthenticationIndexes(mongoose.connection),
     async close() {
       if (ownsConnection) await mongoose.connection.close(true);
     },
@@ -99,7 +108,7 @@ export async function runOperator(
 ): Promise<OperatorReport> {
   const audit: OperatorAudit = {
     operationId,
-    command: 'institutions:create',
+    command: operatorInvocation(args).command,
     status: 'denied',
     code: 'OPERATOR_INVALID_INPUT',
   };
@@ -132,10 +141,14 @@ export async function runOperator(
     } else if (flags['allow-production'] || flags['confirm-target'] !== undefined) {
       throw new OperatorError('OPERATOR_TARGET_DENIED');
     }
-    const result = createInstitutionSchema.safeParse(
-      await bounded(io.readInput(flags['input-file']), 3000),
-    );
-    if (!result.success) throw new OperatorError('OPERATOR_INVALID_INPUT');
+    let input: CreateInstitutionInput | undefined;
+    if (flags.command === 'institutions:create') {
+      const result = createInstitutionSchema.safeParse(
+        await bounded(io.readInput(flags['input-file']), 3000),
+      );
+      if (!result.success) throw new OperatorError('OPERATOR_INVALID_INPUT');
+      input = result.data;
+    }
     if (!flags.apply) {
       audit.status = 'planned';
       audit.code = 'OPERATOR_PLAN_VALID';
@@ -144,17 +157,29 @@ export async function runOperator(
       connectionAttempted = true;
       await bounded(io.connect(settings), 6000);
       mutationAttempted = true;
-      const outcome = await bounded(io.apply(result.data), 20000);
-      audit.status = outcome.status;
-      if (outcome.status === 'conflict') {
-        audit.code = 'INSTITUTION_CONFLICT';
-        exitCode = 4;
+      if (flags.command === 'auth:indexes') {
+        if (!io.applyIndexes) throw new Error('Index preparation unavailable');
+        const outcome = await bounded(io.applyIndexes(), 60000);
+        if (outcome.status !== 'ready' && outcome.status !== 'conflict')
+          throw new Error('Invalid index result');
+        audit.status = outcome.status;
+        audit.code = outcome.status === 'ready' ? 'AUTH_INDEXES_READY' : 'AUTH_INDEXES_CONFLICT';
+        exitCode = outcome.status === 'ready' ? 0 : 4;
       } else {
-        if (!/^[a-f0-9]{24}$/.test(outcome.affectedId))
-          throw new Error('Invalid affected identity');
-        audit.affectedId = outcome.affectedId;
-        audit.code = outcome.status === 'created' ? 'INSTITUTION_CREATED' : 'INSTITUTION_UNCHANGED';
-        exitCode = 0;
+        if (!input) throw new Error('Missing Institution input');
+        const outcome = await bounded(io.apply(input), 20000);
+        audit.status = outcome.status;
+        if (outcome.status === 'conflict') {
+          audit.code = 'INSTITUTION_CONFLICT';
+          exitCode = 4;
+        } else {
+          if (!/^[a-f0-9]{24}$/.test(outcome.affectedId))
+            throw new Error('Invalid affected identity');
+          audit.affectedId = outcome.affectedId;
+          audit.code =
+            outcome.status === 'created' ? 'INSTITUTION_CREATED' : 'INSTITUTION_UNCHANGED';
+          exitCode = 0;
+        }
       }
     }
   } catch (error: unknown) {
@@ -189,6 +214,7 @@ export async function runOperator(
 
 if (require.main === module) {
   const operationId = randomUUID();
+  const invocation = operatorInvocation(process.argv.slice(2));
   let emitted = false;
   process.stdout.on('error', () => process.exit(1));
   const emit = (report: OperatorReport) => {
@@ -201,14 +227,14 @@ if (require.main === module) {
     emit({
       audit: {
         operationId,
-        command: 'institutions:create',
+        command: invocation.command,
         status: 'uncertain',
         code: 'OPERATOR_UNCERTAIN',
       },
       exitCode: 75,
     });
     setTimeout(() => process.exit(75), 1000).unref();
-  }, 35000);
+  }, invocation.watchdogMs);
   Promise.resolve()
     .then(() => {
       dotenv.config({ quiet: true });
@@ -226,7 +252,7 @@ if (require.main === module) {
       emit({
         audit: {
           operationId,
-          command: 'institutions:create',
+          command: invocation.command,
           status: 'denied',
           code: 'OPERATOR_UNAVAILABLE',
         },

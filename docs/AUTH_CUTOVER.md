@@ -1,6 +1,6 @@
-# P5 cutover preparation — 06G.1 Step 1
+# P5 authentication storage and cutover preparation
 
-Status: refresh transport is implemented and unmounted. The following startup/composition/index workflow is a reviewed preparation contract for the later coordinated cutover, not implemented startup behavior. Main routing/server/User/password model remains unchanged. Owner accepted e63d15c (06F.2 Step 4); no new remote CI run/result was supplied. This task does not activate P5, provision a database, introduce an index operator command or begin Step 2.
+Status: Step 1 refresh transport is implemented/unmounted and owner-accepted at 5d6ef15. Step 2A implements guarded auth:indexes and aggregate read-only storage readiness, awaiting review. The composition/startup switch remains Step 2B, not implemented here. Main routing/server/User/password model remains unchanged. No new remote CI run/result was supplied. Tests do not authorize actual operator apply or production provisioning.
 
 ## Implemented refresh transport
 
@@ -12,7 +12,7 @@ Success projects exactly success/data(accessToken, expiresIn, scope) and validat
 
 No verification dispatch lifecycle is reused. Normal refresh creates no new-sign-in alert; proven reuse keeps the existing atomic revoke+compromise event and service-owned AWAITED best-effort sending callback. Delivery failure cannot undo containment. Provider latency on that existing path is not changed by this adapter. See [REFRESH_ROTATION.md](REFRESH_ROTATION.md), [D12](D12_REFRESH_TOKEN_REVIEW.md) and [OTP_VERIFICATION.md](OTP_VERIFICATION.md).
 
-## Future composition contract — not wired in Step 1
+## Future composition contract — not wired before Step 2B
 
 For the application runtime, only explicit server startup reads environment, validates settings and connects to the guarded configured database. Application imports/factories remain environment/database/side-effect free; building an Express app does not establish readiness or create indexes. No additional secret or configuration variable is introduced by refresh transport.
 
@@ -39,7 +39,7 @@ No new complete production composition factory is introduced until final User co
 4. Resource body parsers and existing resource routes with new current Session/User authorization, full-scope/onboarding gates and current DB admin/ownership policies.
 5. Central parser/application errors and uniform 404.
 
-Current config/express.ts installs auth JSON/urlencoded and general resource parsers before app/routers. That ordering MUST change at Step 2. In particular a consumed/normalized empty body must not bypass requireAbsentBody and a parser error must not precede the required browser guard. Step 1 changes neither active parser order nor active routes. Future router errors must not fall through into legacy password handlers; cutover removes them together rather than selecting a mode at runtime.
+Current config/express.ts installs auth JSON/urlencoded and general resource parsers before app/routers. That ordering MUST change at Step 2. In particular a consumed/normalized empty body must not bypass requireAbsentBody and a parser error must not precede the required browser guard. Steps 1/2A change neither active parser order nor active routes. Future router errors must not fall through into legacy password handlers; cutover removes them together rather than selecting a mode at runtime.
 
 ## Required index inventory
 
@@ -47,7 +47,7 @@ All collections require their normal _id uniqueness. Required semantic options m
 
 | Collection | Required contract | Existing preparation / verification |
 | --- | --- | --- |
-| users | Unconditional unique normalized email, no sparse/partial ownership loophole; stable Users model/reference. Final schema/index names reviewed at Step 2 | Current legacy User index and OTP resolver's read-only uniqueness check; final model-backed preparation/verification remains cutover work |
+| users | Unconditional unique normalized email, no sparse/partial ownership loophole; stable Users model/reference. Final schema/index names reviewed at Step 2 | users.indexes.ts supplies email_1; aggregate apply/readiness accepts a semantically equivalent unconditional unique simple email index under another name; final model-backed provisioning remains Step 2B |
 | institutions | institution_slug_unique {slug:1}, institution_domain_unique {emailDomains:1}; unconditional uniqueness even when registration disabled | Guarded Institution operator ensureInstitutionIndexes; creation/domain checks remain existing internal primitives |
 | rateLimitStates | _id keys plus limiter_cleanup {cleanupAt:1}, expireAfterSeconds:0 | ensureRateLimitIndexes / verifyRateLimitIndexes |
 | emailQuotaCounters | _id keys plus limiter_cleanup {cleanupAt:1}, expireAfterSeconds:0 | Same rate-limit helpers |
@@ -55,29 +55,43 @@ All collections require their normal _id uniqueness. Required semantic options m
 | sessions | session_user_active {userId:1,revokedAt:1,idleExpiresAt:1}; session_user_created {userId:1,createdAt:1}; nonunique/unconditional, NO TTL index | ensureSessionIndexes / verifySessionIndexes |
 | emailDeliveries | email_attempt_unique {attemptKey:1}, unconditional unique; email_delivery_cleanup {cleanupAt:1}, expireAfterSeconds:0 | ensureEmailIndexes / verifyEmailIndexes |
 | authSecurityEvents | security_session_kind_unique {sessionId:1,kind:1}, unconditional unique; security_event_cleanup {cleanupAt:1}, expireAfterSeconds:0 | Same email helpers; event-only readiness remains available separately |
+| events | _id only; no current secondary index | Actual Event.collection.name is events, asserted in guarded tests |
+| eventhistories | _id only; no current secondary index | Actual EventHistory.collection.name is eventhistories, asserted in guarded tests |
 
 TTL is cleanup, never authentication eligibility. Preserve cleanupAt contracts: limiter state through live policy windows, quota period semantics, OTP max(expiry, lock cooldown)+24 hours and thirty-day delivery/security operational retention. Rate-limit binding has no cleanupAt and must not be deleted/rotated to clear debt. No Session retention/TTL is approved; no refreshTokens history collection exists.
 
-## Proposed operator preparation and startup readiness
+## Implemented Step 2A structural preparation
 
-Recommended future command label: auth:indexes (PROPOSED, NOT implemented or callable). It should reuse the existing explicit operator runner's environment/database/registry/pin/apply/production guards and safe audit/lifecycle behavior. Separate offline plan from explicit apply; never derive a trusted pin automatically from the current URI. Command input/operation whitelist and exact CLI contract require review before implementation alongside the final User model. This command prepares structure only, not an Institution, User, admin, secret or credential.
+shared/database/authentication-storage.ts owns the frozen, fixed ten-collection allowlist, pure definition inspection and read-only metadata/topology functions. It imports no User/Event models. Existing operation-specific ensure/verify functions retain their earlier behavior and boundaries; guarded parity tests compare their actual generated indexes with the approved aggregate contract. users.indexes.ts supplies only the future reusable mailbox index definition, without changing the live User model.
 
-Apply would await approved collection/index establishment, then verify actual definitions. Repeated identical setup is idempotent. Existing incompatible definitions fail closed for manual review: no syncIndexes/dropIndexes, automatic destructive replacement, reset/dropDatabase or document migration. Partial DDL is possible; an error/timeout/unknown acknowledgment is not atomic rollback or success. Reinspect the pinned target before retry. Automated tests must keep using the run-owned disposable database guards rather than production operator target overrides.
+operator/auth-indexes.ts first checks replica-set/writable-primary/logical-session capability, reads metadata and build-aware index information for the COMPLETE inventory, then validates it before the first DDL. Missing structure is allowed during preparation; incompatible existing structure returns conflict without repair. Collection default collation must be absent/simple; capped/time-series/views are incompatible. Compound key ORDER and unique/sparse/partial/TTL/collation/hidden/preparation semantics are checked. Required indexes use canonical names except the approved User email alias. Extra indexes are accepted only as plain visible single-field B-tree (1/-1) nonunique simple-collation indexes without sparse/partial/TTL/preparation constraints, plus the existing unconditional sparse unique qrToken index. Unknown unique constraints and unplanned TTL are rejected even on Event/EventHistory. No physical index deletion is permitted.
 
-Future startup connects first, performs read-only required-index checks (existing verify functions, not ensure functions), checks replica-set/session capability and fails closed before listen if required readiness is unavailable. This validates observable structure/topology, NOT proof of all future write permissions or transaction success; guarded transaction integration/startup acceptance supplies that separate evidence. Do not seed startup users/Institutions, reserve a rate budget, send mail or issue credentials as a readiness probe. A malformed optional mail delivery state must not be confused with transaction-authoritative event persistence; preserve each operation's existing dependencies.
+MongoDB listIndexes includes in-progress index specifications ([official command reference](https://www.mongodb.com/docs/manual/reference/command/listindexes/)). The aggregate reader explicitly requests includeBuildUUIDs through runCursorCommand, so a building index cannot count as ready. Preparation may retry COMPLETE read-only preflight three times with bounded 25/50ms waits while observing builds; exhaustion remains unavailable/uncertain, with no DDL. Verification never waits for or changes business state.
 
-Existing readiness helpers do not automatically constitute an aggregate startup check. Institution/final User checks and exact option coverage need explicit review. Model autoCreate/autoIndex behavior must be reviewed at cutover so importing the final runtime models does not silently perform DDL. The persistent rate binding is currently checked/initially established inside reservations, not by ready(); this step does not move it or rotate keys. Changes to that contract need separate review.
+After successful preflight, apply sequentially creates missing collections/indexes only, skipping validated existing definitions and email aliases. Concurrent NamespaceExists is not success by itself. Final full metadata/topology verification is mandatory; even a DDL error can report ready only if a fresh full verification proves that another invocation completed the approved structure. Otherwise the outcome stays uncertain. Preflight/final observation is not an atomic snapshot against arbitrary external DDL, and readiness is not a promise that structure can never change later.
+
+See [Operator runbook](OPERATOR_RUNBOOK.md#authindexes--guarded-authentication-storage-preparation) for explicit invocation, target guards, audit and budgets. Offline plan does not connect or inspect live state. auth:indexes apply uses 60 seconds and a 75-second hard watchdog; institutions:create retains 20/35 seconds. No input file/arbitrary collection/index/command is accepted. Structural ready/conflict audit has no affectedId. DDL is not transactional: timeout/partial apply/unknown acknowledgment does not imply rollback. There is no syncIndexes/dropIndexes, automatic incompatible replacement, database reset or entity/budget/binding write. Actual target apply remains separately authorized.
+
+## Implemented read-only readiness, not wired to startup
+
+verifyAuthenticationStorage(connection) performs topology plus required-structure checks and maps failures to safe AUTHENTICATION_UNAVAILABLE. It uses only hello/listCollections/build-aware listIndexes metadata reads; it never ensures structure, calls a model, changes an entity/budget/binding or invokes email. It is not connected to the active server or HTTP factory. Existing event-only, logout and other operation-specific readiness dependencies stay unchanged.
+
+Future Step 2B startup connects, calls aggregate verification and fails closed BEFORE listen. This validates observable structure/topology, NOT all write permissions, final User document schema or future transaction success. Guarded transaction/startup acceptance supplies separate evidence. Model autoCreate/autoIndex behavior must be reviewed at that switch so imports do not silently perform DDL. The rate binding remains initially established/checked inside reservations, not aggregate readiness; this task neither moves it nor rotates/deletes keys/state.
 
 ## Remaining cutover prerequisites
 
 - Review the final password-free User schema, real transaction-aware Mongoose provisioning, createdAt/updatedAt and optional profile defaults, immutable identity, same-name model/reference and Self/Admin DTO contracts.
-- Decide the proposed unused qrToken field/default/index removal; this preparation does not remove it or authorize database index deletion.
-- Review/implement the explicit index preparation mechanism and aggregate startup checks; do not invoke them against development/production without operator authorization.
+- Owner APPROVED removing qrToken from the model/default/index declaration at Step 2B. Step 2A keeps the model unchanged and explicitly tolerates its existing sparse index. Physical index removal remains forbidden.
+- Guarded preparation and aggregate verification now exist. Step 2B must review/wire startup verification and final model contracts; actual development/production apply requires separate operator authorization.
 - Verify actual active composition/route/parser replacement, approved legacy auth/self-route/bcrypt removal and fresh legacy-JWT rejection in one coordinated cutover.
 - Full quality/build/guarded correctness acceptance, then separate operator admin promotion and local load characterization. Frontend build stays required, legacy login may fail until P7; no public launch claim.
 
-Step 1 tests use existing real unique indexes and explicitly synthetic native Users, not the final Mongoose provisioning contract. No actual index operator apply, production connection, email, deployment, commit or push is performed by this preparation.
+Step 1 identity/refresh tests use existing real unique indexes and explicitly synthetic native Users, not the final Mongoose provisioning contract. No actual index CLI apply, production connection, real email, deployment, commit or push is performed by this preparation. Structural apply tests run solely inside the existing disposable-database guards.
 
 ## Step 1 local verification
 
 422/422 network-blocked unit tests and 249/249 full guarded replica-set integration scenarios pass, including nine new transport unit and eight new persistence/HTTP scenarios. They cover exact success/cookie/error contracts, body/browser/IP precedence, concurrent winner/conflict, -1/exact/+1ms inclusive grace and unchanged awaited compromise delivery, rollback/ambiguous/post-commit failure and committed rotation after response close. Backend clean build/lint/format/typecheck and frontend lint/format/build pass with the existing Vite chunk advisory; git diff --check passes. This is local preparation evidence, not new remote CI, final User-model/startup acceptance or authorization to perform operator provisioning.
+
+## Step 2A local verification
+
+437/437 network-blocked unit tests and 259/259 full guarded integration scenarios pass. Fifteen new unit and ten real-DB scenarios cover fixed metadata contracts and actual Mongoose names, complete late-conflict preflight, aliases/qr preservation, concurrent and repeated preparation, read-only/no-binding readiness, partial DDL and explicit retry, unfinished builds, command guards/deadlines and real CLI hard-timeout identity with mocked I/O. Existing Institution CLI cases remain green. Backend clean build/lint/format/typecheck and frontend lint/format/build pass (existing Vite advisory), as does git diff --check. No actual operator target apply, startup wiring, production DB/real email/deployment, commit/push or Step 2B was performed; these are local results, not new remote CI acceptance.

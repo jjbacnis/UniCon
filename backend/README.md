@@ -38,7 +38,7 @@ Shared users.identity.ts holds normalizedEmailSchema/normalizeEmail/getEmailDoma
 
 This module is not mounted by the app and has no HTTP API. 06B.1.1 now supplies the separate guarded operator runner. autoCreate/autoIndex are false: future guarded operator apply must explicitly establish/verify unique indexes before writing. Tests await index creation and inspect real index definitions before races. Do not run manual provisioning as part of local startup or import, call syncIndexes destructively, or bypass validation with raw-driver writes/query updates. The 06B.1.1 plan/apply command is documented above; actual provisioning is not part of these implementation checkpoints. The approved Centennial input and official references remain in Architecture; automated fixtures use synthetic .invalid domains only.
 
-The active User model, legacy password auth and User routes remain unchanged. qrToken is retained and excluded from DTOs; only model/test consumers were found. Its possible removal is a later cutover-review recommendation, not part of this change. fullName is used by the frontend and remains derived. No database migration, new runtime dependency, .env update, real email or development/production collection/index/data operation is needed for 06B.1.
+The active User model, legacy password auth and User routes remain unchanged. qrToken is retained and excluded from DTOs; only model/test consumers were found. Owner approved model/default/index-declaration removal for 06G.1 Step 2B; physical database index removal is forbidden. fullName is used by the frontend and remains derived. No database migration, new runtime dependency, .env update, real email or development/production collection/index/data operation is needed for 06B.1.
 
 ## 06A.2 - Implemented browser security boundary
 
@@ -547,3 +547,7 @@ The [common revocation primitive](../docs/SESSION_REVOCATION.md) joins an alread
 ## 06G.1 Step 1 — unmounted refresh transport
 
 [AUTH_CUTOVER.md](../docs/AUTH_CUTOVER.md) specifies the implemented private refresh router, exact DTO/successor-cookie boundary, error cookie preservation and closed-response behavior. The existing service still owns admission, transaction/classification, issuance and awaited compromise alerts. Composition/parser order and explicit index apply versus read-only readiness are documented future contracts; the index command and final User switch are not implemented. Current startup/routes/legacy auth/frontend remain unchanged; no new environment settings/dependencies are needed.
+
+## 06G.1 Step 2A — guarded structural readiness
+
+[Operator runbook](../docs/OPERATOR_RUNBOOK.md#authindexes--guarded-authentication-storage-preparation) documents the implemented auth:indexes command: offline plan, explicit target-guarded apply, complete read-only preflight, compatible-only additions and final build-aware verification. [AUTH_CUTOVER.md](../docs/AUTH_CUTOVER.md) covers the fixed ten collections, Event/EventHistory names, email alias/legacy qr index handling, incompatible unique/TTL/default-collation rejection and read-only aggregate readiness. No real operator apply is authorized by building/testing. Current startup, User model and legacy routes are unchanged; no new environment variable/dependency is needed. Readiness is implemented but not connected to startup until separately approved 2B.
