@@ -79,11 +79,13 @@ test('three simultaneous tabs use one rotation, real HttpOnly cookie and shared 
   const first = pages[0];
   if (!first) throw new Error('Missing page');
   expect(await invoke(first, 'initializeFreshContext')).toBe('ok');
-  expect(await Promise.all(pages.map((page) => invoke(page, 'bootstrap')))).toEqual([
-    'ok',
-    'ok',
-    'ok',
-  ]);
+  const results = await Promise.all(pages.map((page) => invoke(page, 'bootstrap')));
+  expect(
+    results,
+    JSON.stringify(
+      await Promise.all(pages.map((page) => page.evaluate(() => window.authTest.trace))),
+    ),
+  ).toEqual(['ok', 'ok', 'ok']);
   for (const page of pages) expect((await state(page)).status).toBe('full');
   const result = await status(context, id);
   expect(result.calls.filter((call) => call.path === '/auth/refresh')).toHaveLength(1);
@@ -600,7 +602,14 @@ test('actual simultaneous expiry reads across tabs share one replacement Access'
   const results = await Promise.all([
     a.evaluate(async () => (await window.authTest.profileApi.read()).data.id),
     invoke(b, 'refresh'),
-  ]);
+  ]).catch(async (error: unknown) => {
+    console.log(
+      JSON.stringify(
+        await Promise.all([a, b].map((page) => page.evaluate(() => window.authTest.trace))),
+      ),
+    );
+    throw error;
+  });
   expect(results).toEqual(['a'.repeat(24), 'ok']);
   expect((await status(context, id)).sequence).toBe(2);
 });
