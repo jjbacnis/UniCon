@@ -55,10 +55,13 @@ async function invoke(handler, request) {
     return result;
 }
 
-test('Event list retains query scope and maps authenticated DTOs', async context => {
+test('Event list excludes visibility-scoped composer Events and maps authenticated DTOs', async context => {
     const events = loadEvents(context);
     const event = makeEvent();
-    context.mock.method(Event, 'find', async (...args) => { assert.deepEqual(args, []); return [event]; });
+    context.mock.method(Event, 'find', async (...args) => {
+        assert.deepEqual(args, [{ visibility: { $exists: false } }]);
+        return [event];
+    });
     const result = await invoke(events.getEvents, {});
     assert.equal(result.error, undefined);
     assert.equal(result.body.success, true);

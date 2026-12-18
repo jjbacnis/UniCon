@@ -92,13 +92,15 @@ test('concurrent preparation acknowledges only fully established verified struct
   assert.ok(results.every((outcome) => outcome.status === 'ready'));
   await verifyAuthenticationStorage(connection);
   assert.equal((await indexes('users')).filter((index) => index.key.email === 1).length, 1);
-  assert.equal(
+  assert.deepEqual(
     (
       await db()
         .listCollections({ name: { $in: inventory.map((item) => item.name) } })
         .toArray()
-    ).length,
-    10,
+    )
+      .map((collection) => collection.name)
+      .sort(),
+    inventory.map((collection) => collection.name).sort(),
   );
 });
 test('existing email alias and legacy sparse unique qrToken index are reused without removal or duplicate email index', async () => {
