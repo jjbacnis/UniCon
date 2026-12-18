@@ -13,6 +13,8 @@ const fresh = () => ({
   complete: true,
   identity: 'a'.repeat(24),
   sequence: 0,
+  sessionId: randomUUID().replaceAll('-', '').slice(0, 24),
+  expiresIn: 900,
   current: null,
   revoked: false,
   calls: [],
@@ -218,6 +220,7 @@ const server = http.createServer(async (req, res) => {
     const mode = state.behavior[path];
     if (mode === 'hold') await new Promise((resolve) => state.held.push(resolve));
     if (mode === 'conflict') return failure('REFRESH_CONFLICT', 409);
+    if (mode === 'otpInvalid') return failure('OTP_INVALID', 400);
     if (mode === 'unavailable') return failure('AUTHENTICATION_UNAVAILABLE', 503);
     if (mode === 'invalid') return failure('REFRESH_TOKEN_INVALID', 401);
     if (path === '/auth/logout' || req.method === 'DELETE') {
@@ -240,7 +243,10 @@ const server = http.createServer(async (req, res) => {
       state.complete = true;
       state.scope = 'full';
     }
-    if (path === '/auth/verify-code') state.revoked = false;
+    if (path === '/auth/verify-code') {
+      state.revoked = false;
+      state.sessionId = randomUUID().replaceAll('-', '').slice(0, 24);
+    }
     state.sequence++;
     state.current = `synthetic-${state.sequence}-${id}-${state.identity}`;
     if (mode === 'lost') {
@@ -254,7 +260,7 @@ const server = http.createServer(async (req, res) => {
     ]);
     return send({
       success: true,
-      data: { accessToken: state.current, expiresIn: 900, scope: state.scope },
+      data: { accessToken: state.current, expiresIn: state.expiresIn, scope: state.scope },
     });
   }
   if (path === '/auth/request-code' || path === '/auth/resend-code')
@@ -290,12 +296,12 @@ const server = http.createServer(async (req, res) => {
       data: {
         limit: 20,
         activeCount: 1,
-        currentSessionId: 'd'.repeat(24),
+        currentSessionId: state.sessionId,
         managementAllowedAt: '2026-01-01T00:00:00.000Z',
         canManageOtherSessions: state.scope === 'full',
         sessions: [
           {
-            id: 'd'.repeat(24),
+            id: state.sessionId,
             name: null,
             browser: 'Synthetic',
             os: 'Synthetic',

@@ -124,6 +124,146 @@ test('read network/503 failure retains ready Access and retries read without OTP
     ),
   ).toHaveLength(1);
 });
+test('hidden visibility preserves Access, cache and peer sharing', async () => {
+  const { runtime, fetcher } = await setup();
+  await runtime.bootstrap();
+  const snapshot = runtime.getSnapshot();
+  runtime.queries.setQueryData(['private', 'draft'], 'synthetic draft');
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+  document.dispatchEvent(new Event('visibilitychange'));
+  expect(runtime.getSnapshot()).toBe(snapshot);
+  expect(runtime.queries.getQueryData(['private', 'draft'])).toBe('synthetic draft');
+  const peer = new AuthRuntime(createTransport('/api', fetcher), createQueryClient());
+  runtimes.push(peer);
+  await peer.bootstrap();
+  expect(peer.getSnapshot().status).toBe('full');
+  expect(
+    fetcher.mock.calls.filter(
+      ([path]) => typeof path === 'string' && path.endsWith('/auth/refresh'),
+    ),
+  ).toHaveLength(1);
+});
+test('peer refresh reconciles automatically without clearing same-lifecycle private data', async () => {
+  const { runtime, fetcher } = await setup();
+  await runtime.bootstrap();
+  const peerFetch = vi
+    .fn<typeof fetch>()
+    .mockImplementation((path) =>
+      Promise.resolve(
+        typeof path === 'string' && path.endsWith('/auth/refresh')
+          ? success(accessFixture())
+          : success(profileFixture()),
+      ),
+    );
+  const peer = new AuthRuntime(createTransport('/api', peerFetch), createQueryClient());
+  runtimes.push(peer);
+  await peer.bootstrap();
+  runtime.queries.setQueryData(['private', 'draft'], 'synthetic draft');
+  const generation = runtime.getSnapshot().generation;
+  fetcher.mockClear();
+  await peer.refresh();
+  await vi.waitFor(() => expect(fetcher).toHaveBeenCalledWith('/api/users/me', expect.anything()));
+  await vi.waitFor(() => expect(runtime.getSnapshot().status).toBe('full'));
+  expect(runtime.getSnapshot().generation).toBe(generation);
+  expect(runtime.queries.getQueryData(['private', 'draft'])).toBe('synthetic draft');
+  expect(
+    fetcher.mock.calls.some(([path]) => typeof path === 'string' && path.endsWith('/auth/refresh')),
+  ).toBe(false);
+  expect(
+    peerFetch.mock.calls.filter(
+      ([path]) => typeof path === 'string' && path.endsWith('/auth/refresh'),
+    ),
+  ).toHaveLength(1);
+});
+test('stale pending hint reconciles against committed IndexedDB without clearing the cache', async () => {
+  const { runtime, fetcher } = await setup();
+  await runtime.bootstrap();
+  const ready = runtime.coordinator.read();
+  runtime.queries.setQueryData(['private', 'draft'], 'synthetic draft');
+  const stale = JSON.stringify({ ...ready, phase: 'pending', accessId: null });
+  localStorage.setItem(runtime.coordinator.key, stale);
+  window.dispatchEvent(
+    new StorageEvent('storage', { key: runtime.coordinator.key, newValue: stale }),
+  );
+  await vi.waitFor(() => expect(runtime.coordinator.read()).toEqual(ready));
+  expect(runtime.queries.getQueryData(['private', 'draft'])).toBe('synthetic draft');
+  expect(runtime.getSnapshot().status).toBe('full');
+  expect(
+    fetcher.mock.calls.filter(
+      ([path]) => typeof path === 'string' && path.endsWith('/auth/refresh'),
+    ),
+  ).toHaveLength(1);
+});
+test('pageshow waits for a suspended self read to unwind before restoring settled Access', async () => {
+  const { runtime, fetcher } = await setup();
+  await runtime.bootstrap();
+  let finish: (response: Response) => void = () => {};
+  fetcher.mockImplementationOnce(
+    () =>
+      new Promise<Response>((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const reading = runtime.bootstrap().catch(() => {});
+  await vi.waitFor(() => expect(fetcher).toHaveBeenCalledTimes(3));
+  window.dispatchEvent(new PageTransitionEvent('pagehide'));
+  expect(runtime.getSelf()).toBeUndefined();
+  expect(runtime.queries.getQueryCache().getAll()).toHaveLength(0);
+  window.dispatchEvent(new PageTransitionEvent('pageshow'));
+  finish(success(profileFixture()));
+  await reading;
+  await vi.waitFor(() => expect(runtime.getSnapshot().status).toBe('full'));
+  expect(runtime.getSelf()?.id).toBe('a'.repeat(24));
+  expect(
+    fetcher.mock.calls.filter(
+      ([path]) => typeof path === 'string' && path.endsWith('/auth/refresh'),
+    ),
+  ).toHaveLength(1);
+});
+test('peer logout clears private state before its held request completes', async () => {
+  const { runtime, fetcher } = await setup();
+  await runtime.bootstrap();
+  const peer = new AuthRuntime(createTransport('/api', fetcher), createQueryClient());
+  runtimes.push(peer);
+  await peer.bootstrap();
+  let finish: (response: Response) => void = () => {};
+  fetcher.mockImplementation(
+    () =>
+      new Promise<Response>((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const loggingOut = peer.logout();
+  await vi.waitFor(() => expect(runtime.getSelf()).toBeUndefined());
+  expect(runtime.queries.getQueryCache().getAll()).toHaveLength(0);
+  expect(runtime.getSnapshot().status).toBe('temporarilyUnavailable');
+  finish(new Response(null, { status: 204 }));
+  await loggingOut;
+  await vi.waitFor(() => expect(runtime.getSnapshot().status).toBe('guest'));
+});
+test('peer identity change clears the previous lifecycle before adopting the new profile', async () => {
+  const { runtime, fetcher } = await setup();
+  await runtime.bootstrap();
+  const peer = new AuthRuntime(createTransport('/api', fetcher), createQueryClient());
+  runtimes.push(peer);
+  await peer.bootstrap();
+  runtime.queries.setQueryData(['private', 'old-draft'], 'synthetic previous identity');
+  let finish: (response: Response) => void = () => {};
+  fetcher.mockImplementation((url) =>
+    typeof url === 'string' && url.endsWith('/auth/verify-code')
+      ? new Promise<Response>((resolve) => {
+          finish = resolve;
+        })
+      : Promise.resolve(success(profileFixture(true, 'e'.repeat(24)))),
+  );
+  const verifying = peer.verify('c'.repeat(43), '012345');
+  await vi.waitFor(() => expect(runtime.getSelf()).toBeUndefined());
+  expect(runtime.queries.getQueryCache().getAll()).toHaveLength(0);
+  finish(success(accessFixture()));
+  await verifying;
+  await vi.waitFor(() => expect(runtime.getSnapshot().userId).toBe('e'.repeat(24)));
+  expect(runtime.queries.getQueryData(['private', 'old-draft'])).toBeUndefined();
+});
 test('ambiguous refresh isolates its namespace without replay and permits a new sign-in', async () => {
   const { runtime, fetcher } = await setup();
   await runtime.bootstrap();

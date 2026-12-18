@@ -2,6 +2,26 @@
 
 Rapid development MVP connects production Welcome/OTP/Setup/AuthModal to the existing real runtime, plus self-profile editing and a private text-publication Feed. Browser context initialization is automatic; no demo fallback. See [demo setup and actual verification](../docs/MVP_DEMO.md). Stage 2 remains the separate `d7bbf43` commit; historical deferred-screen descriptions below are superseded for this MVP only.
 
+R1.2.1 changes frontend tab lifecycle/reconciliation only. Ordinary hidden/visible
+transitions retain memory Access, private Query data and peer sharing. Actual
+pagehide/freeze still invalidate private callbacks/cache; logout, identity and
+lifecycle changes still clear private state immediately. Credential-change hints
+reuse the existing single-flight bootstrap, which waits for the writer's Web Lock
+and reads the committed IndexedDB fence before adopting peer Access. The localStorage
+mirror can invalidate state but cannot authorize restoration. Production shows a
+separate recovery view without redirecting to sign-in or showing guest navigation;
+public OTP forms remain mounted across temporary restoration.
+Credential submissions carry a presentation-only operation marker so correctable
+OTP/setup errors stay in their form instead of becoming a Session recovery screen.
+
+REFRESH_CONFLICT and ambiguous refresh outcomes retain their previous behavior and
+remain a separate follow-up. No backend protocol or credential retry was added.
+The native-focus browser regression launches owned Chromium directly through CDP
+to avoid Playwright's automatic focus/visibility emulation, using a disposable
+profile and the same loopback-only synthetic server. Linux runs need a display:
+`xvfb-run -a npm run test:browser` (also used in CI). No real Session/database/email
+is involved in these browser checks; the fixture supplies a stable Session identity.
+
 ## Current scope: P7 Stage 2 runtime acceptance candidate
 
 P7 Stage 2 adds native fetch/Zod wire validation, a memory-only Auth Runtime,

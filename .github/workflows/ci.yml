@@ -70,7 +70,7 @@ jobs:
       - name: Install Chromium for isolated browser coordination
         run: npx playwright install --with-deps chromium
       - name: Run synthetic browser coordination checks
-        run: npm run test:browser
+        run: xvfb-run -a npm run test:browser
       - name: Verify tracked files are unchanged
         run: git diff --exit-code && git diff --cached --exit-code
 

@@ -33,6 +33,7 @@ export type AuthSnapshot = {
   scope?: 'onboarding' | 'full';
   userId?: string;
   profileComplete?: boolean;
+  credentialOperation?: CredentialKind;
   failure?: { kind: string; code: string; retryAt: number | undefined };
 };
 const terminal = new Set([
@@ -107,6 +108,9 @@ export class AuthRuntime {
     this.publish({
       status: 'temporarilyUnavailable',
       logout,
+      ...(this.snapshot.credentialOperation
+        ? { credentialOperation: this.snapshot.credentialOperation }
+        : {}),
       failure: { kind: failure.kind, code: failure.code, retryAt: failure.retryAt },
     });
   }
@@ -121,21 +125,28 @@ export class AuthRuntime {
     this.started = true;
   }
   private reconcileHint = () => {
+    if (this.closed) return;
     try {
+      // Hints may hide private state immediately, but only lock()/IndexedDB may restore it.
       const record = this.coordinator.read();
-      if (this.memory && sameFence(this.memory.fence, record)) return;
-      this.clear();
-      if (record.phase === 'signedOut') this.publish({ status: 'guest', logout: 'localAbsent' });
-      else
-        this.unavailable(
-          coordinationFailure(
-            record.phase === 'uncertain' ? 'CREDENTIAL_OUTCOME_UNCERTAIN' : 'AUTH_STATE_CHANGED',
-          ),
-        );
+      if (
+        this.usable(record) &&
+        (this.snapshot.status === 'full' || this.snapshot.status === 'onboarding')
+      )
+        return;
+      const sameLifecycle =
+        this.memory?.fence.lineageId === record.lineageId &&
+        this.memory.fence.lifecycleId === record.lifecycleId;
+      if (!sameLifecycle) {
+        this.clear();
+        this.unavailable(coordinationFailure('AUTH_STATE_CHANGED'));
+      }
     } catch (error) {
       this.clear();
       this.unavailable(error);
     }
+    // The existing single flight waits for the writer, reads committed state and adopts its Access.
+    if (!this.suspended) void this.bootstrap().catch(() => {});
   };
   private suspend = () => {
     this.suspended = true;
@@ -147,12 +158,12 @@ export class AuthRuntime {
   private resume = () => {
     this.suspended = false;
     this.coordinator.setSharing(true);
-    this.reconcileHint();
-    if (!this.logoutIntent) void this.bootstrap().catch(() => {});
+    // A suspended read may still be unwinding. Reconcile after that single flight settles.
+    void (this.flight ?? Promise.resolve()).then(this.reconcileHint, this.reconcileHint);
   };
   private visibility = () => {
-    if (document.visibilityState === 'visible') this.resume();
-    else this.suspend();
+    // A hidden tab is still live and can share Access. Only pagehide/freeze suspend it.
+    if (document.visibilityState === 'visible' && !this.suspended) this.reconcileHint();
   };
 
   /** Explicit caller precondition: a newly isolated cookie context, never inferred from missing metadata. */
@@ -195,7 +206,6 @@ export class AuthRuntime {
     this.flight = (async () => {
       try {
         this.start();
-        if (this.logoutIntent) throw coordinationFailure('LOGOUT_PENDING');
         await this.coordinator.lock(async () => {
           const record = await this.checkedRecord();
           if (record.phase === 'signedOut') {
@@ -203,6 +213,8 @@ export class AuthRuntime {
             this.publish({ status: 'guest', logout: 'localAbsent' });
             return;
           }
+          // Even a locally logged-out tab must reconcile a newer peer logout boundary.
+          if (this.logoutIntent) throw coordinationFailure('LOGOUT_PENDING');
           const mayReuse = !force || !original || !sameFence(original, record);
           let candidate = mayReuse ? this.usable(record) : undefined;
           if (!candidate && mayReuse) candidate = await this.coordinator.peer(record);
@@ -252,7 +264,7 @@ export class AuthRuntime {
     this.memory = undefined;
     if (kind !== 'refresh') {
       this.clear();
-      this.publish({ status: 'bootstrapping', logout: 'none' });
+      this.publish({ status: 'bootstrapping', logout: 'none', credentialOperation: kind });
     }
     const started = performance.now();
     try {

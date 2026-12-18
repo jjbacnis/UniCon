@@ -1,5 +1,30 @@
 # Rapid functional development MVP
 
+## R1.2.1 frontend tab lifecycle correction
+
+Ordinary tab switches no longer suspend AuthRuntime: settled Access, private Query
+cache and peer sharing survive hidden/visible transitions. Actual pagehide/freeze
+retain private-state invalidation. Peer credential changes trigger the existing
+single-flight bootstrap under Web Locks/committed IndexedDB; same-lifecycle refresh
+preserves cache while logout/new identity/lifecycle invalidate it immediately.
+Production distinguishes temporary Session restoration from confirmed guest state,
+preserving the requested route and the mounted public OTP form.
+
+The native Chromium regression bypasses Playwright's focus emulation and checks real
+focus/visibility, two tabs, reload, natural Access expiry, one fixture Session,
+bounded rotations and cross-tab logout. It uses only the loopback synthetic server
+and an owned temporary browser profile. CI wraps browser checks in Xvfb. Backend
+transport, REFRESH_CONFLICT and ambiguous credential outcomes are unchanged and
+remain separately scoped work. Earlier Stage 2/MVP lifecycle descriptions below
+record historical behavior.
+
+Local verification: 91/91 frontend Vitest checks, 40/40 browser checks, frontend
+lint/format/typecheck and production/demo builds, backend build, and diff whitespace
+check pass. The native scenario starts with one OTP request/verification, opens a
+second tab, switches real focus and reloads without refresh; natural Access expiry
+causes exactly one shared refresh with the same fixture Session ID. No real database,
+email, production smoke or remote CI run was performed. Owner review is pending.
+
 Status: implementation candidate on top of P7 Stage 2 `d7bbf43`, December 16, 2026.
 No new MVP commit, push, deployment, Atlas operation or live email was performed.
 P5/P6 and Stage 1 acceptance are owner-reported. Stage 2 is a separate local commit;

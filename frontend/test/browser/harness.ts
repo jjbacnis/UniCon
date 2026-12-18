@@ -10,6 +10,7 @@ import { createQueryClient } from '../../src/app/query-client';
 import { createRealAuthAdapter } from '../../src/features/auth/realAuthAdapter';
 import { createProfileApi } from '../../src/features/profile/api/profile.api';
 import { safeFailure } from '../../src/api/api-error';
+import { sessionsResponseSchema } from '../../src/features/sessions/api/sessions.contracts';
 const runtime = new AuthRuntime(createTransport('/api'), createQueryClient());
 runtime.start();
 const trace: string[] = [];
@@ -48,6 +49,7 @@ const harness = {
   adapter: createRealAuthAdapter(runtime),
   restoredFromBFCache: false,
   profileApi: createProfileApi(runtime),
+  sessions: () => runtime.read('/sessions', sessionsResponseSchema),
   privateRead: () => runtime.cacheRead('private', '/private', z.object({ value: z.string() })),
 };
 declare global {

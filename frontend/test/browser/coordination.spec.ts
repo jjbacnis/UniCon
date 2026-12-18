@@ -5,6 +5,7 @@
  */
 import { test, expect, type BrowserContext, type Page } from '@playwright/test';
 import { z } from 'zod';
+import { nativeChromium } from './native-chromium';
 const origin = 'http://localhost:4176';
 const callsSchema = z.object({
   calls: z.array(
@@ -88,6 +89,178 @@ async function release(context: BrowserContext, id: string) {
 }
 const state = (page: Page) => page.evaluate(() => window.authTest.runtime.getSnapshot());
 
+test('native focus, reload and Access expiry retain one Session without rotation on tab switches', async ({
+  context,
+}) => {
+  test.setTimeout(30000);
+  const id = await fixture(context);
+  await configure(context, id, { expiresIn: 10 });
+  const browser = await nativeChromium();
+  try {
+    await browser.send('Storage.setCookies', {
+      cookies: [{ name: 'fixture', value: id, url: origin }],
+    });
+    async function tab() {
+      const { targetId } = z
+        .object({ targetId: z.string() })
+        .parse(await browser.send('Target.createTarget', { url: 'about:blank' }));
+      const { sessionId } = z
+        .object({ sessionId: z.string() })
+        .parse(await browser.send('Target.attachToTarget', { targetId, flatten: true }));
+      await browser.send(
+        'Page.navigate',
+        { url: `${origin}/test/browser/harness.html` },
+        sessionId,
+      );
+      await expect
+        .poll(() =>
+          browser.evaluate(sessionId, 'Boolean(window.authTest)', z.boolean()).catch(() => false),
+        )
+        .toBe(true);
+      return { targetId, sessionId };
+    }
+    const a = await tab();
+    const evaluate = <T>(page: { sessionId: string }, expression: string, schema: z.ZodType<T>) =>
+      browser.evaluate(page.sessionId, expression, schema);
+    await evaluate(
+      a,
+      `(async () => {
+      const r = window.authTest.runtime;
+      await r.bootstrap();
+      const challenge = await r.requestCode('native@campus.example.test');
+      await r.verify(challenge.challengeId, '012345');
+      r.queries.setQueryData(['private', 'focus-draft'], 'synthetic draft');
+      return true;
+    })()`,
+      z.boolean(),
+    );
+    const generation = await evaluate(
+      a,
+      'window.authTest.runtime.getSnapshot().generation',
+      z.number(),
+    );
+    const initialSession = await evaluate(
+      a,
+      '(async () => (await window.authTest.sessions()).data.currentSessionId)()',
+      z.string(),
+    );
+    const b = await tab();
+    const windowSchema = z.object({ windowId: z.number() });
+    expect(
+      windowSchema.parse(await browser.send('Browser.getWindowForTarget', { targetId: a.targetId }))
+        .windowId,
+    ).toBe(
+      windowSchema.parse(await browser.send('Browser.getWindowForTarget', { targetId: b.targetId }))
+        .windowId,
+    );
+    async function focus(page: { targetId: string; sessionId: string }) {
+      await browser.send('Target.activateTarget', { targetId: page.targetId });
+      await browser.send('Page.bringToFront', {}, page.sessionId);
+      await expect
+        .poll(() =>
+          evaluate(
+            page,
+            'document.hasFocus() && document.visibilityState === "visible"',
+            z.boolean(),
+          ),
+        )
+        .toBe(true);
+    }
+    await focus(b);
+    await expect.poll(() => evaluate(a, 'document.visibilityState', z.string())).toBe('hidden');
+    await expect
+      .poll(() => evaluate(b, 'window.authTest.runtime.getSnapshot().status', z.string()))
+      .toBe('full');
+    for (const page of [a, b, a]) {
+      await focus(page);
+      expect(await evaluate(page, 'window.authTest.runtime.getSnapshot().status', z.string())).toBe(
+        'full',
+      );
+    }
+    expect(
+      await evaluate(
+        a,
+        "window.authTest.runtime.queries.getQueryData(['private', 'focus-draft'])",
+        z.string(),
+      ),
+    ).toBe('synthetic draft');
+    expect(await evaluate(a, 'window.authTest.runtime.getSnapshot().generation', z.number())).toBe(
+      generation,
+    );
+    await focus(b);
+    const instance = await evaluate(
+      b,
+      'window.authTest.runtime.coordinator.instanceId',
+      z.string(),
+    );
+    await browser.send('Page.reload', {}, b.sessionId);
+    await expect
+      .poll(() =>
+        evaluate(b, 'window.authTest?.runtime.coordinator.instanceId ?? ""', z.string()).catch(
+          () => '',
+        ),
+      )
+      .not.toBe(instance);
+    await expect
+      .poll(() =>
+        evaluate(b, 'window.authTest?.runtime.getSnapshot().status ?? ""', z.string()).catch(
+          () => '',
+        ),
+      )
+      .toBe('full');
+    expect((await status(context, id)).sequence).toBe(1);
+
+    // Both memory-only Access deadlines expire naturally; concurrent reads share one rotation.
+    await new Promise((resolve) => setTimeout(resolve, 10000));
+    await Promise.all(
+      [a, b].map((page) =>
+        evaluate(
+          page,
+          '(async () => (await window.authTest.profileApi.read()).data.id)()',
+          z.string(),
+        ),
+      ),
+    );
+    for (const page of [a, b]) {
+      await expect
+        .poll(() => evaluate(page, 'window.authTest.runtime.getSnapshot().status', z.string()))
+        .toBe('full');
+      expect(
+        await evaluate(
+          page,
+          '(async () => { const { data } = await window.authTest.sessions(); return { id: data.currentSessionId, count: data.activeCount }; })()',
+          z.object({ id: z.string(), count: z.number() }),
+        ),
+      ).toEqual({ id: initialSession, count: 1 });
+    }
+    const result = await status(context, id);
+    expect(result.sequence).toBe(2);
+    expect(result.peak).toBe(1);
+    expect(result.calls.filter((call) => call.path === '/auth/request-code')).toHaveLength(1);
+    expect(result.calls.filter((call) => call.path === '/auth/verify-code')).toHaveLength(1);
+    expect(result.calls.filter((call) => call.path === '/auth/refresh')).toHaveLength(1);
+    await evaluate(
+      b,
+      '(async () => { await window.authTest.runtime.logout(); return true; })()',
+      z.boolean(),
+    );
+    await expect
+      .poll(() => evaluate(a, 'window.authTest.runtime.getSnapshot().status', z.string()))
+      .toBe('guest');
+    expect(await evaluate(b, 'window.authTest.runtime.getSnapshot().status', z.string())).toBe(
+      'guest',
+    );
+    expect(
+      await evaluate(
+        a,
+        'window.authTest.runtime.queries.getQueryCache().getAll().length',
+        z.number(),
+      ),
+    ).toBe(0);
+  } finally {
+    await browser.close();
+  }
+});
 test('missing metadata isolates a new cookie namespace without sending credentials', async ({
   context,
 }) => {
@@ -474,7 +647,7 @@ test('page lifecycle reconciliation rejects suspended old state (synthetic lifec
   await expect.poll(async () => (await state(b)).status).toBe('guest');
   expect((await status(context, id)).sequence).toBe(1);
 });
-test('expired Access read refreshes once; unsupported APIs fail closed with guest navigation intact', async ({
+test('expired Access read refreshes once; unsupported APIs show recovery instead of guest navigation', async ({
   context,
 }) => {
   const id = await fixture(context),
@@ -491,7 +664,9 @@ test('expired Access read refreshes once; unsupported APIs fail closed with gues
     Object.defineProperty(navigator, 'locks', { value: undefined });
   });
   await unsupported.goto('/feed');
-  expect(await unsupported.getByRole('heading', { name: 'Home', exact: true }).count()).toBe(1);
+  await expect(unsupported.getByRole('main', { name: 'Session recovery' })).toBeVisible();
+  await expect(unsupported.getByRole('button', { name: 'Try again' })).toBeVisible();
+  await expect(unsupported.getByRole('heading', { name: 'Home', exact: true })).toBeHidden();
 });
 test('actual Back/Forward Cache restore reconciles the retained runtime before private work', async ({
   context,
@@ -587,7 +762,8 @@ test('metadata write denial and BroadcastChannel absence fail closed before a mu
     Object.defineProperty(window, 'BroadcastChannel', { value: undefined });
   });
   await b.goto('/feed');
-  await expect(b.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
+  await expect(b.getByRole('main', { name: 'Session recovery' })).toBeVisible();
+  await expect(b.getByRole('heading', { name: 'Home', exact: true })).toBeHidden();
 });
 for (const fault of ['nonce', 'target', 'revision', 'lineage', 'accessId', 'duplicate'])
   test(`real BroadcastChannel rejects correlated reply fault: ${fault}`, async ({ context }) => {
@@ -716,6 +892,12 @@ test('built production offers normal sign-in and never falls back to demo', asyn
     (await status(context, id)).calls.filter((call) => call.path === '/auth/request-code'),
   ).toHaveLength(1);
   await page.getByLabel('Digit 1', { exact: true }).fill('123456');
+  await configure(context, id, { behavior: { '/auth/verify-code': 'otpInvalid' } });
+  await page.getByRole('button', { name: 'Verify', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Check the verification code.');
+  await expect(page.getByRole('main', { name: 'Session recovery' })).toBeHidden();
+  await configure(context, id, { behavior: {} });
+  await page.getByLabel('Digit 1', { exact: true }).fill('123456');
   await page.getByRole('button', { name: 'Verify', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Edit profile', exact: true })).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')));
@@ -725,7 +907,7 @@ test('built production offers normal sign-in and never falls back to demo', asyn
   await expect(page.getByRole('button', { name: 'Edit profile', exact: true })).toBeVisible();
   expect(
     (await status(context, id)).calls.filter((call) => call.path === '/auth/verify-code'),
-  ).toHaveLength(1);
+  ).toHaveLength(2);
   expect(
     (await status(context, id)).calls.filter((call) => call.path === '/auth/refresh'),
   ).toHaveLength(0);

@@ -4,7 +4,8 @@
  * Checks the real adapter with existing FE-04 forms and StrictMode/Query composition.
  */
 import { StrictMode } from 'react';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { AuthFlow } from '../AuthFlow';
@@ -13,7 +14,14 @@ import { AppProviders, useAuthSnapshot } from '../../../app/AppProviders';
 import { createQueryClient } from '../../../app/query-client';
 import { createTransport } from '../../../api/transport';
 import { AuthRuntime } from './auth-runtime';
-import { accessFixture, mockCoordination, profileFixture, success } from './test-fixtures';
+import { ProductionApp } from '../../../app/ProductionApp';
+import {
+  accessFixture,
+  jsonResponse,
+  mockCoordination,
+  profileFixture,
+  success,
+} from './test-fixtures';
 let runtime: AuthRuntime | undefined;
 beforeEach(mockCoordination);
 afterEach(() => {
@@ -59,6 +67,93 @@ test('StrictMode effect replay shares one bootstrap; actual unmount disposes the
   expect(dispose).not.toHaveBeenCalled();
   view.unmount();
   await waitFor(() => expect(dispose).toHaveBeenCalledTimes(1));
+});
+test('production keeps the route during a self-read outage and restores without another rotation', async () => {
+  vi.stubGlobal('scrollTo', vi.fn());
+  const { runtime, fetcher } = makeRuntime();
+  await runtime.initializeFreshContext();
+  let outage = true;
+  fetcher.mockImplementation((url) =>
+    Promise.resolve(
+      typeof url === 'string' && url.endsWith('/auth/refresh')
+        ? success(accessFixture())
+        : outage
+          ? jsonResponse(
+              { success: false, code: 'AUTHENTICATION_UNAVAILABLE', message: 'Unavailable' },
+              503,
+            )
+          : typeof url === 'string' && url.endsWith('/feed')
+            ? success({ items: [] })
+            : success(profileFixture()),
+    ),
+  );
+  render(
+    <AppProviders runtime={runtime}>
+      <MemoryRouter initialEntries={['/profile']}>
+        <ProductionApp />
+      </MemoryRouter>
+    </AppProviders>,
+  );
+  expect(screen.getByRole('main', { name: 'Session recovery' })).toBeTruthy();
+  await screen.findByRole('button', { name: 'Try again' });
+  expect(screen.queryByRole('button', { name: 'Edit profile' })).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Join Unicon' })).toBeNull();
+  outage = false;
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  await screen.findByRole('button', { name: 'Edit profile' });
+  expect(screen.queryByRole('main', { name: 'Session recovery' })).toBeNull();
+  expect(
+    fetcher.mock.calls.filter(([url]) => typeof url === 'string' && url.endsWith('/auth/refresh')),
+  ).toHaveLength(1);
+});
+test('a rejected OTP keeps the existing production form available for correction', async () => {
+  vi.stubGlobal('scrollTo', vi.fn());
+  const { runtime, fetcher } = makeRuntime();
+  let invalid = true;
+  fetcher.mockImplementation((url) =>
+    Promise.resolve(
+      typeof url === 'string' && url.endsWith('/auth/request-code')
+        ? success({
+            challengeId: 'c'.repeat(43),
+            expiresAt: new Date(Date.now() + 600000).toISOString(),
+            resendAvailableAt: new Date(Date.now() + 60000).toISOString(),
+          })
+        : typeof url === 'string' && url.endsWith('/auth/verify-code')
+          ? invalid
+            ? jsonResponse({ success: false, code: 'OTP_INVALID', message: 'Invalid' }, 400)
+            : success(accessFixture())
+          : success(profileFixture()),
+    ),
+  );
+  await runtime.bootstrap();
+  render(
+    <AppProviders runtime={runtime}>
+      <MemoryRouter initialEntries={['/auth']}>
+        <ProductionApp />
+      </MemoryRouter>
+    </AppProviders>,
+  );
+  await userEvent.type(await screen.findByLabelText('Student email'), 'review@campus.example.test');
+  await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+  fireEvent.change(await screen.findByLabelText('Digit 1'), { target: { value: '012345' } });
+  await userEvent.click(screen.getByRole('button', { name: 'Verify' }));
+  await screen.findByRole('alert');
+  expect(screen.getByRole('button', { name: 'Verify' })).toBeTruthy();
+  expect(screen.queryByRole('main', { name: 'Session recovery' })).toBeNull();
+  invalid = false;
+  fireEvent.change(screen.getByLabelText('Digit 1'), { target: { value: '123456' } });
+  await userEvent.click(screen.getByRole('button', { name: 'Verify' }));
+  await screen.findByRole('button', { name: 'Edit profile' });
+  expect(
+    fetcher.mock.calls.filter(
+      ([url]) => typeof url === 'string' && url.endsWith('/auth/request-code'),
+    ),
+  ).toHaveLength(1);
+  expect(
+    fetcher.mock.calls.filter(
+      ([url]) => typeof url === 'string' && url.endsWith('/auth/verify-code'),
+    ),
+  ).toHaveLength(2);
 });
 test('existing Setup form resumes completed profile in restricted Session and elevates with {}', async () => {
   const { runtime, fetcher } = makeRuntime('onboarding');
