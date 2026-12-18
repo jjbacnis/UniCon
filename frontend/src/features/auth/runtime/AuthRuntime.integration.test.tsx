@@ -225,3 +225,45 @@ test('closing the existing form during a real operation suppresses UI continuati
   });
   expect(done).not.toHaveBeenCalled();
 });
+
+test.each(['network', 'unavailable', 'invalid'])(
+  '%s refresh fallback opens the ordinary login form without technical recovery UI',
+  async (mode) => {
+    vi.stubGlobal('scrollTo', vi.fn());
+    const { runtime, fetcher } = makeRuntime();
+    await runtime.initializeFreshContext();
+    await runtime.bootstrap();
+    render(
+      <AppProviders runtime={runtime}>
+        <MemoryRouter initialEntries={['/profile']}>
+          <ProductionApp />
+        </MemoryRouter>
+      </AppProviders>,
+    );
+    await screen.findByRole('button', { name: 'Edit profile' });
+    fetcher.mockImplementation((url) => {
+      if (typeof url === 'string' && url.endsWith('/auth/refresh')) {
+        if (mode === 'network') return Promise.reject(new TypeError('Lost response'));
+        return Promise.resolve(
+          jsonResponse(
+            {
+              success: false,
+              code: mode === 'invalid' ? 'REFRESH_TOKEN_INVALID' : 'AUTHENTICATION_UNAVAILABLE',
+              message: 'Denied',
+            },
+            mode === 'invalid' ? 401 : 503,
+          ),
+        );
+      }
+      return Promise.resolve(success(profileFixture()));
+    });
+    await act(async () => {
+      await runtime.refresh().catch(() => {});
+    });
+    await screen.findByLabelText('Student email');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('main', { name: 'Session recovery' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(screen.queryByText(/previous session could not be restored/i)).toBeNull();
+  },
+);

@@ -70,6 +70,7 @@ export class AuthRuntime {
   private selfKey: QueryKey | undefined;
   private flight: Promise<void> | undefined;
   private logoutIntent = false;
+  private logoutFence: Fence | undefined;
   private started = false;
   private closed = false;
   private suspended = false;
@@ -137,7 +138,7 @@ export class AuthRuntime {
       const sameLifecycle =
         this.memory?.fence.lineageId === record.lineageId &&
         this.memory.fence.lifecycleId === record.lifecycleId;
-      if (!sameLifecycle) {
+      if (!sameLifecycle || record.phase === 'conflict') {
         this.clear();
         this.unavailable(coordinationFailure('AUTH_STATE_CHANGED'));
       }
@@ -187,7 +188,7 @@ export class AuthRuntime {
     }
     if (record.phase === 'pending' || record.phase === 'uncertain') {
       this.clear();
-      return this.coordinator.recover();
+      return this.coordinator.recover('invalidate');
     }
     return record;
   }
@@ -206,6 +207,7 @@ export class AuthRuntime {
     this.flight = (async () => {
       try {
         this.start();
+        let conflict: Fence | undefined;
         await this.coordinator.lock(async () => {
           const record = await this.checkedRecord();
           if (record.phase === 'signedOut') {
@@ -213,18 +215,36 @@ export class AuthRuntime {
             this.publish({ status: 'guest', logout: 'localAbsent' });
             return;
           }
+          // A confirmed later explicit sign-in is a new lifecycle, not a replay of logout's Access.
+          if (
+            this.logoutIntent &&
+            this.logoutFence &&
+            record.phase === 'ready' &&
+            (record.lineageId !== this.logoutFence.lineageId ||
+              (record.lifecycleId !== this.logoutFence.lifecycleId &&
+                record.revision > this.logoutFence.revision))
+          )
+            this.logoutIntent = false;
           // Even a locally logged-out tab must reconcile a newer peer logout boundary.
           if (this.logoutIntent) throw coordinationFailure('LOGOUT_PENDING');
+          if (record.phase === 'conflict') {
+            conflict = record;
+            return;
+          }
           const mayReuse = !force || !original || !sameFence(original, record);
           let candidate = mayReuse ? this.usable(record) : undefined;
           if (!candidate && mayReuse) candidate = await this.coordinator.peer(record);
           if (candidate) this.memory = candidate;
-          else await this.credential(record, 'refresh');
+          else {
+            if (record.retryAt !== undefined && record.retryAt > Date.now())
+              throw new ApiError('http', 'RATE_LIMIT_EXCEEDED', 429, record.retryAt);
+            conflict = await this.credential(record, 'refresh');
+          }
         });
+        if (conflict) await this.conflictRecovery(conflict);
         if (this.memory && !this.logoutIntent) await this.loadSelf();
       } catch (error) {
         const failure = safeFailure(error);
-        if (failure.code === 'REFRESH_CONFLICT' && (await this.conflictRecovery())) return;
         if (failure.kind !== 'stale' && this.snapshot.status !== 'guest') {
           if (
             failure.kind === 'coordination' &&
@@ -241,24 +261,52 @@ export class AuthRuntime {
     });
     return this.flight;
   }
-  private async conflictRecovery(): Promise<boolean> {
-    // The mutation lock has been released. Never wait for another holder while owning it.
-    await new Promise<void>((resolve) => window.setTimeout(resolve, 2000));
-    return this.coordinator
-      .lock(async () => {
-        const record = this.coordinator.read();
-        if (record.phase !== 'ready' || this.logoutIntent) return false;
-        const peer = await this.coordinator.peer(record);
-        if (!peer) return false;
-        this.memory = peer;
-        return true;
-      })
-      .then(async (recovered) => {
-        if (recovered) await this.loadSelf();
-        return recovered;
-      });
+  private async conflictRecovery(conflict: Fence, scope?: 'full'): Promise<void> {
+    this.clear();
+    this.unavailable(coordinationFailure('REFRESH_CONFLICT'));
+    // Shared marker prevents bootstrap from rotating/resetting while we wait outside the lock.
+    // Clamp wall-clock anomalies; even a returning tab never starts an unbounded wait.
+    const wait = Math.max(0, Math.min(2000, (conflict.retryAt ?? 0) - Date.now()));
+    await new Promise<void>((resolve) => window.setTimeout(resolve, wait));
+    await this.coordinator.lock(async () => {
+      const current = this.coordinator.read();
+      if (this.closed || this.suspended || this.logoutIntent) throw staleFailure();
+      const sameLifecycle =
+        current.lineageId === conflict.lineageId && current.lifecycleId === conflict.lifecycleId;
+      if (current.phase === 'ready' && sameLifecycle && current.revision > conflict.revision) {
+        const peer = await this.coordinator.peer(current);
+        if (peer && (!scope || peer.access.scope === scope)) {
+          this.memory = peer;
+          return;
+        }
+        // There is no deliverable result. Never replay the consumed proof to manufacture one.
+        await this.isolate(current);
+      } else if (sameFence(current, conflict)) {
+        await this.isolate(current);
+      } else {
+        // Logout or a new explicit operation supersedes this attempt; never reset its namespace.
+        void (this.flight ?? Promise.resolve()).then(this.reconcileHint, this.reconcileHint);
+        throw staleFailure();
+      }
+      throw new ApiError('http', 'REFRESH_CONFLICT', 409);
+    });
   }
-  private async credential(record: Fence, kind: CredentialKind, json?: unknown, path?: string) {
+  private async isolate(record: Fence) {
+    await this.coordinator.finish(record, 'uncertain');
+    this.clear();
+    await this.coordinator.recover('invalidate');
+    this.publish({
+      status: 'guest',
+      logout: 'localAbsent',
+      failure: { kind: 'coordination', code: 'CREDENTIAL_OUTCOME_UNCERTAIN', retryAt: undefined },
+    });
+  }
+  private async credential(
+    record: Fence,
+    kind: CredentialKind,
+    json?: unknown,
+    path?: string,
+  ): Promise<Fence | undefined> {
     const previous = this.usable(record);
     const pending = await this.coordinator.begin(record, kind);
     this.memory = undefined;
@@ -289,7 +337,14 @@ export class AuthRuntime {
     } catch (error) {
       const failure = safeFailure(error);
       if (failure.kind === 'stale') throw failure;
-      if (failure.kind === 'http' && terminal.has(failure.code)) {
+      if (
+        (kind === 'refresh' || kind === 'complete') &&
+        failure.kind === 'http' &&
+        failure.status === 409 &&
+        failure.code === 'REFRESH_CONFLICT'
+      ) {
+        return this.coordinator.finish(pending, 'conflict');
+      } else if (failure.kind === 'http' && terminal.has(failure.code)) {
         await this.coordinator.finish(pending, 'signedOut');
         this.clear();
         this.publish({
@@ -300,21 +355,11 @@ export class AuthRuntime {
         const after = await this.coordinator.finish(
           pending,
           previous ? 'ready' : record.phase === 'signedOut' ? 'signedOut' : 'restoreAllowed',
+          failure.retryAt ?? Date.now() + 1000,
         );
         if (previous && !this.logoutIntent) this.memory = { ...previous, fence: after };
       } else {
-        await this.coordinator.finish(pending, 'uncertain');
-        this.clear();
-        await this.coordinator.recover();
-        this.publish({
-          status: 'guest',
-          logout: 'localAbsent',
-          failure: {
-            kind: 'coordination',
-            code: 'CREDENTIAL_OUTCOME_UNCERTAIN',
-            retryAt: undefined,
-          },
-        });
+        await this.isolate(pending);
       }
       throw failure;
     }
@@ -553,6 +598,7 @@ export class AuthRuntime {
   }
   async complete(input: { firstName?: string; lastName?: string | null } = {}) {
     await this.ensure(false);
+    let conflict: Fence | undefined;
     await this.coordinator
       .lock(async () => {
         const record = await this.checkedRecord(),
@@ -563,11 +609,12 @@ export class AuthRuntime {
         const body = completionSchema.parse(profile.onboardingState === 'complete' ? {} : input);
         if (profile.onboardingState === 'incomplete' && !body.firstName)
           throw new ApiError('protocol', 'FIRST_NAME_REQUIRED');
-        await this.credential(record, 'complete', body, '/users/me/complete-onboarding');
+        conflict = await this.credential(record, 'complete', body, '/users/me/complete-onboarding');
       })
-      .catch(async (error: unknown) => {
-        if (safeFailure(error).code === 'REFRESH_CONFLICT' && (await this.conflictRecovery()))
-          return;
+      .then(async () => {
+        if (conflict) await this.conflictRecovery(conflict, 'full');
+      })
+      .catch((error: unknown) => {
         if (safeFailure(error).kind !== 'stale' && this.snapshot.status !== 'guest')
           this.unavailable(error);
         throw error;
@@ -580,6 +627,7 @@ export class AuthRuntime {
   }
   async logout() {
     this.logoutIntent = true;
+    this.logoutFence = undefined;
     this.clear();
     this.publish({ status: 'temporarilyUnavailable', logout: 'uncertain' });
     try {
@@ -587,13 +635,14 @@ export class AuthRuntime {
       await this.coordinator.lock(async () => {
         const record = await this.checkedRecord();
         const pending = await this.coordinator.begin(record, 'logout');
+        this.logoutFence = pending;
         try {
           await this.transport.request('/auth/logout', emptyResponseSchema, {
             method: 'POST',
             browser: true,
             context: pending.lineageId.replaceAll('-', ''),
           });
-          await this.coordinator.finish(pending, 'signedOut');
+          this.logoutFence = await this.coordinator.finish(pending, 'signedOut');
           this.publish({ status: 'guest', logout: 'cleanupAcknowledged' });
         } catch (error) {
           await this.coordinator.finish(pending, 'uncertain');
@@ -617,6 +666,7 @@ export class AuthRuntime {
       const id = list.data.currentSessionId;
       const pending = await this.coordinator.begin(record, 'selfRevoke');
       this.logoutIntent = true;
+      this.logoutFence = pending;
       this.clear();
       try {
         await this.transport.request(`/sessions/${id}`, emptyResponseSchema, {
@@ -625,7 +675,7 @@ export class AuthRuntime {
           browser: true,
           context: pending.lineageId.replaceAll('-', ''),
         });
-        await this.coordinator.finish(pending, 'signedOut');
+        this.logoutFence = await this.coordinator.finish(pending, 'signedOut');
         this.publish({ status: 'guest', logout: 'confirmedRevoked' });
       } catch (error) {
         await this.coordinator.finish(pending, 'uncertain');

@@ -29,12 +29,14 @@ export function ProductionApp() {
         const fence = runtime.coordinator.read();
         if (fence.phase === 'signedOut') {
           setAuthBoundary(`signedOut:${fence.lineageId}:${fence.lifecycleId}`);
+          if (!['initialize', 'logout', 'selfRevoke'].includes(fence.kind))
+            void navigate('/auth', { replace: true });
         }
       } catch {
         setAuthBoundary(`blocked:${state.generation}`);
       }
     }
-  }, [runtime, state.status, state.generation]);
+  }, [runtime, state.status, state.generation, navigate]);
   const privateScope = `${state.generation}:${state.userId ?? 'guest'}`;
   // Keep AuthFlow mounted while verification/completion temporarily publishes bootstrapping.
   const complete = () => {

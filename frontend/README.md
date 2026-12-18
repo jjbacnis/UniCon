@@ -14,8 +14,28 @@ public OTP forms remain mounted across temporary restoration.
 Credential submissions carry a presentation-only operation marker so correctable
 OTP/setup errors stay in their form instead of becoming a Session recovery screen.
 
-REFRESH_CONFLICT and ambiguous refresh outcomes retain their previous behavior and
-remain a separate follow-up. No backend protocol or credential retry was added.
+R1.2.2 coordinates REFRESH_CONFLICT before destructive isolation: a shared metadata
+marker prevents refresh/recovery in other tabs during a two-second wait outside
+Web Locks. One subsequent lock acquisition (existing three-second queue bound)
+checks committed IndexedDB and an exact-stamp peer reply (250ms bound). Only a
+newer ready result in the same lineage/lifecycle is eligible; completion requires
+full scope. No winner means namespace isolation and the ordinary sign-in form.
+A later logout or explicit sign-in supersedes the waiter and is never reset.
+Deadlines are coordination hints, never authorization evidence. Browser suspension
+may defer execution until resume; the runtime does not poll or replay credentials.
+
+Known nonmutating rejections retain usable Access with its original deadline and
+share Retry-After (or a one-second coordination debounce) so tabs without Access
+cannot cause a refresh ping-pong. Read-only network/503 failures retain settled
+credentials and may retry reads. Terminal Session/account denials clear private
+state. Network/protocol failures and credential-operation 503s remain ambiguous:
+the server can commit rotation before returning 503 or losing its response. Without
+a deliverable result, isolation requires normal OTP sign-in, without technical
+recovery messages or manual confirmation. Full recovery of such stranded Sessions
+requires a separately reviewed V2 protocol; the old Session remains server-counted.
+A confirmed new peer sign-in also releases the logout initiator's local intent.
+Backend protocol and dependencies are unchanged; no blind refresh retry was added.
+Mixed old/new frontend bundles fail closed on new metadata; reload stale tabs.
 The native-focus browser regression launches owned Chromium directly through CDP
 to avoid Playwright's automatic focus/visibility emulation, using a disposable
 profile and the same loopback-only synthetic server. Linux runs need a display:

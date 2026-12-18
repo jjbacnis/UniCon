@@ -1,12 +1,15 @@
 # Unicon — Frontend Implementation Plan
 
-R1.2.1 is implemented locally for owner review: ordinary tab switches preserve
-Access/cache/sharing, peer credential reconciliation reuses committed IndexedDB
-and Web Locks, and production separates Session recovery from guest navigation.
-Native-focus/reload/expiry and logout regressions use synthetic fixtures only.
-See [scope and verification](../docs/MVP_DEMO.md#r121-frontend-tab-lifecycle-correction).
-Backend protocol, REFRESH_CONFLICT and ambiguous refresh recovery remain a separate
-next step. No commit, push, deployment or production acceptance is included.
+R1.2.1 is accepted at `211afbe`: ordinary tab switches preserve Access/cache/sharing,
+and peer reconciliation uses committed IndexedDB and Web Locks. Its native focus,
+reload, expiry and shared-Session regressions remain required.
+
+R1.2.2 is a local review candidate: bounded conflict coordination precedes isolation,
+known nonmutating rejections preserve usable Access, and new peer sign-in works in
+the logout initiator. An unavailable credential result leads to ordinary sign-in;
+full ambiguous-rotation recovery is deferred to V2. Backend protocol/dependencies
+are unchanged. See [scope and verification](../docs/MVP_DEMO.md).
+No R1.2.2 commit, push, deployment or production acceptance is included.
 
 Current authorized rapid MVP: real shared auth screen wiring, self Profile and own private text Posts/Feed are implemented as a review candidate. See [MVP demo guide](../docs/MVP_DEMO.md) for limits, setup and checks. This does not close the remaining formal P7 stages, accept Stage 2 remotely or authorize production/social access.
 

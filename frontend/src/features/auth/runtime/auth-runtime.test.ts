@@ -497,3 +497,161 @@ test('unavailable IndexedDB cannot fall back to a LocalStorage-only credential m
   expect(fetcher).not.toHaveBeenCalled();
   expect(runtime.getSelf()).toBeUndefined();
 });
+
+test('429 preserves settled Access and shares a deadline without repeated rotations', async () => {
+  const { runtime, fetcher } = await setup();
+  await runtime.bootstrap();
+  const retryAt = Date.now() + 60000;
+  fetcher.mockResolvedValueOnce(
+    jsonResponse({ success: false, code: 'RATE_LIMIT_EXCEEDED', message: 'Wait' }, 429, {
+      'Retry-After': '60',
+    }),
+  );
+  await expect(runtime.refresh()).rejects.toMatchObject({ status: 429 });
+  expect(runtime.coordinator.read()).toMatchObject({ phase: 'ready' });
+  expect(runtime.coordinator.read().retryAt).toBeGreaterThanOrEqual(retryAt - 1000);
+  const peer = new AuthRuntime(createTransport('/api', fetcher), createQueryClient());
+  runtimes.push(peer);
+  await peer.bootstrap();
+  expect(peer.getSnapshot().status).toBe('full');
+  const count = fetcher.mock.calls.length;
+  peer.dispose();
+  runtime.dispose();
+  const reload = new AuthRuntime(createTransport('/api', fetcher), createQueryClient());
+  runtimes.push(reload);
+  await expect(reload.bootstrap()).rejects.toMatchObject({ status: 429 });
+  expect(fetcher).toHaveBeenCalledTimes(count);
+  expect(reload.coordinator.read().phase).toBe('ready');
+});
+
+test.each(['refresh', 'complete'] as const)(
+  '%s conflict adopts only a newer exact peer result before recovery',
+  async (kind) => {
+    const { runtime, fetcher } = await setup(kind === 'complete' ? 'onboarding' : 'full');
+    await runtime.bootstrap();
+    fetcher.mockImplementation((url) =>
+      Promise.resolve(
+        typeof url === 'string' &&
+          url.endsWith(kind === 'complete' ? '/complete-onboarding' : '/auth/refresh')
+          ? jsonResponse({ success: false, code: 'REFRESH_CONFLICT', message: 'Conflict' }, 409)
+          : success(profileFixture()),
+      ),
+    );
+    const operation = kind === 'complete' ? runtime.complete() : runtime.refresh();
+    await vi.waitFor(() => expect(runtime.coordinator.read().phase).toBe('conflict'));
+    const conflict = runtime.coordinator.read();
+    expect(runtime.getSelf()).toBeUndefined();
+    // Model the other holder's confirmed result, not another HTTP attempt by this runtime.
+    await runtime.coordinator.lock(async () => {
+      const pending = await runtime.coordinator.begin(runtime.coordinator.read(), 'refresh');
+      const ready = await runtime.coordinator.finish(pending, 'ready');
+      vi.spyOn(runtime.coordinator, 'peer').mockImplementation((fence) => {
+        expect(fence).toEqual(ready);
+        return Promise.resolve({
+          fence: ready,
+          access: accessFixture(),
+          deadline: performance.now() + 60000,
+        });
+      });
+    });
+    await operation;
+    expect(runtime.getSnapshot().status).toBe('full');
+    expect(runtime.coordinator.read().lineageId).toBe(conflict.lineageId);
+    expect(
+      fetcher.mock.calls.filter(
+        ([url]) =>
+          typeof url === 'string' &&
+          (url.endsWith('/auth/refresh') || url.endsWith('/complete-onboarding')),
+      ),
+    ).toHaveLength(2);
+  },
+);
+
+test('conflict with no winner ends within a bounded wait and never replays on reload', async () => {
+  const { runtime, fetcher } = await setup();
+  await runtime.bootstrap();
+  const before = runtime.coordinator.read();
+  fetcher.mockResolvedValueOnce(
+    jsonResponse({ success: false, code: 'REFRESH_CONFLICT', message: 'Conflict' }, 409),
+  );
+  const started = performance.now();
+  const operation = runtime.refresh();
+  const rejected = expect(operation).rejects.toMatchObject({ code: 'REFRESH_CONFLICT' });
+  await vi.waitFor(() => expect(runtime.coordinator.read().phase).toBe('conflict'));
+  expect(runtime.coordinator.read().lineageId).toBe(before.lineageId);
+  expect(await runtime.coordinator.lock(() => runtime.coordinator.read().phase)).toBe('conflict');
+  await rejected;
+  expect(performance.now() - started).toBeLessThan(4000);
+  expect(runtime.getSnapshot().status).toBe('guest');
+  expect(runtime.coordinator.read()).toMatchObject({ phase: 'signedOut', kind: 'invalidate' });
+  const count = fetcher.mock.calls.length;
+  await runtime.bootstrap();
+  expect(fetcher).toHaveBeenCalledTimes(count);
+});
+
+test('logout supersedes a waiting conflict without resetting the newer boundary', async () => {
+  const { runtime, fetcher } = await setup();
+  await runtime.bootstrap();
+  fetcher.mockResolvedValueOnce(
+    jsonResponse({ success: false, code: 'REFRESH_CONFLICT', message: 'Conflict' }, 409),
+  );
+  const rejected = expect(runtime.refresh()).rejects.toMatchObject({ kind: 'stale' });
+  await vi.waitFor(() => expect(runtime.coordinator.read().phase).toBe('conflict'));
+  fetcher.mockResolvedValueOnce(new Response(null, { status: 204 }));
+  await runtime.logout();
+  const logout = runtime.coordinator.read();
+  await rejected;
+  expect(runtime.coordinator.read()).toEqual(logout);
+  expect(runtime.getSnapshot().status).toBe('guest');
+});
+
+test('completion conflict cannot accept a peer that still has onboarding scope', async () => {
+  const { runtime, fetcher } = await setup('onboarding');
+  await runtime.bootstrap();
+  fetcher.mockImplementation((url) =>
+    Promise.resolve(
+      typeof url === 'string' && url.endsWith('/complete-onboarding')
+        ? jsonResponse({ success: false, code: 'REFRESH_CONFLICT', message: 'Conflict' }, 409)
+        : success(profileFixture()),
+    ),
+  );
+  const rejected = expect(runtime.complete()).rejects.toMatchObject({ code: 'REFRESH_CONFLICT' });
+  await vi.waitFor(() => expect(runtime.coordinator.read().phase).toBe('conflict'));
+  await runtime.coordinator.lock(async () => {
+    const pending = await runtime.coordinator.begin(runtime.coordinator.read(), 'refresh');
+    const ready = await runtime.coordinator.finish(pending, 'ready');
+    vi.spyOn(runtime.coordinator, 'peer').mockResolvedValue({
+      fence: ready,
+      access: accessFixture('onboarding'),
+      deadline: performance.now() + 60000,
+    });
+  });
+  await rejected;
+  expect(runtime.getSnapshot().status).toBe('guest');
+  expect(runtime.coordinator.read().phase).toBe('signedOut');
+});
+
+test('a new explicit sign-in supersedes waiting conflict without losing its result', async () => {
+  const { runtime, fetcher } = await setup();
+  await runtime.bootstrap();
+  fetcher.mockResolvedValueOnce(
+    jsonResponse({ success: false, code: 'REFRESH_CONFLICT', message: 'Conflict' }, 409),
+  );
+  const rejected = expect(runtime.refresh()).rejects.toMatchObject({ kind: 'stale' });
+  await vi.waitFor(() => expect(runtime.coordinator.read().phase).toBe('conflict'));
+  fetcher.mockImplementation((url) =>
+    Promise.resolve(
+      typeof url === 'string' && url.endsWith('/auth/verify-code')
+        ? success(accessFixture())
+        : success(profileFixture()),
+    ),
+  );
+  await runtime.verify('c'.repeat(43), '012345');
+  const ready = runtime.coordinator.read();
+  await rejected;
+  await vi.waitFor(() => expect(runtime.getSnapshot().status).toBe('full'));
+  expect(runtime.coordinator.read()).toEqual(ready);
+  expect(
+    fetcher.mock.calls.filter(([url]) => typeof url === 'string' && url.endsWith('/auth/refresh')),
+  ).toHaveLength(2);
+});

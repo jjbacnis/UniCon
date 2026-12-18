@@ -18,7 +18,8 @@ export const fenceSchema = z
       .min(0)
       .max(Number.MAX_SAFE_INTEGER - 1),
     lifecycleId: uuid,
-    phase: z.enum(['restoreAllowed', 'pending', 'ready', 'uncertain', 'signedOut']),
+    phase: z.enum(['restoreAllowed', 'pending', 'ready', 'conflict', 'uncertain', 'signedOut']),
+    retryAt: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
     operationId: uuid,
     ownerId: uuid,
     kind: z.enum([
@@ -32,7 +33,8 @@ export const fenceSchema = z
     ]),
     accessId: uuid.nullable(),
   })
-  .refine((record) => (record.phase === 'ready') === (record.accessId !== null));
+  .refine((record) => (record.phase === 'ready') === (record.accessId !== null))
+  .refine((record) => record.phase !== 'conflict' || record.retryAt !== undefined);
 export type Fence = z.infer<typeof fenceSchema>;
 export type CredentialKind = 'refresh' | 'verify' | 'complete' | 'logout' | 'selfRevoke';
 const stampSchema = fenceSchema;
@@ -56,7 +58,8 @@ export const sameFence = (left: Fence, right: Fence) =>
   left.lifecycleId === right.lifecycleId &&
   left.phase === right.phase &&
   left.operationId === right.operationId &&
-  left.accessId === right.accessId;
+  left.accessId === right.accessId &&
+  left.retryAt === right.retryAt;
 
 export class BrowserCoordinator {
   readonly instanceId = typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : '';
@@ -219,11 +222,11 @@ export class BrowserCoordinator {
     this.lineage = record.lineageId;
     return record;
   }
-  async recover(): Promise<Fence> {
+  async recover(kind: 'initialize' | 'invalidate' = 'initialize'): Promise<Fence> {
     if (!this.holding) throw coordinationFailure('COORDINATION_LOCK_REQUIRED');
     try {
       const current = this.read();
-      if (current.phase !== 'pending' && current.phase !== 'uncertain')
+      if (!['pending', 'uncertain', 'conflict'].includes(current.phase))
         throw coordinationFailure('COORDINATION_RECOVERY_NOT_REQUIRED');
     } catch (error) {
       if (
@@ -241,7 +244,7 @@ export class BrowserCoordinator {
       phase: 'signedOut',
       operationId: crypto.randomUUID(),
       ownerId: this.instanceId,
-      kind: 'initialize',
+      kind,
       accessId: null,
     };
     await this.write(record);
@@ -280,12 +283,14 @@ export class BrowserCoordinator {
       accessId: null,
       lifecycleId: kind === 'refresh' ? record.lifecycleId : crypto.randomUUID(),
     };
+    delete pending.retryAt;
     await this.write(pending);
     return pending;
   }
   async finish(
     record: Fence,
-    phase: 'ready' | 'uncertain' | 'signedOut' | 'restoreAllowed',
+    phase: 'ready' | 'uncertain' | 'signedOut' | 'restoreAllowed' | 'conflict',
+    retryAt?: number,
   ): Promise<Fence> {
     this.assert(record);
     const result: Fence = {
@@ -295,6 +300,10 @@ export class BrowserCoordinator {
       lifecycleId:
         phase === 'uncertain' || phase === 'signedOut' ? crypto.randomUUID() : record.lifecycleId,
     };
+    delete result.retryAt;
+    // Coordination/backoff only: this deadline never grants Access or permission to rotate.
+    if (phase === 'conflict') result.retryAt = Date.now() + 2000;
+    else if (retryAt !== undefined) result.retryAt = retryAt;
     await this.write(result);
     return result;
   }

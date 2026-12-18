@@ -502,7 +502,14 @@ test('elevation versus queued refresh never replays old epoch credentials', asyn
   expect((await state(b)).status).toBe('full');
   expect((await status(context, id)).peak).toBe(1);
 });
-for (const mode of ['lost', 'malformed', 'unavailable', 'conflict'])
+for (const mode of [
+  'lost',
+  'socketLost',
+  'malformed',
+  'unavailable',
+  'postCommitUnavailable',
+  'conflict',
+])
   test(`ambiguous/conflict ${mode} isolates stale peers and allows sign-in without blind rotation`, async ({
     context,
   }) => {
@@ -515,12 +522,26 @@ for (const mode of ['lost', 'malformed', 'unavailable', 'conflict'])
     await configure(context, id, { behavior: { '/auth/refresh': mode } });
     expect(await invoke(a, 'refresh')).not.toBe('ok');
     const before = (await status(context, id)).calls.length;
+    // Chromium may resend an empty socket-close request internally, before fetch rejects.
+    const refreshes = (await status(context, id)).calls.filter(
+      (call) => call.path === '/auth/refresh',
+    ).length;
+    if (mode !== 'socketLost') expect(refreshes).toBe(2);
     expect(await invoke(b, 'bootstrap')).toBe('ok');
     await b.reload();
     await b.waitForFunction(() => !!window.authTest);
     expect(await invoke(b, 'bootstrap')).toBe('ok');
     expect((await state(b)).status).toBe('guest');
     expect((await status(context, id)).calls).toHaveLength(before);
+    await configure(context, id, { behavior: {} });
+    await b.evaluate(async () => window.authTest.runtime.verify('c'.repeat(43), '012345'));
+    await expect.poll(async () => (await state(a)).status).toBe('full');
+    expect(
+      (await status(context, id)).calls.filter((call) => call.path === '/auth/verify-code'),
+    ).toHaveLength(1);
+    expect(
+      (await status(context, id)).calls.filter((call) => call.path === '/auth/refresh'),
+    ).toHaveLength(refreshes);
   });
 test('lost holder after request dispatch isolates the cookie namespace before accepting a late response', async ({
   context,
@@ -716,15 +737,19 @@ test('conflict recovery releases the Web Lock during its bounded wait', async ({
   const refreshing = invoke(a, 'refresh');
   await expect
     .poll(async () => b.evaluate(() => window.authTest.runtime.coordinator.read().phase))
-    .toBe('signedOut');
+    .toBe('conflict');
   expect(
     await b.evaluate(async () =>
       window.authTest.runtime.coordinator.lock(
         () => window.authTest.runtime.coordinator.read().phase,
       ),
     ),
-  ).toBe('signedOut');
+  ).toBe('conflict');
+  expect((await status(context, id)).sequence).toBe(1);
   expect(await refreshing).toBe('REFRESH_CONFLICT');
+  await expect.poll(async () => (await state(b)).status).toBe('guest');
+  expect((await status(context, id)).sequence).toBe(1);
+  expect(await invoke(b, 'bootstrap')).toBe('ok');
 });
 test('confirmed current revoke and uncertain logout remain distinct from cleanup acknowledgement', async ({
   context,
@@ -1093,4 +1118,63 @@ test('aborted pending metadata commit cannot dispatch a second credential operat
     ),
   ).toBe('ready');
   expect((await state(page)).status).toBe('temporarilyUnavailable');
+});
+
+test('nonmutating 429 retains shared Access and prevents bootstrap rotation after reload', async ({
+  context,
+}) => {
+  const id = await fixture(context),
+    a = await open(context);
+  await invoke(a, 'initializeFreshContext');
+  await invoke(a, 'bootstrap');
+  const b = await open(context);
+  await invoke(b, 'bootstrap');
+  await configure(context, id, { behavior: { '/auth/refresh': 'rateLimited' } });
+  expect(await invoke(a, 'refresh')).toBe('RATE_LIMIT_EXCEEDED');
+  await expect.poll(async () => (await state(b)).status).toBe('full');
+  expect(await invoke(a, 'bootstrap')).toBe('ok');
+  expect(await invoke(b, 'bootstrap')).toBe('ok');
+  expect((await status(context, id)).sequence).toBe(1);
+  // With no live Access holder, reload must honor the shared server deadline.
+  await a.close();
+  await b.reload();
+  await b.waitForFunction(() => !!window.authTest);
+  expect(await invoke(b, 'bootstrap')).toBe('RATE_LIMIT_EXCEEDED');
+  expect(
+    (await status(context, id)).calls.filter((call) => call.path === '/auth/refresh'),
+  ).toHaveLength(2);
+  expect(await b.evaluate(() => window.authTest.runtime.coordinator.read().phase)).toBe('ready');
+});
+
+test('logout initiator adopts a peer new sign-in and both tabs share one new Session', async ({
+  context,
+}) => {
+  const id = await fixture(context),
+    a = await open(context);
+  await invoke(a, 'initializeFreshContext');
+  await invoke(a, 'bootstrap');
+  const b = await open(context);
+  await invoke(b, 'bootstrap');
+  const previous = await a.evaluate(
+    async () => (await window.authTest.sessions()).data.currentSessionId,
+  );
+  await invoke(a, 'logout');
+  await expect.poll(async () => (await state(b)).status).toBe('guest');
+  await b.evaluate(async () => window.authTest.runtime.verify('c'.repeat(43), '012345'));
+  await expect.poll(async () => (await state(a)).status).toBe('full');
+  const current = await a.evaluate(
+    async () => (await window.authTest.sessions()).data.currentSessionId,
+  );
+  expect(current).not.toBe(previous);
+  expect(
+    await b.evaluate(async () => (await window.authTest.sessions()).data.currentSessionId),
+  ).toBe(current);
+  await a.bringToFront();
+  await b.reload();
+  await b.waitForFunction(() => !!window.authTest);
+  expect(await invoke(b, 'bootstrap')).toBe('ok');
+  expect((await state(b)).status).toBe('full');
+  const calls = (await status(context, id)).calls;
+  expect(calls.filter((call) => call.path === '/auth/verify-code')).toHaveLength(1);
+  expect(calls.filter((call) => call.path === '/auth/refresh')).toHaveLength(1);
 });

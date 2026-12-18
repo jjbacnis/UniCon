@@ -1,5 +1,50 @@
 # Rapid functional development MVP
 
+## R1.2.2 refresh failure handling
+
+Local implementation candidate on accepted `211afbe`. Backend protocol and dependencies
+are unchanged. REFRESH_CONFLICT writes a shared conflict marker and waits at most
+two seconds outside Web Locks before one bounded lock/peer check. Tabs cannot rotate
+or destructively reset that marker during the wait. Only a newer committed ready
+fence in the same lineage/lifecycle and its correlated live Access can restore auth;
+completion also requires full scope. Without that result, isolation ends recovery
+and opens ordinary sign-in. A newer logout/sign-in boundary is preserved. Existing
+three-second lock-queue and 250ms peer bounds apply; suspended pages continue on
+resume rather than polling. The runtime never automatically replays a credential request.
+
+Failure handling distinguishes terminal Session/account denial, documented
+nonmutating rejection (including 429), read-only outages and ambiguous credential
+operations. Known nonmutating failures retain valid Access without extending its
+expiry; Retry-After (one-second coordination debounce when absent) prevents tabs
+without Access from repeatedly rotating during admission denial. Read outages keep
+settled credentials. A refresh 503 cannot safely be treated as a rollback: signing
+or delivery may fail after commit, as documented in [refresh rotation](REFRESH_ROTATION.md).
+Network/invalid-success responses have the same unavailable-result limitation.
+Isolation then asks for normal OTP sign-in, without technical messages or manual
+initialization. The server's stranded Session remains counted; recovery without a
+deliverable winner is V2 work requiring separate protocol review, not old-proof replay.
+A successful peer sign-in after shared logout now restores the initiating tab too.
+
+Regression fixtures cover pre/post-rotation 503, lost/malformed responses, 429 with
+shared backoff, bounded conflict/no winner, an exact newer winner, completion scope,
+logout/new-sign-in races and login after common logout. Both truncated responses and
+empty socket closes are covered; Chromium can resend the latter below fetch, so the
+assertion is no further runtime requests after failure, reload or new sign-in.
+Winner publication is modeled in unit tests; honest current frontend writers already serialize through Web Locks,
+so 409 does not guarantee another tab has a deliverable winner. Browser tests use
+real IndexedDB/Locks/Channel and a synthetic loopback server, never a real database
+or email. All R1.2.1 native-focus/reload/expiry and shared-Session tests remain.
+Mixed frontend bundles can reject new coordination fields and fail closed; reload
+stale tabs when reviewing a new build.
+
+Final local verification: 101/101 frontend Vitest tests and 44/44 Chromium browser
+tests pass, including every R1.2.1 regression. Frontend lint/format/typecheck,
+production/demo builds, backend build and diff whitespace checks pass. Browser
+fixtures do not prove real backend Session persistence; the shared identity and
+rotation accounting are synthetic. No R1.2.2 commit, push, deploy, live database/email
+test or remote CI run is included. Suggested commit:
+`fix(auth): bound refresh conflict recovery and preserve safe retries`.
+
 ## R1.2.1 frontend tab lifecycle correction
 
 Ordinary tab switches no longer suspend AuthRuntime: settled Access, private Query
@@ -14,8 +59,8 @@ The native Chromium regression bypasses Playwright's focus emulation and checks 
 focus/visibility, two tabs, reload, natural Access expiry, one fixture Session,
 bounded rotations and cross-tab logout. It uses only the loopback synthetic server
 and an owned temporary browser profile. CI wraps browser checks in Xvfb. Backend
-transport, REFRESH_CONFLICT and ambiguous credential outcomes are unchanged and
-remain separately scoped work. Earlier Stage 2/MVP lifecycle descriptions below
+transport is unchanged; conflict/ambiguous credential handling is superseded by
+R1.2.2 above. Earlier Stage 2/MVP lifecycle descriptions below
 record historical behavior.
 
 Local verification: 91/91 frontend Vitest checks, 40/40 browser checks, frontend

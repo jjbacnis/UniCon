@@ -219,6 +219,10 @@ const server = http.createServer(async (req, res) => {
       return failure('VALIDATION_ERROR', 400);
     const mode = state.behavior[path];
     if (mode === 'hold') await new Promise((resolve) => state.held.push(resolve));
+    if (mode === 'rateLimited') {
+      res.setHeader('Retry-After', '3');
+      return failure('RATE_LIMIT_EXCEEDED', 429);
+    }
     if (mode === 'conflict') return failure('REFRESH_CONFLICT', 409);
     if (mode === 'otpInvalid') return failure('OTP_INVALID', 400);
     if (mode === 'unavailable') return failure('AUTHENTICATION_UNAVAILABLE', 503);
@@ -249,8 +253,13 @@ const server = http.createServer(async (req, res) => {
     }
     state.sequence++;
     state.current = `synthetic-${state.sequence}-${id}-${state.identity}`;
+    if (mode === 'postCommitUnavailable') return failure('AUTHENTICATION_UNAVAILABLE', 503);
+    if (mode === 'socketLost') return res.destroy();
     if (mode === 'lost') {
-      res.destroy();
+      // Lose an already-started response; an empty socket close can be retried by Chromium itself.
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.write('{');
+      setTimeout(() => res.destroy(), 10);
       return;
     }
     if (mode === 'malformed') return send({ success: true, data: {} });

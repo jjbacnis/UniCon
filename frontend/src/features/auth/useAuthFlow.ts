@@ -28,9 +28,7 @@ export function useAuthFlow(
   const [identity, setIdentity] = useState<VerifiedIdentity | undefined>(() =>
     adapter?.currentIdentity?.(),
   );
-  const [problem, setProblem] = useState<AuthProblem | undefined>(() =>
-    adapter?.currentProblem?.(),
-  );
+  const [problem, setProblem] = useState<AuthProblem>();
   const [pending, setPending] = useState<string>();
   const [now, setNow] = useState(() => adapter?.now() ?? Date.now());
   const generation = useRef(0);
