@@ -1,0 +1,326 @@
+{
+  "version": 1,
+  "stage": "06G.2 C final-policy verification",
+  "scope": "Default policies only; two disposable targets; Fake Email; no capacity overrides or production activation",
+  "baselinePolicies": {
+    "otp": {
+      "digits": 6,
+      "lifetimeSeconds": 600,
+      "maxIncorrectAttempts": 5,
+      "resendCooldownSeconds": 60,
+      "maxResends": 3,
+      "lockCooldownSeconds": 300
+    },
+    "sessions": {
+      "accessTokenSeconds": 900,
+      "fullIdleSeconds": 2592000,
+      "onboardingSeconds": 86400,
+      "managementCooldownSeconds": 86400,
+      "activityUpdateSeconds": 300,
+      "maxActive": 20,
+      "refreshGraceSeconds": 5,
+      "graceRingCapacity": 8,
+      "signingRotationDays": 90,
+      "retiredKeyRetentionDays": 35
+    },
+    "gcra": {
+      "requestCodeEmail": {
+        "requests": 5,
+        "periodSeconds": 3600,
+        "burst": 2
+      },
+      "requestCodeIp": {
+        "requests": 30,
+        "periodSeconds": 600,
+        "burst": 10
+      },
+      "resendCodeIp": {
+        "requests": 30,
+        "periodSeconds": 600,
+        "burst": 10
+      },
+      "verifyCodeIp": {
+        "requests": 100,
+        "periodSeconds": 600,
+        "burst": 20
+      },
+      "refreshSession": {
+        "requests": 6,
+        "periodSeconds": 60,
+        "burst": 2
+      },
+      "refreshIp": {
+        "requests": 300,
+        "periodSeconds": 60,
+        "burst": 20
+      }
+    },
+    "rolling": {
+      "failedVerificationEmail": {
+        "limit": 15,
+        "windowSeconds": 3600
+      },
+      "otpSendingEmail": {
+        "limit": 10,
+        "windowSeconds": 3600
+      },
+      "securitySendingUser": {
+        "limit": 5,
+        "windowSeconds": 3600
+      }
+    },
+    "emailBudget": {
+      "hourly": 30,
+      "daily": 90,
+      "monthly": 2700,
+      "otpHourly": 24,
+      "otpDaily": 72,
+      "otpMonthly": 2160
+    },
+    "operationalRetentionDays": 30
+  },
+  "policySourceSha256": "1a0d28110fddbf969387d84d1f711ab521a4daa584415d7791e1da9a6bb7a621",
+  "results": [
+    {
+      "name": "final-refresh-paced",
+      "profile": "base",
+      "mode": "default",
+      "manifest": {
+        "version": 1,
+        "mode": "default",
+        "operation": "refresh",
+        "fixture": "distributed",
+        "keyShape": "distributed",
+        "vus": 44,
+        "seconds": 60,
+        "pacingMs": 11000,
+        "warmupSeconds": 15,
+        "spike": false,
+        "staggerStart": true
+      },
+      "manifestDigest": "28b325a7a3b1d8e020128d60d7eb4a97338b9eca937821b4e55004e09b3b5c41",
+      "sourceDigest": "94c33da491cf1b5053563c9da64a49ac09af55e8c8cfc2850400b54f00770361",
+      "head": "31de59f142790ed75e12d8e8415eafe516c9bf7b",
+      "host": {
+        "platform": "darwin",
+        "architecture": "arm64",
+        "logicalCpus": 8,
+        "memoryBytes": 25769803776,
+        "nodeVersion": "v22.19.0"
+      },
+      "status": "completed",
+      "code": null,
+      "population": {
+        "syntheticAccounts": 44,
+        "preparedSessions": 44
+      },
+      "execution": {
+        "elapsedMs": 79998.096,
+        "measurementSeconds": 64.998096,
+        "pacingMs": 11000,
+        "operations": {
+          "refresh": {
+            "admitted": {
+              "samples": 240,
+              "actualRps": 3.692415851688948,
+              "p50Ms": 48.311,
+              "p95Ms": 63.2361,
+              "p99Ms": 71.38218
+            }
+          }
+        },
+        "unexpected": 0,
+        "confirmedRefreshResponses": 300
+      },
+      "component": null,
+      "resourceSamples": 40,
+      "resources": {
+        "observedWallMs": 82132.38479099999,
+        "appCpuMs": 6141.421,
+        "peakAppRssBytes": 128237568,
+        "peakGeneratorCpuPercent": 7.6,
+        "peakGeneratorRssBytes": 68272128,
+        "peakMongoCpuPercent": 8.21,
+        "peakMongoRssBytes": 383254528,
+        "peakEventLoopP99Ms": 23.560191,
+        "peakMongoQueued": 0,
+        "poolCheckouts": 5748,
+        "poolFailures": 0,
+        "poolWaitTotalMs": 49,
+        "poolWaitMaxMs": 2
+      },
+      "mongo": {
+        "writeConflicts": 0,
+        "aborted": 0,
+        "committed": 600
+      },
+      "transactions": {
+        "logicalTransactions": 600,
+        "workAttempts": 600,
+        "workRetries": 0,
+        "commitCalls": 600,
+        "commitRetries": 0,
+        "commitErrors": 0,
+        "abortCalls": 0,
+        "completedSessions": 600,
+        "retryWaitMs": 0,
+        "byRetries": {
+          "0": {
+            "sessions": 600,
+            "totalMs": 10236.783445999934,
+            "maxMs": 68.64099999999962
+          }
+        }
+      },
+      "invariants": {
+        "checkedSessions": 44,
+        "generationIncrements": 300,
+        "activityUpdates": 0,
+        "hardLimitPreserved": true,
+        "immutableFactsPreserved": true
+      },
+      "cleanup": "confirmed"
+    },
+    {
+      "name": "default-refresh-burst",
+      "profile": "base",
+      "mode": "default",
+      "manifest": {
+        "version": 1,
+        "mode": "default",
+        "operation": "refresh",
+        "fixture": "distributed",
+        "keyShape": "distributed",
+        "vus": 200,
+        "seconds": 5,
+        "pacingMs": 11000,
+        "warmupSeconds": 0,
+        "spike": false
+      },
+      "manifestDigest": "aa527b68d10f44e3e23c9eac07249da3164d966d26267561e4476507040e0a17",
+      "sourceDigest": "94c33da491cf1b5053563c9da64a49ac09af55e8c8cfc2850400b54f00770361",
+      "head": "31de59f142790ed75e12d8e8415eafe516c9bf7b",
+      "host": {
+        "platform": "darwin",
+        "architecture": "arm64",
+        "logicalCpus": 8,
+        "memoryBytes": 25769803776,
+        "nodeVersion": "v22.19.0"
+      },
+      "status": "completed",
+      "code": null,
+      "population": {
+        "syntheticAccounts": 200,
+        "preparedSessions": 200
+      },
+      "execution": {
+        "elapsedMs": 10002.309,
+        "measurementSeconds": 10.002308999999999,
+        "pacingMs": 11000,
+        "operations": {
+          "refresh": {
+            "admitted": {
+              "samples": 25,
+              "actualRps": 2.4994228832562566,
+              "p50Ms": 343.517,
+              "p95Ms": 793.3819999999997,
+              "p99Ms": 1081.8171599999998
+            },
+            "rejected_rate": {
+              "samples": 175,
+              "actualRps": 17.495960182793795,
+              "p50Ms": 451.774,
+              "p95Ms": 654.1421,
+              "p99Ms": 875.04014
+            }
+          }
+        },
+        "unexpected": 0,
+        "confirmedRefreshResponses": 25
+      },
+      "component": null,
+      "resourceSamples": 5,
+      "resources": {
+        "observedWallMs": 11644.418708000001,
+        "appCpuMs": 1227.924,
+        "peakAppRssBytes": 149749760,
+        "peakGeneratorCpuPercent": 0.3,
+        "peakGeneratorRssBytes": 154697728,
+        "peakMongoCpuPercent": 1.61,
+        "peakMongoRssBytes": 390804275.2,
+        "peakEventLoopP99Ms": 24.756223,
+        "peakMongoQueued": 0,
+        "poolCheckouts": 3338,
+        "poolFailures": 0,
+        "poolWaitTotalMs": 3903,
+        "poolWaitMaxMs": 30
+      },
+      "mongo": {
+        "writeConflicts": 583,
+        "aborted": 758,
+        "committed": 50
+      },
+      "transactions": {
+        "logicalTransactions": 225,
+        "workAttempts": 808,
+        "workRetries": 583,
+        "commitCalls": 50,
+        "commitRetries": 0,
+        "commitErrors": 0,
+        "abortCalls": 758,
+        "completedSessions": 225,
+        "retryWaitMs": 29174.247874000015,
+        "byRetries": {
+          "0": {
+            "sessions": 80,
+            "totalMs": 1429.4564170000024,
+            "maxMs": 100.57604199999992
+          },
+          "1": {
+            "sessions": 12,
+            "totalMs": 502.7342899999999,
+            "maxMs": 109.27554200000009
+          },
+          "2": {
+            "sessions": 16,
+            "totalMs": 1084.5798330000005,
+            "maxMs": 100.25674999999978
+          },
+          "3": {
+            "sessions": 17,
+            "totalMs": 2078.6580400000003,
+            "maxMs": 203.92987500000004
+          },
+          "4": {
+            "sessions": 32,
+            "totalMs": 7344.146832999999,
+            "maxMs": 328.972125
+          },
+          "5": {
+            "sessions": 49,
+            "totalMs": 20729.255333999994,
+            "maxMs": 532.484083
+          },
+          "6": {
+            "sessions": 18,
+            "totalMs": 11659.820918000001,
+            "maxMs": 1050.6398330000002
+          },
+          "7": {
+            "sessions": 1,
+            "totalMs": 453.6691249999999,
+            "maxMs": 453.6691249999999
+          }
+        }
+      },
+      "invariants": {
+        "checkedSessions": 200,
+        "generationIncrements": 25,
+        "activityUpdates": 0,
+        "hardLimitPreserved": true,
+        "immutableFactsPreserved": true
+      },
+      "cleanup": "confirmed"
+    }
+  ]
+}

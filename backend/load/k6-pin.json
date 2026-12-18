@@ -1,0 +1,7 @@
+{
+  "version": "2.4.0",
+  "platform": "darwin-arm64",
+  "archive": "k6-v2.4.0-macos-arm64.zip",
+  "archiveSha256": "5715745adf4e5ebc92965b26b7785e54e685a370466448cb587b383330a24f20",
+  "binarySha256": "4ba3769157ac5ef1fdb303fd9e11010458eb742da53d5a4d3d70e0ee709306ee"
+}

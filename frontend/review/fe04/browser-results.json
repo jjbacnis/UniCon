@@ -1,0 +1,78 @@
+{
+  "source": "built dist-demo and dist over HTTP",
+  "results": [
+    {
+      "width": 1440,
+      "mode": "page",
+      "screens": ["welcome", "verification", "setup"],
+      "keyboard": true,
+      "avatarLifetime": true,
+      "routeAndHistory": true,
+      "noNetworkOrCredentials": true
+    },
+    {
+      "width": 1440,
+      "mode": "modal",
+      "screens": ["welcome", "verification", "setup"],
+      "keyboard": true,
+      "avatarLifetime": true,
+      "routeAndHistory": true,
+      "noNetworkOrCredentials": true
+    },
+    {
+      "width": 768,
+      "mode": "page",
+      "screens": ["welcome", "verification", "setup"],
+      "keyboard": true,
+      "avatarLifetime": true,
+      "routeAndHistory": true,
+      "noNetworkOrCredentials": true
+    },
+    {
+      "width": 768,
+      "mode": "modal",
+      "screens": ["welcome", "verification", "setup"],
+      "keyboard": true,
+      "avatarLifetime": true,
+      "routeAndHistory": true,
+      "noNetworkOrCredentials": true
+    },
+    {
+      "width": 375,
+      "mode": "page",
+      "screens": ["welcome", "verification", "setup"],
+      "keyboard": true,
+      "avatarLifetime": true,
+      "routeAndHistory": true,
+      "noNetworkOrCredentials": true
+    },
+    {
+      "width": 375,
+      "mode": "modal",
+      "screens": ["welcome", "verification", "setup"],
+      "keyboard": true,
+      "avatarLifetime": true,
+      "routeAndHistory": true,
+      "noNetworkOrCredentials": true
+    },
+    {
+      "eventPathAndQuery": true,
+      "underlyingRouterState": true,
+      "returningStudent": true
+    },
+    {
+      "closeDuringPendingRequest": true
+    },
+    {
+      "timers": true,
+      "resend": true,
+      "lock": true,
+      "expiry": true
+    },
+    {
+      "productionUnavailable": true,
+      "guestNavigation": true,
+      "bundleIsolation": true
+    }
+  ]
+}

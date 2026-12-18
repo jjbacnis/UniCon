@@ -1,0 +1,97 @@
+{
+  "browser": "148.0.7778.96",
+  "productionGuestOnly": true,
+  "productionSkipLink": true,
+  "results": [
+    {
+      "width": 1440,
+      "scenario": "guest",
+      "builtDemo": true,
+      "passed": true,
+      "historyNavigation": true,
+      "focusManagement": true,
+      "textResize200": true,
+      "skipLinkPreservesRoute": true
+    },
+    {
+      "width": 1440,
+      "scenario": "student",
+      "builtDemo": true,
+      "passed": true,
+      "historyNavigation": true,
+      "focusManagement": true,
+      "textResize200": true,
+      "skipLinkPreservesRoute": true
+    },
+    {
+      "width": 1440,
+      "scenario": "messages",
+      "builtDemo": true,
+      "passed": true,
+      "historyNavigation": true,
+      "focusManagement": true,
+      "textResize200": true,
+      "skipLinkPreservesRoute": true
+    },
+    {
+      "width": 768,
+      "scenario": "guest",
+      "builtDemo": true,
+      "passed": true,
+      "historyNavigation": true,
+      "focusManagement": true,
+      "textResize200": true,
+      "skipLinkPreservesRoute": true
+    },
+    {
+      "width": 768,
+      "scenario": "student",
+      "builtDemo": true,
+      "passed": true,
+      "historyNavigation": true,
+      "focusManagement": true,
+      "textResize200": true,
+      "skipLinkPreservesRoute": true
+    },
+    {
+      "width": 768,
+      "scenario": "messages",
+      "builtDemo": true,
+      "passed": true,
+      "historyNavigation": true,
+      "focusManagement": true,
+      "textResize200": true,
+      "skipLinkPreservesRoute": true
+    },
+    {
+      "width": 375,
+      "scenario": "guest",
+      "builtDemo": true,
+      "passed": true,
+      "historyNavigation": true,
+      "focusManagement": true,
+      "textResize200": true,
+      "skipLinkPreservesRoute": true
+    },
+    {
+      "width": 375,
+      "scenario": "student",
+      "builtDemo": true,
+      "passed": true,
+      "historyNavigation": true,
+      "focusManagement": true,
+      "textResize200": true,
+      "skipLinkPreservesRoute": true
+    },
+    {
+      "width": 375,
+      "scenario": "messages",
+      "builtDemo": true,
+      "passed": true,
+      "historyNavigation": true,
+      "focusManagement": true,
+      "textResize200": true,
+      "skipLinkPreservesRoute": true
+    }
+  ]
+}

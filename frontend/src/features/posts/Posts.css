@@ -1,0 +1,203 @@
+/* Application: UniCon | Developer: 301468504 - Vadim Iskakov
+   Shared post/Event composer and private Event preview based on the owner's Feed references. */
+.unicon-post-composer,
+.unicon-mvp .unicon-post-composer {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 48px;
+  align-items: start;
+  gap: 16px;
+  padding: 24px 0;
+  min-width: 0;
+  --button-height: 48px;
+}
+.unicon-post-composer__body {
+  min-width: 0;
+}
+.unicon-post-composer__content {
+  display: block;
+}
+.unicon-post-composer textarea,
+.unicon-mvp .unicon-post-composer textarea {
+  width: 100%;
+  display: block;
+  border: 0;
+  border-radius: 0;
+  padding: 8px 0;
+  min-height: 80px;
+  resize: vertical;
+  background: var(--color-background);
+  color: var(--color-text);
+  font-size: 1.125rem;
+}
+.unicon-post-composer textarea::placeholder {
+  color: var(--color-text-secondary);
+  opacity: 1;
+}
+.unicon-post-composer__send.unicon-button {
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border-radius: 50%;
+}
+.unicon-post-composer__tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--color-primary);
+  margin-top: 8px;
+}
+.unicon-post-composer__tools small {
+  margin-left: auto;
+  color: var(--color-text-secondary);
+}
+.unicon-post-composer__event {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 8px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--color-text);
+}
+.unicon-post-composer__event[aria-pressed='true'] {
+  color: var(--color-primary);
+  background: rgba(21, 65, 138, 0.08);
+}
+.unicon-event-fields {
+  display: grid;
+  gap: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+  padding: 20px;
+  margin-top: 16px;
+  min-width: 0;
+}
+.unicon-event-fields legend {
+  float: none;
+  width: auto;
+  padding: 0 8px;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.unicon-event-fields__row,
+.unicon-event-fields__duration {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.unicon-event-fields__duration {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.unicon-event-fields .unicon-field {
+  min-width: 0;
+  gap: 4px;
+}
+.unicon-event-fields .unicon-input {
+  --input-height: 44px;
+  padding: 8px 0;
+  font-size: 1rem;
+  min-width: 0;
+  width: 100%;
+}
+.unicon-event-fields__hint,
+.unicon-mvp .unicon-event-fields__hint {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+.unicon-event-fields__check {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  min-height: 44px;
+  font-weight: 600;
+}
+.unicon-event-fields__check input {
+  accent-color: var(--color-primary);
+  width: 20px;
+  height: 20px;
+}
+.unicon-event-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.unicon-event-tags span {
+  background: rgba(21, 65, 138, 0.1);
+  color: var(--color-primary);
+  border-radius: 20px;
+  padding: 4px 12px;
+  font-size: 0.875rem;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.unicon-post-error {
+  margin-top: 12px;
+  color: var(--color-error);
+}
+.unicon-event-card {
+  background: rgba(21, 65, 138, 0.06);
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  padding: 20px;
+  margin-top: 16px;
+  overflow-wrap: anywhere;
+}
+.unicon-event-card h3 {
+  margin: 0 0 12px;
+  font-size: 1.25rem;
+}
+.unicon-event-card dl {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 16px;
+}
+.unicon-event-card dl > div {
+  display: flex;
+  gap: 12px;
+}
+.unicon-event-card dt {
+  flex: 0 0 20px;
+}
+.unicon-event-card dd {
+  margin: 0;
+  min-width: 0;
+}
+.unicon-event-card time,
+.unicon-profile-wall .unicon-event-card time {
+  font-size: 1rem;
+  color: var(--color-text);
+}
+@media (max-width: 575.98px) {
+  .unicon-post-composer,
+  .unicon-mvp .unicon-post-composer {
+    grid-template-columns: 32px minmax(0, 1fr) 44px;
+    gap: 8px;
+  }
+  .unicon-post-composer > .unicon-avatar {
+    width: 32px;
+    height: 32px;
+  }
+  .unicon-post-composer__send.unicon-button {
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+  }
+  .unicon-event-fields {
+    padding: 12px;
+    margin-left: -40px;
+    margin-right: -52px;
+  }
+  .unicon-event-fields__row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .unicon-event-fields__duration .unicon-input {
+    min-width: 0;
+  }
+}

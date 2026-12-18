@@ -1,0 +1,139 @@
+/**
+ * Application: UniCon
+ * Developer: 301468504 - Vadim Iskakov
+ * Provides full, compact and mobile navigation with visible active and keyboard states.
+ */
+
+.unicon-nav-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 48px;
+  padding: var(--space-3);
+  color: var(--color-text);
+  text-decoration: none;
+  border-radius: var(--radius-input);
+  font-weight: var(--font-weight-medium);
+  overflow-wrap: anywhere;
+}
+.unicon-nav-link--active {
+  color: var(--color-primary);
+  font-weight: var(--font-weight-bold);
+}
+.unicon-nav-icon {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  stroke-width: var(--icon-stroke);
+}
+.unicon-sidebar {
+  position: sticky;
+  top: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - var(--space-12));
+  min-height: 320px;
+  gap: var(--space-8);
+  padding: var(--space-6) var(--space-3);
+  overflow-y: auto;
+}
+.unicon-sidebar__brand {
+  align-self: flex-start;
+  padding: var(--space-3);
+}
+.unicon-sidebar__primary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-block: auto;
+}
+.unicon-sidebar__secondary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.unicon-sidebar__icon {
+  display: none;
+}
+.unicon-mobile-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+.unicon-mobile-bottom {
+  position: fixed;
+  bottom: 0;
+  inset-inline: 0;
+  z-index: 10;
+  display: flex;
+  justify-content: space-around;
+  align-items: stretch;
+  background: var(--color-background);
+  border-top: 1px solid var(--color-border);
+  padding: var(--space-2) var(--space-2) calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
+}
+.unicon-nav-link--compact {
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-1);
+  font-size: 0.75rem;
+  text-align: center;
+  min-width: 0;
+}
+.unicon-mobile-menu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.unicon-sidebar--compact .unicon-sidebar__logo {
+  display: none;
+}
+.unicon-sidebar--compact .unicon-sidebar__icon {
+  display: block;
+}
+.unicon-sidebar--compact .unicon-nav-link {
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: var(--font-size-small);
+  text-align: center;
+}
+@media (min-width: 768px) and (max-width: 1199.98px) {
+  .unicon-sidebar__logo {
+    display: none;
+  }
+  .unicon-sidebar__icon {
+    display: block;
+  }
+  .unicon-sidebar__brand {
+    align-self: center;
+  }
+  .unicon-sidebar .unicon-nav-link {
+    flex-direction: column;
+    text-align: center;
+    font-size: var(--font-size-small);
+  }
+}
+
+/* Compact rails retain an accessible text name without squeezing words into narrow columns. */
+.unicon-sidebar--compact .unicon-nav-link span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (min-width: 768px) and (max-width: 1199.98px) {
+  .unicon-sidebar .unicon-nav-link span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

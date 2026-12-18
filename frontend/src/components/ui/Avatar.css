@@ -1,0 +1,25 @@
+/**
+ * Application: UniCon
+ * Developer: 301468504 - Vadim Iskakov
+ * Defines provisional reference-derived circular avatar sizes.
+ */
+
+.unicon-avatar {
+  display: inline-block;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--color-background);
+  flex-shrink: 0;
+}
+.unicon-avatar--small {
+  width: var(--avatar-small);
+  height: var(--avatar-small);
+}
+.unicon-avatar--medium {
+  width: var(--avatar-medium);
+  height: var(--avatar-medium);
+}
+.unicon-avatar--large {
+  width: var(--avatar-large);
+  height: var(--avatar-large);
+}

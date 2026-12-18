@@ -1,0 +1,354 @@
+/* Application: UniCon | Developer: 301468504 - Vadim Iskakov
+   Shared authentication frames; owner-reviewed typography and control dimensions. */
+:root {
+  --auth-page-width: 1440px;
+  --auth-page-inset: 60px;
+  --auth-footer-bottom-inset: 25px;
+  --auth-form-width: 660px;
+  --auth-heading-size: 3rem;
+  --auth-modal-width: 600px;
+  --auth-field-label-size: 1rem;
+  --auth-input-size: 1.3125rem;
+  --auth-button-size: 1.3125rem;
+  --auth-secondary-action-size: 1.125rem;
+  --auth-guest-color: rgba(21, 65, 138, 0.75);
+  --auth-footer-font-size: 0.875rem;
+}
+.unicon-auth-page {
+  min-height: 100dvh;
+  max-width: var(--auth-page-width);
+  margin: auto;
+  padding: var(--auth-page-inset) var(--auth-page-inset) 0;
+  display: flex;
+  flex-direction: column;
+}
+.unicon-auth-layout {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 1.2fr;
+  grid-template-rows: auto 1fr;
+  column-gap: var(--space-16);
+  align-items: center;
+}
+.unicon-auth-brand {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: start;
+}
+.unicon-auth-brand img {
+  width: 240px;
+  max-width: 55vw;
+}
+.unicon-auth-illustration {
+  grid-column: 1;
+  grid-row: 2;
+  width: 100%;
+  max-height: max(100px, calc(100dvh - 240px));
+  object-fit: contain;
+}
+.unicon-auth-panel {
+  grid-column: 2;
+  grid-row: 2;
+  width: 100%;
+  min-width: 0;
+}
+.unicon-auth-flow {
+  width: 100%;
+  --auth-form-width: 560px;
+  --button-height: 52px;
+  --button-radius: 20px;
+  --input-height: 48px;
+  --font-size-label: var(--auth-field-label-size);
+  --font-size-button: var(--auth-button-size);
+  max-width: 600px;
+}
+.unicon-auth-flow[data-step='verification'],
+.unicon-auth-flow[data-step='setup'] {
+  max-width: var(--auth-form-width);
+}
+.unicon-auth-flow__header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+}
+.unicon-auth-flow h1 {
+  margin: 0;
+  font-size: var(--auth-heading-size);
+  font-weight: 700;
+  line-height: 1.2;
+}
+.unicon-auth-flow h1 span,
+.unicon-auth-subtitle span,
+.unicon-auth-subtitle strong {
+  color: var(--color-primary);
+}
+.unicon-auth-page .unicon-auth-flow[data-step='email'] h1 span {
+  display: block;
+}
+.unicon-auth-subtitle {
+  margin: 0;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.unicon-auth-flow[data-step='verification'] .unicon-auth-subtitle {
+  font-size: 1.3125rem;
+}
+.unicon-auth-flow[data-step='verification'] h1,
+.unicon-auth-flow[data-step='setup'] h1 {
+  text-align: center;
+}
+.unicon-auth-form,
+.unicon-auth-fields,
+.unicon-auth-controls,
+.unicon-auth-names {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.unicon-auth-form {
+  width: 100%;
+  max-width: var(--auth-form-width);
+}
+.unicon-auth-controls {
+  gap: var(--space-3);
+}
+.unicon-auth-form .unicon-button--primary {
+  width: 100%;
+}
+.unicon-auth-flow .unicon-button--primary {
+  padding: var(--space-2) var(--space-6);
+  line-height: var(--line-height-heading);
+}
+.unicon-auth-flow .unicon-field {
+  gap: var(--space-1);
+}
+.unicon-auth-flow .unicon-input,
+.unicon-auth-flow .unicon-input::placeholder {
+  font-size: var(--auth-input-size);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-heading);
+}
+.unicon-auth-flow .unicon-input {
+  padding: var(--space-2) var(--space-3);
+}
+.unicon-auth-flow .unicon-input::placeholder {
+  color: var(--color-text-secondary);
+  opacity: 1;
+}
+.unicon-auth-guest {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: var(--space-2);
+  color: var(--auth-guest-color);
+  text-align: center;
+  font-size: var(--auth-secondary-action-size);
+  font-weight: var(--font-weight-medium);
+}
+.unicon-auth-page footer {
+  padding-bottom: var(--auth-footer-bottom-inset);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-6);
+  font-size: var(--auth-footer-font-size);
+  font-weight: var(--font-weight-bold);
+}
+.unicon-otp {
+  padding: 0;
+  border: 0;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 52px));
+  justify-content: center;
+  gap: 14px;
+  margin: 0;
+  min-width: 0;
+}
+.unicon-otp input {
+  width: 100%;
+  min-width: 0;
+  height: 60px;
+  border: 2px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-background);
+  color: var(--color-text);
+  text-align: center;
+  font: inherit;
+  font-size: var(--auth-input-size);
+  font-weight: var(--font-weight-semibold);
+}
+.unicon-otp input[aria-invalid='true'] {
+  border-color: var(--color-error);
+}
+/* Match underline-field focus using the existing border, including keyboard focus. */
+.unicon-otp input:focus {
+  border-color: var(--color-primary);
+  outline: none;
+}
+.unicon-auth-actions {
+  --font-size-button: var(--auth-secondary-action-size);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.unicon-auth-actions .unicon-button {
+  font-weight: var(--font-weight-medium);
+}
+.unicon-auth-photo {
+  text-align: center;
+  position: relative;
+}
+.unicon-auth-photo .unicon-avatar {
+  width: 128px;
+  height: 128px;
+}
+.unicon-auth-photo__label {
+  display: block;
+  color: var(--color-primary);
+  padding: var(--space-2);
+}
+.unicon-auth-photo input[type='file'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.unicon-auth-photo:focus-within {
+  outline: var(--focus-width) solid var(--color-primary);
+  outline-offset: var(--focus-offset);
+}
+.unicon-auth-identity,
+.unicon-auth-note {
+  margin: 0;
+  text-align: center;
+  font-size: var(--font-size-small);
+  overflow-wrap: anywhere;
+}
+.unicon-auth-note {
+  color: var(--color-primary);
+}
+.unicon-auth-modal .unicon-dialog {
+  width: min(var(--auth-modal-width), calc(100% - var(--space-8)));
+  padding: var(--space-6);
+  position: fixed;
+}
+.unicon-auth-modal .unicon-dialog__header {
+  justify-content: flex-end;
+  margin: 0;
+}
+.unicon-auth-modal .unicon-dialog__header h2,
+.unicon-auth-flow--modal[data-step='setup'] h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.unicon-auth-mark {
+  width: 100px;
+  height: 100px;
+  display: block;
+  margin: 0 auto var(--space-6);
+}
+.unicon-auth-flow--modal h1 {
+  text-align: center;
+  font-size: 2rem;
+}
+@media (min-width: 992px) {
+  .unicon-auth-panel {
+    display: grid;
+    min-height: var(--auth-icon-height, 0px);
+  }
+  /* Both outer rows grow equally: fields stay centered, header/actions sit nearby.
+     Subgrid keeps a real form element around its fields and submit controls. */
+  .unicon-auth-panel .unicon-auth-flow {
+    display: grid;
+    grid-template-rows: minmax(min-content, 1fr) auto minmax(min-content, 1fr);
+    row-gap: var(--space-8);
+  }
+  .unicon-auth-panel .unicon-auth-flow__header {
+    grid-row: 1;
+    align-self: end;
+    margin: 0;
+  }
+  .unicon-auth-panel .unicon-auth-form {
+    grid-row: 2 / span 2;
+    display: grid;
+    grid-template-rows: subgrid;
+    row-gap: inherit;
+  }
+  .unicon-auth-panel .unicon-auth-fields {
+    grid-row: 1;
+    align-self: center;
+  }
+  .unicon-auth-panel .unicon-auth-controls {
+    grid-row: 2;
+    align-self: start;
+  }
+  /* Keep onboarding above the centered sign-in forms, with one vertical content column. */
+  .unicon-auth-panel[data-step='setup'] {
+    grid-row: 1 / span 2;
+    align-self: start;
+    min-height: 0;
+  }
+  .unicon-auth-panel[data-step='setup'] .unicon-auth-flow,
+  .unicon-auth-panel .unicon-auth-form--profile {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+  }
+  .unicon-auth-panel[data-step='setup'] .unicon-auth-flow__header,
+  .unicon-auth-panel .unicon-auth-form--profile .unicon-auth-fields,
+  .unicon-auth-panel .unicon-auth-form--profile .unicon-auth-controls {
+    align-self: stretch;
+  }
+}
+@media (max-width: 991.98px) {
+  .unicon-auth-page {
+    padding: var(--space-6) var(--space-6) 0;
+  }
+  .unicon-auth-layout {
+    column-gap: var(--space-8);
+    grid-template-columns: minmax(0, 1fr) 1.5fr;
+  }
+  .unicon-auth-flow h1 {
+    font-size: 2rem;
+  }
+}
+@media (max-width: 575.98px) {
+  .unicon-auth-layout {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+    padding-bottom: var(--space-8);
+  }
+  .unicon-auth-brand {
+    width: 100%;
+  }
+  .unicon-auth-illustration {
+    width: 100px;
+  }
+  .unicon-auth-flow h1 {
+    font-size: 1.75rem;
+  }
+  .unicon-otp {
+    grid-template-columns: repeat(6, minmax(0, 48px));
+    gap: var(--space-2);
+  }
+  .unicon-otp input {
+    height: 52px;
+  }
+  .unicon-auth-modal .unicon-dialog {
+    width: calc(100% - var(--space-4));
+    padding: var(--space-4);
+    max-height: calc(100dvh - var(--space-4));
+  }
+  .unicon-auth-page footer {
+    gap: var(--space-4);
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "browser": "148.0.7778.96",
+  "results": [
+    {
+      "width": 1440,
+      "passed": true,
+      "primary": {
+        "height": 60,
+        "radius": "24px",
+        "background": "rgb(21, 65, 138)"
+      },
+      "localFontsOnly": true,
+      "nativeDialogFocus": true,
+      "textResize200": true
+    },
+    {
+      "width": 768,
+      "passed": true,
+      "primary": {
+        "height": 60,
+        "radius": "24px",
+        "background": "rgb(21, 65, 138)"
+      },
+      "localFontsOnly": true,
+      "nativeDialogFocus": true,
+      "textResize200": true
+    },
+    {
+      "width": 375,
+      "passed": true,
+      "primary": {
+        "height": 60,
+        "radius": "24px",
+        "background": "rgb(21, 65, 138)"
+      },
+      "localFontsOnly": true,
+      "nativeDialogFocus": true,
+      "textResize200": true
+    }
+  ]
+}

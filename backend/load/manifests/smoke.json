@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "mode": "default",
+  "operation": "smoke",
+  "fixture": "distributed",
+  "keyShape": "distributed",
+  "vus": 2,
+  "seconds": 5,
+  "pacingMs": 1000,
+  "warmupSeconds": 0,
+  "spike": false
+}
