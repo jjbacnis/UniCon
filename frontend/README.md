@@ -200,3 +200,17 @@ Demo navigation, identity and authentication controls are in the collapsed drawe
 Auth pages share height-responsive desktop spacing and illustration sizing. Desktop Setup places photo/name fields alongside each other; mobile/modal Setup remains one column. Standard desktop Welcome/OTP/Setup target a single screen from 1366×768, retaining the approved title/logo/button sizes. Enlarged text, error content and small viewports use normal accessible page scrolling.
 
 Welcome and OTP share the compact sign-in presentation (560px form, 52px primary action, 21px action text). Their desktop frame follows the illustration height; fields stay at its center, with header and controls grouped 32px above/below. Secondary OTP actions are stacked. Onboarding may use the taller area up to the logo; mobile/modal use natural document/dialog flow. The browser review accepts an optional output directory to preserve historical evidence: `node test/auth-browser-review.js /absolute/path/to/playwright/index.mjs /tmp/unicon-auth-review/`.
+
+## R1.1B browser authentication recovery
+
+Browser auth uses a shared version-2 coordination record and `X-UniCon-Context`
+(its lineage UUID without hyphens). Refresh cookies are scoped to this context.
+Tabs/reload retain the context and rotate the same server Session; only missing,
+incompatible, orphaned or uncertain metadata selects a fresh namespace for sign-in.
+No uncertain credential operation is replayed. Delayed responses retain their old
+cookie names. Inaccessible Sessions still count toward the existing server limit.
+The server clears up to 32 obsolete cookie names observed at request dispatch per
+successful cookie response, with a 16 KiB incoming-cookie bound. Headerless callers
+retain the previous transport; the new browser never reads its legacy cookie.
+A protocol upgrade may require one new sign-in. Unsupported coordination/storage
+still fails closed and reports an error through the sign-in form.

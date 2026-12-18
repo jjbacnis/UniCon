@@ -40,10 +40,12 @@ test('production auth fails closed without coordination APIs and retains a worki
   render(<App />);
   expect(screen.queryByRole('complementary', { name: 'Discovery' })).toBeNull();
   expect(document.querySelector('.unicon-shell')).toBeNull();
+  expect(screen.queryByLabelText('Authentication status')).toBeNull();
+  await user.type(screen.getByLabelText('Student email'), 'review@campus.example.test');
+  await user.click(screen.getByRole('button', { name: 'Continue' }));
   expect(
-    await screen.findByText('Authentication is not available yet. Please continue as a guest.'),
+    await screen.findByText('Authentication is temporarily unavailable. Please try again.'),
   ).toBeTruthy();
-  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Continue' }).disabled).toBe(true);
   await user.click(screen.getByRole('link', { name: 'Continue as a guest' }));
   expect(window.location.pathname).toBe('/feed');
   expect(screen.getByRole('heading', { name: 'Home', level: 1 })).toBeTruthy();

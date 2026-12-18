@@ -62,7 +62,7 @@ test('preflight is handled before auth/parsing and does not execute mutations', 
   assert.equal(result.headers['access-control-allow-origin'], origin);
   assert.equal(
     result.headers['access-control-allow-headers'],
-    'Content-Type,Authorization,X-UniCon-Client',
+    'Content-Type,Authorization,X-UniCon-Client,X-UniCon-Context',
   );
   for (const changes of [
     { origin: 'null' },

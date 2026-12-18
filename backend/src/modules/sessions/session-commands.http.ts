@@ -9,7 +9,7 @@ import type { AuthenticationSettings } from '../../config/authentication';
 import { asRequestError } from '../../shared/errors';
 import { readValidatedRequest, validateRequest } from '../../middleware/validate-request';
 import { isBrowserAuthenticationContext } from '../../middleware/browser-security';
-import { createRefreshCookie } from '../auth/auth.cookies';
+import { requestRefreshCookie } from '../auth/auth.cookies';
 import { requireAbsentBody, readLogoutCredential } from '../auth/auth.logout.http';
 import { readSessionBearer } from './sessions.http-authorization';
 import { sessionTargetIdSchema, type createSessionCommands } from './session-commands.service';
@@ -30,10 +30,7 @@ export function createSessionCommandsRouter(options: {
   browser: AuthenticationSettings['browser'];
 }) {
   const router = express.Router();
-  const cookie = createRefreshCookie({
-    NODE_ENV: options.environment,
-    apiOrigin: options.browser.apiOrigin,
-  });
+
   router.use((_req, res, next) => {
     res.setHeader('Cache-Control', 'private, no-store');
     next();
@@ -44,6 +41,13 @@ export function createSessionCommandsRouter(options: {
     validateRequest(revokeSessionRequestSchema),
     async (req, res, next) => {
       try {
+        const cookie = requestRefreshCookie(
+          {
+            NODE_ENV: options.environment,
+            apiOrigin: options.browser.apiOrigin,
+          },
+          req,
+        );
         const { params } = readValidatedRequest<z.output<typeof revokeSessionRequestSchema>>(
           res.locals,
         );

@@ -72,7 +72,6 @@ export class AuthRuntime {
   private started = false;
   private closed = false;
   private suspended = false;
-  private settledUncertain: string | undefined;
   readonly coordinator: BrowserCoordinator;
   constructor(
     private readonly transport: Transport,
@@ -162,12 +161,23 @@ export class AuthRuntime {
     await this.coordinator.lock(() => this.coordinator.initializeIsolatedContext());
   }
   private checkedRecord(): Fence {
-    const record = this.coordinator.read();
-    if (record.phase === 'pending') {
-      this.coordinator.finish(record, 'uncertain');
-      throw coordinationFailure('ORPHANED_CREDENTIAL_OPERATION');
+    let record: Fence;
+    try {
+      record = this.coordinator.read();
+    } catch (error) {
+      if (
+        !['COORDINATION_RECORD_MISSING', 'COORDINATION_RECORD_INVALID'].includes(
+          safeFailure(error).code,
+        )
+      )
+        throw error;
+      this.clear();
+      return this.coordinator.recover();
     }
-    if (record.phase === 'uncertain') throw coordinationFailure('CREDENTIAL_OUTCOME_UNCERTAIN');
+    if (record.phase === 'pending' || record.phase === 'uncertain') {
+      this.clear();
+      return this.coordinator.recover();
+    }
     return record;
   }
   private usable(record: Fence) {
@@ -252,6 +262,7 @@ export class AuthRuntime {
         {
           method: 'POST',
           browser: true,
+          context: pending.lineageId.replaceAll('-', ''),
           ...(json === undefined ? {} : { json }),
           ...(kind === 'complete' && previous ? { bearer: previous.access.accessToken } : {}),
         },
@@ -281,8 +292,17 @@ export class AuthRuntime {
         if (previous && !this.logoutIntent) this.memory = { ...previous, fence: after };
       } else {
         this.coordinator.finish(pending, 'uncertain');
-        this.settledUncertain = pending.operationId;
         this.clear();
+        this.coordinator.recover();
+        this.publish({
+          status: 'guest',
+          logout: 'localAbsent',
+          failure: {
+            kind: 'coordination',
+            code: 'CREDENTIAL_OUTCOME_UNCERTAIN',
+            retryAt: undefined,
+          },
+        });
       }
       throw failure;
     }
@@ -473,6 +493,8 @@ export class AuthRuntime {
     });
   }
   async requestCode(email: string) {
+    this.start();
+    await this.coordinator.lock(() => this.checkedRecord());
     return (
       await this.transport.request('/auth/request-code', challengeResponseSchema, {
         method: 'POST',
@@ -551,25 +573,18 @@ export class AuthRuntime {
     try {
       this.start();
       await this.coordinator.lock(async () => {
-        const record = this.coordinator.read();
-        // Only the same live runtime knows its ambiguous transport has actually settled.
-        if (
-          record.phase === 'pending' ||
-          (record.phase === 'uncertain' && this.settledUncertain !== record.operationId)
-        )
-          throw coordinationFailure('ISOLATED_CONTEXT_REQUIRED');
+        const record = this.checkedRecord();
         const pending = this.coordinator.begin(record, 'logout');
         try {
           await this.transport.request('/auth/logout', emptyResponseSchema, {
             method: 'POST',
             browser: true,
+            context: pending.lineageId.replaceAll('-', ''),
           });
           this.coordinator.finish(pending, 'signedOut');
-          this.settledUncertain = undefined;
           this.publish({ status: 'guest', logout: 'cleanupAcknowledged' });
         } catch (error) {
           this.coordinator.finish(pending, 'uncertain');
-          this.settledUncertain = pending.operationId;
           throw error;
         }
       });
@@ -596,12 +611,12 @@ export class AuthRuntime {
           method: 'DELETE',
           bearer: memory.access.accessToken,
           browser: true,
+          context: pending.lineageId.replaceAll('-', ''),
         });
         this.coordinator.finish(pending, 'signedOut');
         this.publish({ status: 'guest', logout: 'confirmedRevoked' });
       } catch (error) {
         this.coordinator.finish(pending, 'uncertain');
-        this.settledUncertain = pending.operationId;
         this.unavailable(error, 'uncertain');
         throw error;
       }

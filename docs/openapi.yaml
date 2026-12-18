@@ -137,6 +137,7 @@
       "parameters":
         - "$ref": "#/components/parameters/Origin"
         - "$ref": "#/components/parameters/Client"
+        - "$ref": "#/components/parameters/BrowserContext"
       "security": []
       "responses":
         "200":
@@ -189,6 +190,7 @@
       "parameters":
         - "$ref": "#/components/parameters/Origin"
         - "$ref": "#/components/parameters/Client"
+        - "$ref": "#/components/parameters/BrowserContext"
       "security": []
       "responses":
         "200":
@@ -243,6 +245,7 @@
       "parameters":
         - "$ref": "#/components/parameters/Origin"
         - "$ref": "#/components/parameters/Client"
+        - "$ref": "#/components/parameters/BrowserContext"
       "security": []
       "responses":
         "200":
@@ -299,6 +302,7 @@
       "parameters":
         - "$ref": "#/components/parameters/Origin"
         - "$ref": "#/components/parameters/Client"
+        - "$ref": "#/components/parameters/BrowserContext"
       "security":
         - "refreshCookie": []
       "responses":
@@ -346,6 +350,7 @@
       "parameters":
         - "$ref": "#/components/parameters/Origin"
         - "$ref": "#/components/parameters/Client"
+        - "$ref": "#/components/parameters/BrowserContext"
       "security":
         - {}
         - "refreshCookie": []
@@ -2181,6 +2186,14 @@
       "schema":
         "type": "string"
         "const": "web"
+    "BrowserContext":
+      "name": "X-UniCon-Context"
+      "in": "header"
+      "required": false
+      "schema":
+        "type": "string"
+        "pattern": "^[a-f0-9]{32}$"
+      "description": "R1.1B browser cookie namespace, shared across tabs/reloads. Credential handlers select only the refresh cookie whose name has this suffix. Headerless callers retain the existing namespace; malformed/duplicate values fail before credential work."
   "securitySchemes":
     "accessBearer":
       "type": "http"
@@ -2190,4 +2203,4 @@
       "type": "apiKey"
       "in": "cookie"
       "name": "__Host-unicon-refresh"
-      "description": "Development name unicon-refresh-dev; opaque to frontend code. HttpOnly, SameSite Strict, host-only, Path=/; Secure in HTTPS production."
+      "description": "R1.1B browsers append a hyphen and X-UniCon-Context to this cookie name; OpenAPI cannot parameterize cookie names. Development prefix unicon-refresh-dev; opaque to frontend code. HttpOnly, SameSite Strict, host-only, Path=/; Secure in HTTPS production."

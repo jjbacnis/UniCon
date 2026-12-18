@@ -13,7 +13,7 @@ import { ApplicationError, asRequestError } from '../../shared/errors';
 import { completeOnboardingRequestSchema } from './users.profile.validation';
 import { readSessionBearer } from '../sessions/sessions.http-authorization';
 import { readLogoutCredential } from '../auth/auth.logout.http';
-import { createRefreshCookie } from '../auth/auth.cookies';
+import { requestRefreshCookie } from '../auth/auth.cookies';
 import { accessResponseSchema } from '../auth/otp-auth.validation';
 import type { createOnboardingCompletion } from '../sessions/sessions.onboarding.service';
 export function createOnboardingRouter(options: {
@@ -22,10 +22,7 @@ export function createOnboardingRouter(options: {
   browser: AuthenticationSettings['browser'];
 }) {
   const router = express.Router();
-  const cookie = createRefreshCookie({
-    NODE_ENV: options.environment,
-    apiOrigin: options.browser.apiOrigin,
-  });
+
   router.post(
     '/me/complete-onboarding',
     (_req: express.Request, res: express.Response, next: express.NextFunction) => {
@@ -38,6 +35,13 @@ export function createOnboardingRouter(options: {
     validateRequest(completeOnboardingRequestSchema),
     async (req: express.Request, res: express.Response, next: express.NextFunction) => {
       try {
+        const cookie = requestRefreshCookie(
+          {
+            NODE_ENV: options.environment,
+            apiOrigin: options.browser.apiOrigin,
+          },
+          req,
+        );
         const { body } = readValidatedRequest<z.output<typeof completeOnboardingRequestSchema>>(
           res.locals,
         );

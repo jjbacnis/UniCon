@@ -42,7 +42,17 @@ async function invoke(
 ) {
   return page.evaluate(async (command) => {
     try {
-      await window.authTest.runtime[command]();
+      if (command === 'initializeFreshContext') {
+        await window.authTest.runtime.coordinator.lock(() => {
+          try {
+            const record = window.authTest.runtime.coordinator.read();
+            if (record.phase === 'signedOut')
+              window.authTest.runtime.coordinator.finish(record, 'restoreAllowed');
+          } catch {
+            window.authTest.runtime.coordinator.initializeIsolatedContext();
+          }
+        });
+      } else await window.authTest.runtime[command]();
       return 'ok';
     } catch (error) {
       return error instanceof Error ? error.message : 'failed';
@@ -62,14 +72,15 @@ async function release(context: BrowserContext, id: string) {
 }
 const state = (page: Page) => page.evaluate(() => window.authTest.runtime.getSnapshot());
 
-test('missing metadata is explicitly blocked, never interpreted as a clean cookie context', async ({
+test('missing metadata isolates a new cookie namespace without sending credentials', async ({
   context,
 }) => {
   const id = await fixture(context),
     page = await open(context);
-  expect(await invoke(page, 'bootstrap')).toBe('COORDINATION_RECORD_MISSING');
+  expect(await invoke(page, 'bootstrap')).toBe('ok');
+  expect((await state(page)).status).toBe('guest');
   expect((await status(context, id)).calls).toHaveLength(0);
-  expect(await page.evaluate(() => localStorage.length)).toBe(0);
+  expect(await page.evaluate(() => localStorage.length)).toBe(1);
 });
 test('three simultaneous tabs use one rotation, real HttpOnly cookie and shared memory Access', async ({
   context,
@@ -91,7 +102,8 @@ test('three simultaneous tabs use one rotation, real HttpOnly cookie and shared 
   expect(result.calls.filter((call) => call.path === '/auth/refresh')).toHaveLength(1);
   expect(result.peak).toBe(1);
   expect(
-    (await context.cookies()).find((cookie) => cookie.name === 'synthetic-refresh')?.httpOnly,
+    (await context.cookies()).find((cookie) => cookie.name.startsWith('synthetic-refresh-'))
+      ?.httpOnly,
   ).toBe(true);
   expect(await first.evaluate(() => document.cookie.includes('synthetic-refresh'))).toBe(false);
   const stored = await first.evaluate(() =>
@@ -277,7 +289,7 @@ test('elevation versus queued refresh never replays old epoch credentials', asyn
   expect((await status(context, id)).peak).toBe(1);
 });
 for (const mode of ['lost', 'malformed', 'unavailable', 'conflict'])
-  test(`ambiguous/conflict ${mode} blocks stale peers, reload and blind rotation`, async ({
+  test(`ambiguous/conflict ${mode} isolates stale peers and allows sign-in without blind rotation`, async ({
     context,
   }) => {
     const id = await fixture(context),
@@ -289,14 +301,14 @@ for (const mode of ['lost', 'malformed', 'unavailable', 'conflict'])
     await configure(context, id, { behavior: { '/auth/refresh': mode } });
     expect(await invoke(a, 'refresh')).not.toBe('ok');
     const before = (await status(context, id)).calls.length;
-    expect(await invoke(b, 'bootstrap')).toBe('CREDENTIAL_OUTCOME_UNCERTAIN');
+    expect(await invoke(b, 'bootstrap')).toBe('ok');
     await b.reload();
     await b.waitForFunction(() => !!window.authTest);
-    expect(await invoke(b, 'bootstrap')).toBe('CREDENTIAL_OUTCOME_UNCERTAIN');
-    expect(await invoke(b, 'logout')).toBe('ISOLATED_CONTEXT_REQUIRED');
+    expect(await invoke(b, 'bootstrap')).toBe('ok');
+    expect((await state(b)).status).toBe('guest');
     expect((await status(context, id)).calls).toHaveLength(before);
   });
-test('lost holder after request dispatch leaves durable uncertainty; late cookie is not evidence of safe recovery', async ({
+test('lost holder after request dispatch isolates the cookie namespace before accepting a late response', async ({
   context,
 }) => {
   const id = await fixture(context),
@@ -315,9 +327,9 @@ test('lost holder after request dispatch leaves durable uncertainty; late cookie
     .toBe(2);
   await a.close();
   await refreshing;
-  expect(await invoke(b, 'bootstrap')).toBe('ORPHANED_CREDENTIAL_OPERATION');
+  expect(await invoke(b, 'bootstrap')).toBe('ok');
   await release(context, id);
-  expect(await invoke(b, 'logout')).toBe('ISOLATED_CONTEXT_REQUIRED');
+  expect((await state(b)).status).toBe('guest');
 });
 test('hung live holder cannot be bypassed by lock timeout or a second mutation', async ({
   context,
@@ -392,18 +404,16 @@ test('late private response cannot repopulate cache after logout', async ({ cont
     await a.evaluate(() => window.authTest.runtime.queries.getQueryCache().getAll().length),
   ).toBe(0);
 });
-test('deleted, malformed or inaccessible metadata never reinitializes or sends credentials', async ({
-  context,
-}) => {
+test('deleted or malformed metadata isolates credentials without replay', async ({ context }) => {
   const id = await fixture(context),
     a = await open(context);
   await invoke(a, 'initializeFreshContext');
   await invoke(a, 'bootstrap');
   await a.evaluate(() => localStorage.removeItem(window.authTest.runtime.coordinator.key));
   const count = (await status(context, id)).calls.length;
-  expect(await invoke(a, 'bootstrap')).toBe('COORDINATION_RECORD_MISSING');
+  expect(await invoke(a, 'bootstrap')).toBe('ok');
   await a.evaluate(() => localStorage.setItem(window.authTest.runtime.coordinator.key, '{}'));
-  expect(await invoke(a, 'bootstrap')).toBe('COORDINATION_RECORD_INVALID');
+  expect(await invoke(a, 'bootstrap')).toBe('ok');
   expect((await status(context, id)).calls).toHaveLength(count);
 });
 test('page lifecycle reconciliation rejects suspended old state (synthetic lifecycle events)', async ({
@@ -490,14 +500,14 @@ test('conflict recovery releases the Web Lock during its bounded wait', async ({
   const refreshing = invoke(a, 'refresh');
   await expect
     .poll(async () => b.evaluate(() => window.authTest.runtime.coordinator.read().phase))
-    .toBe('uncertain');
+    .toBe('signedOut');
   expect(
     await b.evaluate(async () =>
       window.authTest.runtime.coordinator.lock(
         () => window.authTest.runtime.coordinator.read().phase,
       ),
     ),
-  ).toBe('uncertain');
+  ).toBe('signedOut');
   expect(await refreshing).toBe('REFRESH_CONFLICT');
 });
 test('confirmed current revoke and uncertain logout remain distinct from cleanup acknowledgement', async ({
@@ -641,25 +651,14 @@ for (const width of [375, 768, 1440])
       ),
     ).toBe(false);
   });
-test('built production requires explicit isolated-context initialization and never falls back to demo', async ({
-  context,
-}) => {
+test('built production offers normal sign-in and never falls back to demo', async ({ context }) => {
   const id = await fixture(context),
     page = await context.newPage();
   await page.goto('/auth');
-  await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeDisabled();
-  await expect(page.getByRole('complementary', { name: 'Authentication status' })).toContainText(
-    'First visit',
-  );
-  await expect(page.getByRole('button', { name: 'Initialize this fresh context' })).toBeDisabled();
-  await page.getByRole('link', { name: 'Continue as a guest' }).click();
-  await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
+  await expect(page.getByLabel('Student email')).toBeVisible();
+  await expect(page.getByRole('complementary', { name: 'Authentication status' })).toHaveCount(0);
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
   expect((await status(context, id)).calls).toHaveLength(0);
-
-  await configure(context, id, { behavior: { '/auth/refresh': 'invalid' } });
-  await page.goto('/auth');
-  await page.getByRole('checkbox').check();
-  await page.getByRole('button', { name: 'Initialize this fresh context' }).click();
   await page.getByLabel('Student email').fill('browser@campus.example.test');
   await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeEnabled();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
@@ -688,7 +687,7 @@ test('built production requires explicit isolated-context initialization and nev
   ).toHaveLength(1);
   expect(
     (await status(context, id)).calls.filter((call) => call.path === '/auth/refresh'),
-  ).toHaveLength(1);
+  ).toHaveLength(0);
 
   await page.getByRole('button', { name: 'Log out', exact: true }).click();
   await page.getByRole('link', { name: 'Continue as a guest' }).click();
@@ -735,15 +734,68 @@ test('failure to persist ready after cookie installation quarantines the mutatio
   });
   expect(await invoke(a, 'refresh')).toBe('COORDINATION_STORAGE_UNAVAILABLE');
   expect(await a.evaluate(() => window.authTest.runtime.coordinator.read().phase)).toBe(
-    'uncertain',
+    'signedOut',
   );
   expect((await status(context, id)).sequence).toBe(2);
   expect(
-    (await context.cookies()).find((cookie) => cookie.name === 'synthetic-refresh')?.value,
+    (await context.cookies()).find((cookie) => cookie.name.startsWith('synthetic-refresh-'))?.value,
   ).toBe('2');
   expect(await a.evaluate(() => document.cookie.includes('synthetic-refresh'))).toBe(false);
   await a.reload();
   await a.waitForFunction(() => !!window.authTest);
-  expect(await invoke(a, 'bootstrap')).toBe('CREDENTIAL_OUTCOME_UNCERTAIN');
+  expect(await invoke(a, 'bootstrap')).toBe('ok');
   expect((await status(context, id)).sequence).toBe(2);
+});
+
+test('late old-generation Set-Cookie cannot replace the cookie used after recovery and reload', async ({
+  context,
+}) => {
+  const id = await fixture(context),
+    page = await open(context);
+  await invoke(page, 'initializeFreshContext');
+  await invoke(page, 'bootstrap');
+  const old = await page.evaluate(() =>
+    window.authTest.runtime.coordinator.read().lineageId.replaceAll('-', ''),
+  );
+  await configure(context, id, { behavior: { '/auth/refresh': 'hold' } });
+  const late = context.request.post(`${origin}/api/auth/refresh`, {
+    headers: {
+      Origin: origin,
+      'X-UniCon-Client': 'web',
+      'X-UniCon-Context': old,
+    },
+  });
+  await expect
+    .poll(
+      async () =>
+        (await status(context, id)).calls.filter((call) => call.path === '/auth/refresh').length,
+    )
+    .toBe(2);
+  await page.evaluate(() => localStorage.removeItem(window.authTest.runtime.coordinator.key));
+  await invoke(page, 'bootstrap');
+  const current = await page.evaluate(() =>
+    window.authTest.runtime.coordinator.read().lineageId.replaceAll('-', ''),
+  );
+  expect(current).not.toBe(old);
+  await page.evaluate(async () => window.authTest.runtime.verify('c'.repeat(43), '123456'));
+  const before = (await context.cookies()).find(
+    (cookie) => cookie.name === `synthetic-refresh-${current}`,
+  )?.value;
+  expect(before).toBeTruthy();
+  await release(context, id);
+  expect((await late).status()).toBe(200);
+  expect(
+    (await context.cookies()).find((cookie) => cookie.name === `synthetic-refresh-${current}`)
+      ?.value,
+  ).toBe(before);
+  await configure(context, id, { behavior: {} });
+  await page.reload();
+  await page.waitForFunction(() => !!window.authTest);
+  expect(await invoke(page, 'bootstrap')).toBe('ok');
+  expect((await state(page)).status).toBe('full');
+  expect(
+    await page.evaluate(() =>
+      window.authTest.runtime.coordinator.read().lineageId.replaceAll('-', ''),
+    ),
+  ).toBe(current);
 });

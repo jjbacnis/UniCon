@@ -337,3 +337,98 @@ test('closed response receives no successor cookie or credentials after service 
     socket.destroy();
   }
 });
+
+test('context cookies isolate delayed responses and clean only names captured at dispatch', async () => {
+  const old = 'a'.repeat(32),
+    current = 'b'.repeat(32);
+  let release;
+  let entered;
+  const started = new Promise((resolve) => {
+    entered = resolve;
+  });
+  const waiting = new Promise((resolve) => {
+    release = resolve;
+  });
+  const late = post(
+    harness(async (credential) => {
+      assert.equal(credential, 'old-proof');
+      entered();
+      await waiting;
+      return result();
+    }),
+    {
+      headers: {
+        ...browser,
+        'x-unicon-context': old,
+        cookie: `unicon-refresh-dev-${old}=old-proof`,
+      },
+    },
+  );
+  await started;
+  const fresh = await post(
+    harness(async (credential) => {
+      assert.equal(credential, 'new-proof');
+      return result();
+    }),
+    {
+      headers: {
+        ...browser,
+        'x-unicon-context': current,
+        cookie: `unicon-refresh-dev-${old}=old-proof; unicon-refresh-dev-${current}=new-proof`,
+      },
+    },
+  );
+  assert.equal(fresh.status, 200);
+  assert.match(
+    String(fresh.headers['set-cookie']),
+    new RegExp(`unicon-refresh-dev-${current}=synthetic-successor-only`),
+  );
+  assert.match(String(fresh.headers['set-cookie']), new RegExp(`unicon-refresh-dev-${old}=;`));
+  release();
+  const reply = await late;
+  assert.equal(reply.status, 200);
+  assert.equal(String(reply.headers['set-cookie']).includes(current), false);
+});
+test('context never reads legacy or another generation and rejects malformed context before service', async () => {
+  let count = 0;
+  const app = harness(async (credential) => {
+    count++;
+    assert.equal(credential, undefined);
+    return result();
+  });
+  const reply = await post(app, {
+    headers: {
+      ...browser,
+      'x-unicon-context': 'a'.repeat(32),
+      cookie: 'unicon-refresh-dev=legacy',
+    },
+  });
+  assert.equal(reply.status, 200);
+  for (const context of ['', 'A'.repeat(32), 'x'.repeat(33), 'bad; cookie']) {
+    const rejected = await post(app, { headers: { ...browser, 'x-unicon-context': context } });
+    assert.equal(rejected.status, 403);
+  }
+  assert.equal(count, 1);
+});
+
+test('cookie cleanup bounds response size and rejects oversized incoming headers', async () => {
+  const names = Array.from(
+    { length: 40 },
+    (_, index) => `unicon-refresh-dev-${index.toString(16).padStart(32, '0')}=old`,
+  );
+  const app = harness(async () => result());
+  const reply = await post(app, {
+    headers: { ...browser, 'x-unicon-context': 'f'.repeat(32), cookie: names.join('; ') },
+  });
+  assert.equal(reply.status, 200);
+  assert.equal(reply.headers['set-cookie'].length, 33);
+  assert.equal(
+    reply.headers['set-cookie'].filter((value) => value.includes('Expires=Thu, 01 Jan 1970'))
+      .length,
+    32,
+  );
+  const oversized = await post(app, {
+    headers: { ...browser, 'x-unicon-context': 'f'.repeat(32), cookie: 'x'.repeat(16385) },
+  });
+  assert.equal(oversized.status, 400);
+});

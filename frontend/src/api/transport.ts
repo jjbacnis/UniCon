@@ -43,6 +43,7 @@ export type RequestOptions = {
   json?: unknown;
   bearer?: string;
   browser?: boolean;
+  context?: string;
   signal?: AbortSignal;
 };
 export function createTransport(base: string, fetcher: typeof fetch = (...args) => fetch(...args)) {
@@ -53,6 +54,7 @@ export function createTransport(base: string, fetcher: typeof fetch = (...args) 
       const headers = new Headers({ Accept: 'application/json' });
       if (options.bearer) headers.set('Authorization', `Bearer ${options.bearer}`);
       if (options.browser) headers.set('X-UniCon-Client', 'web');
+      if (options.context) headers.set('X-UniCon-Context', options.context);
       if (options.json !== undefined) headers.set('Content-Type', 'application/json');
       let response: Response;
       try {

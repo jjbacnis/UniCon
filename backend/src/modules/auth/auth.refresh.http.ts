@@ -9,7 +9,7 @@ import { createBrowserAuthenticationGuard } from '../../middleware/browser-secur
 import { readValidatedRequest, validateRequest } from '../../middleware/validate-request';
 import { ApplicationError, asRequestError } from '../../shared/errors';
 import type { createRefreshService } from '../sessions/refresh.service';
-import { createRefreshCookie } from './auth.cookies';
+import { requestRefreshCookie } from './auth.cookies';
 import { readLogoutCredential, requireAbsentBody } from './auth.logout.http';
 import { accessResponseSchema, cookieAuthenticationRequestSchema } from './otp-auth.validation';
 export function createRefreshRouter(options: {
@@ -18,10 +18,7 @@ export function createRefreshRouter(options: {
   browser: AuthenticationSettings['browser'];
 }) {
   const router = express.Router();
-  const cookie = createRefreshCookie({
-    NODE_ENV: options.environment,
-    apiOrigin: options.browser.apiOrigin,
-  });
+
   router.use((_req, res, next) => {
     res.setHeader('Cache-Control', 'private, no-store');
     next();
@@ -34,6 +31,13 @@ export function createRefreshRouter(options: {
     validateRequest(cookieAuthenticationRequestSchema),
     async (req, res, next) => {
       try {
+        const cookie = requestRefreshCookie(
+          {
+            NODE_ENV: options.environment,
+            apiOrigin: options.browser.apiOrigin,
+          },
+          req,
+        );
         readValidatedRequest(res.locals);
         if (typeof req.ip !== 'string') throw new ApplicationError('AUTHENTICATION_UNAVAILABLE');
         // Duplicates select no credential. The service owns cheap syntax rejection and all admission.

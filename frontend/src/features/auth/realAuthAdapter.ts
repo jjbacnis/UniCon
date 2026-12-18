@@ -77,6 +77,13 @@ export function createRealAuthAdapter(runtime: AuthRuntime): AuthAdapter {
     supportsAvatarPreview: false,
     now: () => Date.now(),
     currentIdentity: identity,
+    currentProblem: () =>
+      runtime.getSnapshot().failure?.code === 'CREDENTIAL_OUTCOME_UNCERTAIN'
+        ? {
+            kind: 'unavailable',
+            message: 'Your previous session could not be restored. Please sign in again.',
+          }
+        : undefined,
     request: (email) => run(async () => challenge(await runtime.requestCode(email))),
     resend: (challengeId) => run(async () => challenge(await runtime.resendCode(challengeId))),
     verify: (challengeId, code) =>

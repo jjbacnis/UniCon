@@ -10,7 +10,7 @@ import { ApplicationError, asRequestError } from '../../shared/errors';
 import { createBrowserAuthenticationGuard } from '../../middleware/browser-security';
 import { readValidatedRequest, validateRequest } from '../../middleware/validate-request';
 import { cookieAuthenticationRequestSchema } from './otp-auth.validation';
-import { createRefreshCookie } from './auth.cookies';
+import { requestRefreshCookie } from './auth.cookies';
 import type { createLogoutService } from './auth.logout.service';
 
 export function readLogoutCredential(
@@ -84,10 +84,7 @@ export function createLogoutRouter(options: {
   browser: AuthenticationSettings['browser'];
 }) {
   const router = express.Router();
-  const cookie = createRefreshCookie({
-    NODE_ENV: options.environment,
-    apiOrigin: options.browser.apiOrigin,
-  });
+
   router.post(
     '/logout',
     createBrowserAuthenticationGuard(options.browser, false),
@@ -95,6 +92,13 @@ export function createLogoutRouter(options: {
     validateRequest(cookieAuthenticationRequestSchema),
     async (req, res, next) => {
       try {
+        const cookie = requestRefreshCookie(
+          {
+            NODE_ENV: options.environment,
+            apiOrigin: options.browser.apiOrigin,
+          },
+          req,
+        );
         readValidatedRequest(res.locals);
         await options.service.logout(readLogoutCredential(req, cookie.name));
         cookie.clear(res);

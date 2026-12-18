@@ -157,7 +157,11 @@ before(
 
 const policies = createAuthenticationRateLimitPolicies(settings.policies),
   keys = createRateLimitKeys(settings.rateLimitKey, 'test');
-const browser = { origin: settings.browser.origins[0], 'x-unicon-client': 'web' };
+const browser = {
+  origin: settings.browser.origins[0],
+  'x-unicon-client': 'web',
+  'x-unicon-context': 'a'.repeat(32),
+};
 function app(refresh = service()) {
   const instance = express();
   instance.set('trust proxy', false);
@@ -176,7 +180,9 @@ const post = (application, token, values = {}) =>
     url: '/api/auth/refresh',
     headers: {
       ...browser,
-      ...(token === undefined ? {} : { cookie: `unicon-refresh-dev=${token}` }),
+      ...(token === undefined
+        ? {}
+        : { cookie: `unicon-refresh-dev-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa=${token}` }),
     },
     remoteAddress: ip,
     ...values,
@@ -299,7 +305,10 @@ test('invalid/duplicate/missing cookie and unknown credentials do not revoke; sy
     if (mode === 'malformed') token = 'bad';
     if (mode === 'duplicate')
       values = {
-        headers: { ...browser, cookie: `unicon-refresh-dev=${token}; unicon-refresh-dev=${token}` },
+        headers: {
+          ...browser,
+          cookie: `unicon-refresh-dev-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa=${token}; unicon-refresh-dev-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa=${token}`,
+        },
       };
     if (mode === 'badMac')
       token = token.slice(0, token.lastIndexOf('.') + 1) + Buffer.alloc(32).toString('base64url');
@@ -484,7 +493,10 @@ test('real committed rotation after response close preserves one counted Session
     httpVersion: '1.1',
     httpVersionMajor: 1,
     httpVersionMinor: 1,
-    headers: { ...browser, cookie: `unicon-refresh-dev=${fixture.token}` },
+    headers: {
+      ...browser,
+      cookie: `unicon-refresh-dev-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa=${fixture.token}`,
+    },
   });
   req.rawHeaders = Object.entries(req.headers).flat();
   req.once('end', () => {

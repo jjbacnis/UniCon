@@ -12,7 +12,7 @@ import { bodyParserErrorHandler } from '../../middleware/error-handler';
 import { readValidatedRequest, validateRequest } from '../../middleware/validate-request';
 import { ApplicationError, asRequestError } from '../../shared/errors';
 import { createSecurityEventIntent } from '../sessions/credential-commit';
-import { createRefreshCookie } from './auth.cookies';
+import { requestRefreshCookie } from './auth.cookies';
 import { otpRejectionError } from './otp-challenge.service';
 import { accessResponseSchema, verifyCodeRequestSchema } from './otp-auth.validation';
 import type { createOtpVerificationService } from './otp-verification.service';
@@ -25,10 +25,7 @@ export function createOtpVerificationRouter(options: {
 }) {
   const router = express.Router();
   const delivery = createVerificationDispatch(options.email);
-  const cookie = createRefreshCookie({
-    NODE_ENV: options.environment,
-    apiOrigin: options.browser.apiOrigin,
-  });
+
   router.use((_req, res, next) => {
     res.setHeader('Cache-Control', 'private, no-store');
     next();
@@ -44,6 +41,13 @@ export function createOtpVerificationRouter(options: {
       const intent = createSecurityEventIntent();
       const lifecycle = delivery.watch(res, intent);
       try {
+        const cookie = requestRefreshCookie(
+          {
+            NODE_ENV: options.environment,
+            apiOrigin: options.browser.apiOrigin,
+          },
+          req,
+        );
         const { body } = readValidatedRequest<z.output<typeof verifyCodeRequestSchema>>(res.locals);
         let result;
         try {

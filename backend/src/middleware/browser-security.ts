@@ -11,7 +11,7 @@ import { ApplicationError } from '../shared/errors';
 
 export type BrowserSettings = AuthenticationSettings['browser'];
 const allowedMethods = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'];
-const allowedHeaders = ['Content-Type', 'Authorization', 'X-UniCon-Client'];
+const allowedHeaders = ['Content-Type', 'Authorization', 'X-UniCon-Client', 'X-UniCon-Context'];
 
 // Node normally joins duplicate fields. Check raw headers too, so identical duplicates fail closed.
 function singleHeader(req: Request, name: string): string | undefined {

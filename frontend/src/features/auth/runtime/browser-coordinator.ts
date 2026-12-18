@@ -10,7 +10,7 @@ import { accessSchema, type Access } from '../api/auth.contracts';
 const uuid = z.uuid();
 export const fenceSchema = z
   .strictObject({
-    version: z.literal(1),
+    version: z.literal(2),
     lineageId: uuid,
     revision: z
       .number()
@@ -109,9 +109,7 @@ export class BrowserCoordinator {
       if (raw.length > 2048) throw coordinationFailure('COORDINATION_RECORD_INVALID');
       const record = fenceSchema.safeParse(JSON.parse(raw) as unknown);
       if (!record.success) throw coordinationFailure('COORDINATION_RECORD_INVALID');
-      if (this.lineage && this.lineage !== record.data.lineageId)
-        throw coordinationFailure('COORDINATION_LINEAGE_CHANGED');
-      if (record.data.revision < this.lastRevision)
+      if (this.lineage === record.data.lineageId && record.data.revision < this.lastRevision)
         throw coordinationFailure('COORDINATION_REVISION_ROLLBACK');
       this.lineage = record.data.lineageId;
       this.lastRevision = record.data.revision;
@@ -157,7 +155,7 @@ export class BrowserCoordinator {
       throw coordinationFailure('COORDINATION_STORAGE_UNAVAILABLE');
     }
     const record: Fence = {
-      version: 1,
+      version: 2,
       lineageId: crypto.randomUUID(),
       revision: 0,
       lifecycleId: crypto.randomUUID(),
@@ -169,6 +167,36 @@ export class BrowserCoordinator {
     };
     this.write(record);
     this.lineage = record.lineageId;
+    return record;
+  }
+  recover(): Fence {
+    if (!this.holding) throw coordinationFailure('COORDINATION_LOCK_REQUIRED');
+    try {
+      const current = this.read();
+      if (current.phase !== 'pending' && current.phase !== 'uncertain')
+        throw coordinationFailure('COORDINATION_RECOVERY_NOT_REQUIRED');
+    } catch (error) {
+      if (
+        !(error instanceof ApiError) ||
+        !['COORDINATION_RECORD_MISSING', 'COORDINATION_RECORD_INVALID'].includes(error.code)
+      )
+        throw error;
+    }
+    // Replace only the cookie namespace. No prior credential operation is replayed.
+    const record: Fence = {
+      version: 2,
+      lineageId: crypto.randomUUID(),
+      revision: 0,
+      lifecycleId: crypto.randomUUID(),
+      phase: 'signedOut',
+      operationId: crypto.randomUUID(),
+      ownerId: this.instanceId,
+      kind: 'initialize',
+      accessId: null,
+    };
+    this.write(record);
+    this.lineage = record.lineageId;
+    this.lastRevision = 0;
     return record;
   }
   private write(record: Fence) {

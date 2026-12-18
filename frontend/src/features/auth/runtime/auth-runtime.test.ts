@@ -43,15 +43,18 @@ async function setup(scope: 'full' | 'onboarding' = 'full', complete = true) {
   await runtime.initializeFreshContext();
   return { runtime, fetcher };
 }
-test('missing/corrupt metadata fails closed with no network or automatic reinitialization', async () => {
+test('missing/corrupt metadata creates a fresh signed-out namespace without credential requests', async () => {
   const fetcher = vi.fn<typeof fetch>();
   const runtime = new AuthRuntime(createTransport('/api', fetcher), createQueryClient());
   runtimes.push(runtime);
-  await expect(runtime.bootstrap()).rejects.toMatchObject({ code: 'COORDINATION_RECORD_MISSING' });
-  expect(localStorage.getItem(runtime.coordinator.key)).toBeNull();
-  expect(fetcher).not.toHaveBeenCalled();
+  await runtime.bootstrap();
+  const previous = runtime.coordinator.read();
+  expect(previous.phase).toBe('signedOut');
   localStorage.setItem(runtime.coordinator.key, '{}');
-  await expect(runtime.bootstrap()).rejects.toMatchObject({ code: 'COORDINATION_RECORD_INVALID' });
+  await runtime.bootstrap();
+  expect(runtime.coordinator.read().lineageId).not.toBe(previous.lineageId);
+  expect(runtime.getSnapshot().status).toBe('guest');
+  expect(fetcher).not.toHaveBeenCalled();
 });
 test('bootstrap single-flight stores only server DTOs and metadata; reload uses a peer without rotation', async () => {
   const { runtime, fetcher } = await setup();
@@ -121,32 +124,32 @@ test('read network/503 failure retains ready Access and retries read without OTP
     ),
   ).toHaveLength(1);
 });
-test('ambiguous refresh cannot be retried or recovered from old peer Access', async () => {
+test('ambiguous refresh isolates its namespace without replay and permits a new sign-in', async () => {
   const { runtime, fetcher } = await setup();
   await runtime.bootstrap();
+  const before = runtime.coordinator.read();
   fetcher.mockRejectedValue(new TypeError('network contains sensitive details'));
   await expect(runtime.refresh()).rejects.toMatchObject({ kind: 'network' });
-  expect(runtime.coordinator.read().phase).toBe('uncertain');
+  expect(runtime.coordinator.read().phase).toBe('signedOut');
+  expect(runtime.coordinator.read().lineageId).not.toBe(before.lineageId);
   expect(runtime.getSelf()).toBeUndefined();
   const count = fetcher.mock.calls.length;
-  await expect(runtime.bootstrap()).rejects.toMatchObject({ code: 'CREDENTIAL_OUTCOME_UNCERTAIN' });
-  expect(fetcher).toHaveBeenCalledTimes(count);
+  await runtime.bootstrap();
   const reload = new AuthRuntime(createTransport('/api', fetcher), createQueryClient());
   runtimes.push(reload);
-  await expect(reload.bootstrap()).rejects.toMatchObject({ code: 'CREDENTIAL_OUTCOME_UNCERTAIN' });
-  await expect(reload.logout()).rejects.toMatchObject({ code: 'ISOLATED_CONTEXT_REQUIRED' });
+  await reload.bootstrap();
+  expect(reload.getSnapshot().status).toBe('guest');
+  expect(fetcher).toHaveBeenCalledTimes(count);
 });
-test('orphan pending and metadata write failure cannot dispatch a credential request', async () => {
+test('orphan pending isolates its namespace without dispatching a credential request', async () => {
   const { runtime, fetcher } = await setup();
-  await runtime.coordinator.lock(() =>
+  const before = await runtime.coordinator.lock(() =>
     runtime.coordinator.begin(runtime.coordinator.read(), 'refresh'),
   );
-  await expect(runtime.bootstrap()).rejects.toMatchObject({
-    code: 'ORPHANED_CREDENTIAL_OPERATION',
-  });
-  expect(runtime.coordinator.read().phase).toBe('uncertain');
+  await runtime.bootstrap();
+  expect(runtime.coordinator.read().phase).toBe('signedOut');
+  expect(runtime.coordinator.read().lineageId).not.toBe(before.lineageId);
   expect(fetcher).not.toHaveBeenCalled();
-  expect(() => runtime.coordinator.initializeIsolatedContext()).toThrow();
 });
 test('complete profile with onboarding Session elevates with exact empty JSON and full-only success', async () => {
   const { runtime, fetcher } = await setup('onboarding');

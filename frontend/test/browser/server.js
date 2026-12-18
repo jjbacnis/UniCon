@@ -180,6 +180,8 @@ const server = http.createServer(async (req, res) => {
   });
   const failure = (code, status) =>
     send({ success: false, code, message: 'Synthetic failure' }, status);
+  const generation = req.headers['x-unicon-context'];
+  const cookieName = `synthetic-refresh-${generation ?? 'legacy'}`;
   const credential =
     [
       '/auth/refresh',
@@ -214,10 +216,7 @@ const server = http.createServer(async (req, res) => {
         state.revoked = true;
         state.current = null;
       }
-      res.setHeader(
-        'Set-Cookie',
-        'synthetic-refresh=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0',
-      );
+      res.setHeader('Set-Cookie', `${cookieName}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0`);
       return send(undefined, 204);
     }
     if (state.revoked && path !== '/auth/verify-code') return failure('SESSION_REVOKED', 401);
@@ -239,7 +238,7 @@ const server = http.createServer(async (req, res) => {
     if (mode === 'malformed') return send({ success: true, data: {} });
     res.setHeader(
       'Set-Cookie',
-      `synthetic-refresh=${state.sequence}; HttpOnly; SameSite=Strict; Path=/`,
+      `${cookieName}=${state.sequence}; HttpOnly; SameSite=Strict; Path=/`,
     );
     return send({
       success: true,

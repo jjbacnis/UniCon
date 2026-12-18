@@ -32,6 +32,7 @@ export type AuthAdapter = {
   supportsAvatarPreview?: boolean;
   now: () => number;
   currentIdentity?: () => VerifiedIdentity | undefined;
+  currentProblem?: () => AuthProblem | undefined;
   request: (email: string) => Promise<Challenge>;
   resend: (challengeId: string) => Promise<Challenge>;
   verify: (challengeId: string, code: string) => Promise<VerifiedIdentity>;
