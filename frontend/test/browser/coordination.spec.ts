@@ -733,6 +733,9 @@ test('conflict recovery releases the Web Lock during its bounded wait', async ({
   await invoke(a, 'bootstrap');
   const b = await open(context);
   await invoke(b, 'bootstrap');
+  const originalLineage = await a.evaluate(
+    () => window.authTest.runtime.coordinator.read().lineageId,
+  );
   await configure(context, id, { behavior: { '/auth/refresh': 'conflict' } });
   const refreshing = invoke(a, 'refresh');
   await expect
@@ -746,9 +749,18 @@ test('conflict recovery releases the Web Lock during its bounded wait', async ({
     ),
   ).toBe('conflict');
   expect((await status(context, id)).sequence).toBe(1);
-  expect(await refreshing).toBe('REFRESH_CONFLICT');
+  // Either tab may win isolation after the shared deadline. The losing attempt is stale.
+  expect(['REFRESH_CONFLICT', 'STALE_AUTH_RESULT']).toContain(await refreshing);
+  await expect.poll(async () => (await state(a)).status).toBe('guest');
   await expect.poll(async () => (await state(b)).status).toBe('guest');
+  const boundary = await a.evaluate(() => window.authTest.runtime.coordinator.read());
+  expect(boundary).toMatchObject({ phase: 'signedOut', kind: 'invalidate' });
+  expect(boundary.lineageId).not.toBe(originalLineage);
+  expect(await b.evaluate(() => window.authTest.runtime.coordinator.read())).toEqual(boundary);
   expect((await status(context, id)).sequence).toBe(1);
+  expect(
+    (await status(context, id)).calls.filter((call) => call.path === '/auth/refresh'),
+  ).toHaveLength(2);
   expect(await invoke(b, 'bootstrap')).toBe('ok');
 });
 test('confirmed current revoke and uncertain logout remain distinct from cleanup acknowledgement', async ({

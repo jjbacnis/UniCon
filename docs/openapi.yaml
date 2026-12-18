@@ -11,7 +11,7 @@
   "transport": "AccessResponse is runtime-validated before refresh cookie installation; only successful complete issuance emits credentials. Cookie is HttpOnly, SameSite Strict, host-only Path / and Secure in production. Session effective deadline caps expiry; Express clearing uses a past Expires without positive Max-Age. Errors do not mutate auth cookies except safe confirmed logout outcomes."
   "limits": "Independent outer IP admission, transactional inner bundles and existing provider-HTTP burst one; no compensation/refund/queue/automatic resend. TTL is cleanup only. Stable persistent pseudonymous keys and explicit readiness remain mandatory."
   "delivery": "Fake only outside production with real OTP proof. Verification Security email requires confirmed intent plus completed/closed HTTP response and process-shared cap four; existing refresh compromise delivery remains awaited best effort. No eventual-delivery guarantee."
-  "reference": "AUTH_CUTOVER.md, OTP_REQUESTS.md, OTP_VERIFICATION.md, REFRESH_ROTATION.md, LOGOUT.md and SESSION_MANAGEMENT.md retain detailed transaction/time/commit/error invariants."
+  "reference": "Schemas and regression tests specify transaction, time, commit and error invariants."
 "x-error-catalog":
   "AUTHENTICATION_REQUIRED":
     "status": 401
@@ -517,7 +517,7 @@
     post:
       operationId: "completeOnboarding"
       x-implementation-status: "implemented-mounted"
-      description: "Restricted Bearer AND MAC-authenticated current same-Session/epoch refresh cookie. Shares P5 refresh IP/Session admission. User-fenced atomic first-profile completion and same-Session full epoch elevation; already-completed profiles are never rewritten. Current proofs/deadlines/verifier cutoff are enforced at the guarded write. Existing commit gate and current-state Access issuance precede any response/cookie. Consumed proof outside grace is invalid without compromise effects. No replay/recovery; errors never change cookies. See PROFILE_ONBOARDING.md."
+      description: "Restricted Bearer AND MAC-authenticated current same-Session/epoch refresh cookie. Shares P5 refresh IP/Session admission. User-fenced atomic first-profile completion and same-Session full epoch elevation; already-completed profiles are never rewritten. Current proofs/deadlines/verifier cutoff are enforced at the guarded write. Existing commit gate and current-state Access issuance precede any response/cookie. Consumed proof outside grace is invalid without compromise effects. No replay/recovery; errors never change cookies."
       security:
         - accessBearer: []
           refreshCookie: []
@@ -1140,13 +1140,13 @@
           type: "string"
           minLength: 1
           maxLength: 80
-          description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units. See PROFILE_ONBOARDING.md."
+          description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units."
         lastName:
           anyOf:
             - type: "string"
               minLength: 1
               maxLength: 80
-              description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units. See PROFILE_ONBOARDING.md."
+              description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units."
             - type: "null"
       required: []
       description: "First completion requires firstName under the fenced User state. An already-completed User may submit {} to elevate another current onboarding Session; supplied names are validated but ignored."
@@ -1158,13 +1158,13 @@
           type: "string"
           minLength: 1
           maxLength: 80
-          description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units. See PROFILE_ONBOARDING.md."
+          description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units."
         lastName:
           anyOf:
             - type: "string"
               minLength: 1
               maxLength: 80
-              description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units. See PROFILE_ONBOARDING.md."
+              description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units."
             - type: "null"
         birthday:
           anyOf:
@@ -1189,7 +1189,7 @@
                 - type: "string"
                   minLength: 1
                   maxLength: 120
-                  description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units. See PROFILE_ONBOARDING.md."
+                  description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units."
                 - type: "null"
             semester:
               anyOf:
@@ -1213,21 +1213,21 @@
                 - type: "string"
                   minLength: 1
                   maxLength: 100
-                  description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units. See PROFILE_ONBOARDING.md."
+                  description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units."
                 - type: "null"
             city:
               anyOf:
                 - type: "string"
                   minLength: 1
                   maxLength: 100
-                  description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units. See PROFILE_ONBOARDING.md."
+                  description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units."
                 - type: "null"
             housing:
               anyOf:
                 - type: "string"
                   minLength: 1
                   maxLength: 100
-                  description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units. See PROFILE_ONBOARDING.md."
+                  description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units."
                 - type: "null"
             languages:
               anyOf:
@@ -1238,7 +1238,7 @@
                     type: "string"
                     minLength: 1
                     maxLength: 50
-                    description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units. See PROFILE_ONBOARDING.md."
+                    description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units."
                   description: "Unique after trimmed lowercase comparison; whole-array replacement."
                 - type: "null"
           required: []
@@ -1459,12 +1459,12 @@
           type: "string"
           minLength: 1
           maxLength: 80
-          description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units. See PROFILE_ONBOARDING.md."
+          description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units."
         lastName:
           type: "string"
           minLength: 1
           maxLength: 80
-          description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units. See PROFILE_ONBOARDING.md."
+          description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units."
         avatarUrl:
           type: "string"
           format: "uri"
@@ -1491,7 +1491,7 @@
                 - type: "string"
                   minLength: 1
                   maxLength: 120
-                  description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units. See PROFILE_ONBOARDING.md."
+                  description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units."
                 - type: "null"
             semester:
               anyOf:
@@ -1517,21 +1517,21 @@
                 - type: "string"
                   minLength: 1
                   maxLength: 100
-                  description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units. See PROFILE_ONBOARDING.md."
+                  description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units."
                 - type: "null"
             city:
               anyOf:
                 - type: "string"
                   minLength: 1
                   maxLength: 100
-                  description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units. See PROFILE_ONBOARDING.md."
+                  description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units."
                 - type: "null"
             housing:
               anyOf:
                 - type: "string"
                   minLength: 1
                   maxLength: 100
-                  description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units. See PROFILE_ONBOARDING.md."
+                  description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units."
                 - type: "null"
             languages:
               anyOf:
@@ -1542,7 +1542,7 @@
                     type: "string"
                     minLength: 1
                     maxLength: 50
-                    description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units. See PROFILE_ONBOARDING.md."
+                    description: "Trim surrounding whitespace; reject control/format characters. Length is UTF-16 code units."
                   description: "Unique after trimmed lowercase comparison; whole-array replacement."
                 - type: "null"
           required:

@@ -1,7 +1,7 @@
 /**
  * Application: UniCon
  * Developer: 301468504 - Vadim Iskakov
- * Supplies one production auth runtime and nonpersistent Query cache without wiring FE-04 screens.
+ * Supplies the real application auth runtime and a nonpersistent private Query cache.
  */
 import {
   createContext,

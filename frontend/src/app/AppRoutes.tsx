@@ -1,7 +1,7 @@
 /**
  * Application: UniCon
  * Developer: 301468504 - Vadim Iskakov
- * Defines the shared route tree once; student variant is presentation, not authentication.
+ * Shares routes between the real application and isolated presentation demo.
  */
 
 import { Link, Navigate, Route, Routes, useSearchParams } from 'react-router';
