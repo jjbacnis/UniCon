@@ -22,9 +22,9 @@ function coordinator() {
   return value;
 }
 async function ready(value: BrowserCoordinator) {
-  return value.lock(() => {
-    const initial = value.initializeIsolatedContext();
-    return value.finish(value.begin(initial, 'refresh'), 'ready');
+  return value.lock(async () => {
+    const initial = await value.initializeIsolatedContext();
+    return value.finish(await value.begin(initial, 'refresh'), 'ready');
   });
 }
 test.each(['nonce', 'target', 'lineage', 'revision', 'accessId', 'duplicate'])(
@@ -108,10 +108,17 @@ test('storage write failure, unsupported APIs and revision exhaustion fail befor
     code: 'COORDINATION_STORAGE_UNAVAILABLE',
   });
   vi.restoreAllMocks();
-  localStorage.setItem(
-    value.key,
-    JSON.stringify({ ...stamp, revision: Number.MAX_SAFE_INTEGER - 2 }),
-  );
+  const database = await new Promise<IDBDatabase>((resolve) => {
+    const request = indexedDB.open('unicon-auth-coordination', 1);
+    request.onsuccess = () => resolve(request.result);
+  });
+  await new Promise<void>((resolve) => {
+    const transaction = database.transaction('fences', 'readwrite');
+    transaction
+      .objectStore('fences')
+      .put({ ...stamp, revision: Number.MAX_SAFE_INTEGER - 2 }, value.key);
+    transaction.oncomplete = () => resolve();
+  });
   await expect(value.lock(() => value.begin(value.read(), 'refresh'))).rejects.toMatchObject({
     code: 'COORDINATION_REVISION_EXHAUSTED',
   });

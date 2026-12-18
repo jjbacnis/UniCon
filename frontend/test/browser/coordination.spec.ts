@@ -36,6 +36,23 @@ async function open(context: BrowserContext) {
   await page.waitForFunction(() => !!window.authTest);
   return page;
 }
+async function forgetMetadata(page: Page) {
+  await page.evaluate(async () => {
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('unicon-auth-coordination', 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(new Error('TEST_DATABASE_OPEN_FAILED'));
+    });
+    await new Promise<void>((resolve, reject) => {
+      const transaction = database.transaction('fences', 'readwrite');
+      transaction.objectStore('fences').delete(window.authTest.runtime.coordinator.key);
+      transaction.oncomplete = () => resolve();
+      transaction.onabort = () => reject(new Error('TEST_DATABASE_DELETE_FAILED'));
+    });
+    database.close();
+    localStorage.removeItem(window.authTest.runtime.coordinator.key);
+  });
+}
 async function invoke(
   page: Page,
   command: 'initializeFreshContext' | 'bootstrap' | 'refresh' | 'logout' | 'selfRevoke',
@@ -43,14 +60,13 @@ async function invoke(
   return page.evaluate(async (command) => {
     try {
       if (command === 'initializeFreshContext') {
-        await window.authTest.runtime.coordinator.lock(() => {
-          try {
-            const record = window.authTest.runtime.coordinator.read();
-            if (record.phase === 'signedOut')
-              window.authTest.runtime.coordinator.finish(record, 'restoreAllowed');
-          } catch {
-            window.authTest.runtime.coordinator.initializeIsolatedContext();
-          }
+        // Prepare a synthetic returning session only after this runtime's initial bootstrap settled.
+        await window.authTest.runtime.bootstrap();
+        await window.authTest.runtime.coordinator.lock(async () => {
+          const record = window.authTest.runtime.coordinator.read();
+          if (record.phase !== 'signedOut' || record.kind !== 'initialize' || record.revision !== 0)
+            throw new Error('TEST_CONTEXT_ALREADY_USED');
+          await window.authTest.runtime.coordinator.finish(record, 'restoreAllowed');
         });
       } else await window.authTest.runtime[command]();
       return 'ok';
@@ -110,6 +126,31 @@ test('three simultaneous tabs use one rotation, real HttpOnly cookie and shared 
     localStorage.getItem(window.authTest.runtime.coordinator.key),
   );
   expect(stored).not.toMatch(/synthetic-|campus|accessToken|refreshToken|email|profile|tokenHash/);
+  const committed = await first.evaluate(async () => {
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('unicon-auth-coordination', 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(new Error('TEST_DATABASE_OPEN_FAILED'));
+    });
+    try {
+      return await new Promise<string>((resolve, reject) => {
+        const request = database
+          .transaction('fences', 'readonly')
+          .objectStore('fences')
+          .get(window.authTest.runtime.coordinator.key);
+        request.onsuccess = () => {
+          const value: unknown = request.result;
+          resolve(JSON.stringify(value));
+        };
+        request.onerror = () => reject(new Error('TEST_DATABASE_READ_FAILED'));
+      });
+    } finally {
+      database.close();
+    }
+  });
+  expect(committed).not.toMatch(
+    /synthetic-|campus|accessToken|refreshToken|email|profile|tokenHash/,
+  );
 });
 test('reload handshakes with current peer; delayed unsolicited Access cannot authorize', async ({
   context,
@@ -409,7 +450,7 @@ test('deleted or malformed metadata isolates credentials without replay', async 
     a = await open(context);
   await invoke(a, 'initializeFreshContext');
   await invoke(a, 'bootstrap');
-  await a.evaluate(() => localStorage.removeItem(window.authTest.runtime.coordinator.key));
+  await forgetMetadata(a);
   const count = (await status(context, id)).calls.length;
   expect(await invoke(a, 'bootstrap')).toBe('ok');
   await a.evaluate(() => localStorage.setItem(window.authTest.runtime.coordinator.key, '{}'));
@@ -710,7 +751,7 @@ test('built production offers normal sign-in and never falls back to demo', asyn
   await expect(modal).toBeHidden();
 });
 
-test('failure to persist ready after cookie installation quarantines the mutation without replay', async ({
+test('failure to commit ready after cookie installation quarantines the mutation without replay', async ({
   context,
 }) => {
   const id = await fixture(context),
@@ -718,18 +759,18 @@ test('failure to persist ready after cookie installation quarantines the mutatio
   await invoke(a, 'initializeFreshContext');
   await invoke(a, 'bootstrap');
   await a.evaluate(() => {
-    const original = Storage.prototype.setItem.bind(localStorage);
-    Storage.prototype.setItem = (key: string, value: string) => {
-      const record: unknown = JSON.parse(value);
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- Forward the real store receiver through .call below.
+    const original = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (value: unknown, key?: IDBValidKey) {
+      const request = original.call(this, value, key);
       if (
-        key === window.authTest.runtime.coordinator.key &&
-        typeof record === 'object' &&
-        record !== null &&
-        'phase' in record &&
-        record.phase === 'ready'
+        typeof value === 'object' &&
+        value !== null &&
+        'phase' in value &&
+        value.phase === 'ready'
       )
-        throw new DOMException('Denied', 'SecurityError');
-      original(key, value);
+        this.transaction.abort();
+      return request;
     };
   });
   expect(await invoke(a, 'refresh')).toBe('COORDINATION_STORAGE_UNAVAILABLE');
@@ -771,7 +812,7 @@ test('late old-generation Set-Cookie cannot replace the cookie used after recove
         (await status(context, id)).calls.filter((call) => call.path === '/auth/refresh').length,
     )
     .toBe(2);
-  await page.evaluate(() => localStorage.removeItem(window.authTest.runtime.coordinator.key));
+  await forgetMetadata(page);
   await invoke(page, 'bootstrap');
   const current = await page.evaluate(() =>
     window.authTest.runtime.coordinator.read().lineageId.replaceAll('-', ''),
@@ -798,4 +839,76 @@ test('late old-generation Set-Cookie cannot replace the cookie used after recove
       window.authTest.runtime.coordinator.read().lineageId.replaceAll('-', ''),
     ),
   ).toBe(current);
+  expect(
+    (await context.cookies())
+      .filter((cookie) => cookie.name.startsWith('synthetic-refresh-'))
+      .map((cookie) => cookie.name),
+  ).toEqual([`synthetic-refresh-${current}`]);
+});
+
+test('a stale pending LocalStorage hint cannot override the committed ready fence at lock handoff', async ({
+  context,
+}) => {
+  const id = await fixture(context),
+    page = await open(context);
+  await invoke(page, 'initializeFreshContext');
+  await invoke(page, 'bootstrap');
+  const before = await page.evaluate(async () => {
+    const coordinator = window.authTest.runtime.coordinator;
+    return coordinator.lock(() => {
+      const ready = coordinator.read();
+      // Deterministically reproduce the pending snapshot observed in CI after the writer committed ready.
+      localStorage.setItem(
+        coordinator.key,
+        JSON.stringify({ ...ready, phase: 'pending', accessId: null }),
+      );
+      const observed = coordinator.read();
+      localStorage.removeItem(coordinator.key);
+      return { ready, observed, missingHint: coordinator.read() };
+    });
+  });
+  expect(before.observed).toEqual(before.ready);
+  expect(before.missingHint).toEqual(before.ready);
+  expect(await invoke(page, 'bootstrap')).toBe('ok');
+  expect((await state(page)).status).toBe('full');
+  expect((await status(context, id)).sequence).toBe(1);
+  expect(await page.evaluate(() => window.authTest.runtime.coordinator.read().lineageId)).toBe(
+    before.ready.lineageId,
+  );
+});
+
+test('aborted pending metadata commit cannot dispatch a second credential operation', async ({
+  context,
+}) => {
+  const id = await fixture(context),
+    page = await open(context);
+  await invoke(page, 'initializeFreshContext');
+  await invoke(page, 'bootstrap');
+  await page.evaluate(() => {
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- Forward the real store receiver through .call below.
+    const original = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (value: unknown, key?: IDBValidKey) {
+      const request = original.call(this, value, key);
+      if (
+        typeof value === 'object' &&
+        value !== null &&
+        'phase' in value &&
+        value.phase === 'pending'
+      )
+        this.transaction.abort();
+      return request;
+    };
+  });
+  expect(await invoke(page, 'refresh')).toBe('COORDINATION_STORAGE_UNAVAILABLE');
+  expect(
+    (await status(context, id)).calls.filter((call) => call.path === '/auth/refresh'),
+  ).toHaveLength(1);
+  expect(
+    await page.evaluate(() =>
+      window.authTest.runtime.coordinator.lock(
+        () => window.authTest.runtime.coordinator.read().phase,
+      ),
+    ),
+  ).toBe('ready');
+  expect((await state(page)).status).toBe('temporarilyUnavailable');
 });

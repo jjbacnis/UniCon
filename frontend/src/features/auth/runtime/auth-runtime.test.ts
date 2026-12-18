@@ -43,7 +43,7 @@ async function setup(scope: 'full' | 'onboarding' = 'full', complete = true) {
   await runtime.initializeFreshContext();
   return { runtime, fetcher };
 }
-test('missing/corrupt metadata creates a fresh signed-out namespace without credential requests', async () => {
+test('missing metadata initializes safely; a corrupt hint cannot replace committed metadata', async () => {
   const fetcher = vi.fn<typeof fetch>();
   const runtime = new AuthRuntime(createTransport('/api', fetcher), createQueryClient());
   runtimes.push(runtime);
@@ -52,7 +52,7 @@ test('missing/corrupt metadata creates a fresh signed-out namespace without cred
   expect(previous.phase).toBe('signedOut');
   localStorage.setItem(runtime.coordinator.key, '{}');
   await runtime.bootstrap();
-  expect(runtime.coordinator.read().lineageId).not.toBe(previous.lineageId);
+  expect(runtime.coordinator.read().lineageId).toBe(previous.lineageId);
   expect(runtime.getSnapshot().status).toBe('guest');
   expect(fetcher).not.toHaveBeenCalled();
 });
@@ -297,7 +297,7 @@ test('metadata read failure and channel decode failure invalidate local state wi
   const { runtime, fetcher } = await setup();
   await runtime.bootstrap();
   const count = fetcher.mock.calls.length;
-  vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
     throw new DOMException('Denied', 'SecurityError');
   });
   await expect(runtime.bootstrap()).rejects.toMatchObject({
@@ -340,4 +340,20 @@ test('verify queued before a logout boundary cannot create a new Session after t
       ([input]) => typeof input === 'string' && input.endsWith('/auth/verify-code'),
     ),
   ).toBe(false);
+});
+
+test('unavailable IndexedDB cannot fall back to a LocalStorage-only credential mutation', async () => {
+  vi.stubGlobal('indexedDB', {
+    open: () => {
+      throw new DOMException('Denied', 'SecurityError');
+    },
+  });
+  const fetcher = vi.fn<typeof fetch>();
+  const runtime = new AuthRuntime(createTransport('/api', fetcher), createQueryClient());
+  runtimes.push(runtime);
+  await expect(runtime.bootstrap()).rejects.toMatchObject({
+    code: 'COORDINATION_STORAGE_UNAVAILABLE',
+  });
+  expect(fetcher).not.toHaveBeenCalled();
+  expect(runtime.getSelf()).toBeUndefined();
 });

@@ -67,6 +67,8 @@ export class BrowserCoordinator {
   private sharing = true;
   private disposed = false;
   private holding = false;
+  private lockedRecord: Fence | undefined;
+  private databasePromise: Promise<IDBDatabase> | undefined;
   private channelFailed = false;
   private lastRevision = -1;
   private seen = new Set<string>();
@@ -101,13 +103,49 @@ export class BrowserCoordinator {
   private storageChanged = (event: StorageEvent) => {
     if (event.key === this.key || event.key === null) this.onChange();
   };
+  private database(): Promise<IDBDatabase> {
+    this.databasePromise ??= new Promise((resolve, reject) => {
+      const request = indexedDB.open('unicon-auth-coordination', 1);
+      request.onupgradeneeded = () => request.result.createObjectStore('fences');
+      request.onerror = request.onblocked = () =>
+        reject(coordinationFailure('COORDINATION_STORAGE_UNAVAILABLE'));
+      request.onsuccess = () => {
+        request.result.onversionchange = () => request.result.close();
+        resolve(request.result);
+      };
+    });
+    return this.databasePromise;
+  }
+  private async storage(record?: Fence): Promise<unknown> {
+    try {
+      const database = await this.database();
+      return await new Promise((resolve, reject) => {
+        const transaction = database.transaction('fences', record ? 'readwrite' : 'readonly');
+        const store = transaction.objectStore('fences');
+        const request = record ? store.put(record, this.key) : store.get(this.key);
+        let result: unknown;
+        request.onsuccess = () => {
+          result = request.result;
+        };
+        transaction.oncomplete = () => resolve(result);
+        transaction.onabort = transaction.onerror = () =>
+          reject(coordinationFailure('COORDINATION_STORAGE_UNAVAILABLE'));
+      });
+    } catch {
+      throw coordinationFailure('COORDINATION_STORAGE_UNAVAILABLE');
+    }
+  }
   read(): Fence {
     if (this.channelFailed) throw coordinationFailure('COORDINATION_CHANNEL_UNAVAILABLE');
     try {
-      const raw = localStorage.getItem(this.key);
-      if (raw === null) throw coordinationFailure('COORDINATION_RECORD_MISSING');
-      if (raw.length > 2048) throw coordinationFailure('COORDINATION_RECORD_INVALID');
-      const record = fenceSchema.safeParse(JSON.parse(raw) as unknown);
+      let value: unknown = this.lockedRecord;
+      if (!this.holding) {
+        const raw = localStorage.getItem(this.key);
+        if (raw === null) throw coordinationFailure('COORDINATION_RECORD_MISSING');
+        if (raw.length > 2048) throw coordinationFailure('COORDINATION_RECORD_INVALID');
+        value = JSON.parse(raw) as unknown;
+      } else if (value === undefined) throw coordinationFailure('COORDINATION_RECORD_MISSING');
+      const record = fenceSchema.safeParse(value);
       if (!record.success) throw coordinationFailure('COORDINATION_RECORD_INVALID');
       if (this.lineage === record.data.lineageId && record.data.revision < this.lastRevision)
         throw coordinationFailure('COORDINATION_REVISION_ROLLBACK');
@@ -130,11 +168,23 @@ export class BrowserCoordinator {
         { mode: 'exclusive', signal: waiting.signal },
         async () => {
           window.clearTimeout(timer);
-          this.holding = true;
           try {
+            if (this.disposed) throw coordinationFailure('COORDINATOR_CLOSED');
+            const parsed = fenceSchema.safeParse(await this.storage());
+            this.lockedRecord = parsed.success ? parsed.data : undefined;
+            if (parsed.success) {
+              // LocalStorage is a hint, never the authority at a lock handoff.
+              try {
+                localStorage.setItem(this.key, JSON.stringify(parsed.data));
+              } catch {
+                throw coordinationFailure('COORDINATION_STORAGE_UNAVAILABLE');
+              }
+            }
+            this.holding = true;
             return await work();
           } finally {
             this.holding = false;
+            this.lockedRecord = undefined;
           }
         },
       );
@@ -146,7 +196,7 @@ export class BrowserCoordinator {
     }
   }
   // Caller holds the lock. This is an explicit precondition, not a claim inferred from missing data.
-  initializeIsolatedContext(): Fence {
+  async initializeIsolatedContext(): Promise<Fence> {
     try {
       if (localStorage.getItem(this.key) !== null || this.lineage)
         throw coordinationFailure('COORDINATION_ALREADY_INITIALIZED');
@@ -165,11 +215,11 @@ export class BrowserCoordinator {
       kind: 'initialize',
       accessId: null,
     };
-    this.write(record);
+    await this.write(record);
     this.lineage = record.lineageId;
     return record;
   }
-  recover(): Fence {
+  async recover(): Promise<Fence> {
     if (!this.holding) throw coordinationFailure('COORDINATION_LOCK_REQUIRED');
     try {
       const current = this.read();
@@ -194,15 +244,17 @@ export class BrowserCoordinator {
       kind: 'initialize',
       accessId: null,
     };
-    this.write(record);
+    await this.write(record);
     this.lineage = record.lineageId;
     this.lastRevision = 0;
     return record;
   }
-  private write(record: Fence) {
+  private async write(record: Fence) {
     if (!this.holding || this.disposed) throw coordinationFailure('COORDINATION_LOCK_REQUIRED');
     try {
-      localStorage.setItem(this.key, JSON.stringify(fenceSchema.parse(record)));
+      await this.storage(fenceSchema.parse(record));
+      localStorage.setItem(this.key, JSON.stringify(record));
+      this.lockedRecord = record;
     } catch {
       throw coordinationFailure('COORDINATION_STORAGE_UNAVAILABLE');
     }
@@ -214,7 +266,7 @@ export class BrowserCoordinator {
       stamp: record,
     });
   }
-  begin(record: Fence, kind: CredentialKind): Fence {
+  async begin(record: Fence, kind: CredentialKind): Promise<Fence> {
     this.assert(record);
     if (record.revision >= Number.MAX_SAFE_INTEGER - 2)
       throw coordinationFailure('COORDINATION_REVISION_EXHAUSTED');
@@ -228,10 +280,13 @@ export class BrowserCoordinator {
       accessId: null,
       lifecycleId: kind === 'refresh' ? record.lifecycleId : crypto.randomUUID(),
     };
-    this.write(pending);
+    await this.write(pending);
     return pending;
   }
-  finish(record: Fence, phase: 'ready' | 'uncertain' | 'signedOut' | 'restoreAllowed'): Fence {
+  async finish(
+    record: Fence,
+    phase: 'ready' | 'uncertain' | 'signedOut' | 'restoreAllowed',
+  ): Promise<Fence> {
     this.assert(record);
     const result: Fence = {
       ...record,
@@ -240,7 +295,7 @@ export class BrowserCoordinator {
       lifecycleId:
         phase === 'uncertain' || phase === 'signedOut' ? crypto.randomUUID() : record.lifecycleId,
     };
-    this.write(result);
+    await this.write(result);
     return result;
   }
   assert(record: Fence) {
@@ -348,6 +403,10 @@ export class BrowserCoordinator {
     this.disposed = true;
     this.channel?.close();
     this.channel = undefined;
+    void this.databasePromise?.then(
+      (database) => database.close(),
+      () => {},
+    );
     this.pendingReply = undefined;
     this.seen.clear();
     window.removeEventListener('storage', this.storageChanged);

@@ -1,6 +1,6 @@
 # UniCon frontend
 
-Rapid development MVP connects production Welcome/OTP/Setup/AuthModal to the existing real runtime, plus self-profile editing and a private text-publication Feed. Explicit fresh-context initialization is required on first use; no metadata reset or demo fallback. See [demo setup and actual verification](../docs/MVP_DEMO.md). Stage 2 remains the separate `d7bbf43` commit; historical deferred-screen descriptions below are superseded for this MVP only.
+Rapid development MVP connects production Welcome/OTP/Setup/AuthModal to the existing real runtime, plus self-profile editing and a private text-publication Feed. Browser context initialization is automatic; no demo fallback. See [demo setup and actual verification](../docs/MVP_DEMO.md). Stage 2 remains the separate `d7bbf43` commit; historical deferred-screen descriptions below are superseded for this MVP only.
 
 ## Current scope: P7 Stage 2 runtime acceptance candidate
 
@@ -203,7 +203,9 @@ Welcome and OTP share the compact sign-in presentation (560px form, 52px primary
 
 ## R1.1B browser authentication recovery
 
-Browser auth uses a shared version-2 coordination record and `X-UniCon-Context`
+Browser auth uses a shared version-2 coordination record committed in IndexedDB
+before releasing the Web Lock; LocalStorage and BroadcastChannel carry hints only.
+There is no LocalStorage-only fallback when IndexedDB is unavailable. The browser uses `X-UniCon-Context`
 (its lineage UUID without hyphens). Refresh cookies are scoped to this context.
 Tabs/reload retain the context and rotate the same server Session; only missing,
 incompatible, orphaned or uncertain metadata selects a fresh namespace for sign-in.
@@ -214,3 +216,10 @@ successful cookie response, with a 16 KiB incoming-cookie bound. Headerless call
 retain the previous transport; the new browser never reads its legacy cookie.
 A protocol upgrade may require one new sign-in. Unsupported coordination/storage
 still fails closed and reports an error through the sign-in form.
+
+The browser fixture waits for initial bootstrap before preparing its synthetic
+returning-session state. Browser regressions inject stale pending hints and abort
+actual IndexedDB transactions; they do not retry credential operations or tests.
+The first use after this storage cutover may require sign-in again. Deployments
+must replace previous browser writers together; mixed old/new writer rollout is
+not covered by these checks.

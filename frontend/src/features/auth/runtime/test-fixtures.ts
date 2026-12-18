@@ -94,5 +94,50 @@ export function mockCoordination() {
   };
   vi.stubGlobal('BroadcastChannel', FakeChannel);
   Object.defineProperty(navigator, 'locks', { configurable: true, value: locks });
+  // This deliberately small IDB double checks runtime orchestration, not browser storage ordering.
+  const records = new Map<string, unknown>();
+  const database = {
+    createObjectStore: () => {},
+    close: () => {},
+    transaction: () => {
+      const transaction = {
+        oncomplete: null as (() => void) | null,
+        onerror: null,
+        onabort: null,
+        objectStore: () => ({
+          get: (key: string) => request(records.get(key)),
+          put: (value: unknown, key: string) => {
+            records.set(key, structuredClone(value));
+            return request(key);
+          },
+        }),
+      };
+      function request(result: unknown) {
+        const request = { result, onsuccess: null as (() => void) | null };
+        queueMicrotask(() => {
+          request.onsuccess?.();
+          queueMicrotask(() => transaction.oncomplete?.());
+        });
+        return request;
+      }
+      return transaction;
+    },
+  };
+  vi.stubGlobal('indexedDB', {
+    open: () => {
+      const request = {
+        result: database,
+        onupgradeneeded: null as (() => void) | null,
+        onsuccess: null as (() => void) | null,
+        onerror: null,
+        onblocked: null,
+      };
+      queueMicrotask(() => {
+        request.onupgradeneeded?.();
+        request.onsuccess?.();
+      });
+      return request;
+    },
+  });
   localStorage.clear();
 }

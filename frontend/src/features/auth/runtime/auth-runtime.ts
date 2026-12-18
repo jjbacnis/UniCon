@@ -160,7 +160,7 @@ export class AuthRuntime {
     this.start();
     await this.coordinator.lock(() => this.coordinator.initializeIsolatedContext());
   }
-  private checkedRecord(): Fence {
+  private async checkedRecord(): Promise<Fence> {
     let record: Fence;
     try {
       record = this.coordinator.read();
@@ -197,7 +197,7 @@ export class AuthRuntime {
         this.start();
         if (this.logoutIntent) throw coordinationFailure('LOGOUT_PENDING');
         await this.coordinator.lock(async () => {
-          const record = this.checkedRecord();
+          const record = await this.checkedRecord();
           if (record.phase === 'signedOut') {
             this.clear();
             this.publish({ status: 'guest', logout: 'localAbsent' });
@@ -248,7 +248,7 @@ export class AuthRuntime {
   }
   private async credential(record: Fence, kind: CredentialKind, json?: unknown, path?: string) {
     const previous = this.usable(record);
-    const pending = this.coordinator.begin(record, kind);
+    const pending = await this.coordinator.begin(record, kind);
     this.memory = undefined;
     if (kind !== 'refresh') {
       this.clear();
@@ -270,7 +270,7 @@ export class AuthRuntime {
       if (kind === 'complete' && response.data.scope !== 'full')
         throw new ApiError('protocol', 'UNEXPECTED_SCOPE');
       const deadline = started + response.data.expiresIn * 1000 - 1000;
-      const ready = this.coordinator.finish(pending, 'ready');
+      const ready = await this.coordinator.finish(pending, 'ready');
       // UI closure does not cancel a mutation; logout/page suspension fences local continuation only.
       if (this.logoutIntent) return;
       this.memory = { access: response.data, fence: ready, deadline };
@@ -278,22 +278,22 @@ export class AuthRuntime {
       const failure = safeFailure(error);
       if (failure.kind === 'stale') throw failure;
       if (failure.kind === 'http' && terminal.has(failure.code)) {
-        this.coordinator.finish(pending, 'signedOut');
+        await this.coordinator.finish(pending, 'signedOut');
         this.clear();
         this.publish({
           status: 'guest',
           logout: failure.code === 'SESSION_REVOKED' ? 'confirmedRevoked' : 'localAbsent',
         });
       } else if (failure.kind === 'http' && unchanged.has(failure.code)) {
-        const after = this.coordinator.finish(
+        const after = await this.coordinator.finish(
           pending,
           previous ? 'ready' : record.phase === 'signedOut' ? 'signedOut' : 'restoreAllowed',
         );
         if (previous && !this.logoutIntent) this.memory = { ...previous, fence: after };
       } else {
-        this.coordinator.finish(pending, 'uncertain');
+        await this.coordinator.finish(pending, 'uncertain');
         this.clear();
-        this.coordinator.recover();
+        await this.coordinator.recover();
         this.publish({
           status: 'guest',
           logout: 'localAbsent',
@@ -342,7 +342,7 @@ export class AuthRuntime {
   }
   private async adoptSameLifecycle(previous: Fence): Promise<boolean> {
     return this.coordinator.lock(async () => {
-      const current = this.checkedRecord();
+      const current = await this.checkedRecord();
       if (
         this.logoutIntent ||
         this.suspended ||
@@ -370,8 +370,8 @@ export class AuthRuntime {
     if (!this.memory) throw coordinationFailure('ACCESS_UNAVAILABLE');
     if (allowRefresh && this.memory.deadline <= performance.now() + 1000) await this.ensure(false);
     const startingFence = this.memory.fence;
-    const capture = () => {
-      const record = this.checkedRecord();
+    const capture = async () => {
+      const record = await this.checkedRecord();
       const memory = this.usable(record);
       if (!memory || this.logoutIntent || this.suspended) throw staleFailure();
       return { memory, generation: this.snapshot.generation };
@@ -409,7 +409,7 @@ export class AuthRuntime {
       });
     } catch (error) {
       const failure = safeFailure(error);
-      const current = await this.coordinator.lock(() => {
+      const current = await this.coordinator.lock(async () => {
         const latest = this.coordinator.read();
         if (
           !sameFence(latest, captured.memory.fence) &&
@@ -429,7 +429,7 @@ export class AuthRuntime {
         if (captured.generation !== this.snapshot.generation || this.logoutIntent)
           throw staleFailure();
         if (failure.kind === 'http' && terminal.has(failure.code)) {
-          this.coordinator.finish(captured.memory.fence, 'signedOut');
+          await this.coordinator.finish(captured.memory.fence, 'signedOut');
           this.clear();
           this.publish({
             status: 'guest',
@@ -476,7 +476,7 @@ export class AuthRuntime {
   async write<T>(path: string, schema: z.ZodType<T>, options: RequestOptions): Promise<T> {
     await this.ensure(false);
     return this.coordinator.lock(async () => {
-      const record = this.checkedRecord(),
+      const record = await this.checkedRecord(),
         memory = this.usable(record);
       if (!memory || this.logoutIntent) throw coordinationFailure('ACCESS_UNAVAILABLE');
       // Ordinary Bearer writes never rotate credentials or enter Query mutation caches.
@@ -494,7 +494,7 @@ export class AuthRuntime {
   }
   async requestCode(email: string) {
     this.start();
-    await this.coordinator.lock(() => this.checkedRecord());
+    await this.coordinator.lock(async () => await this.checkedRecord());
     return (
       await this.transport.request('/auth/request-code', challengeResponseSchema, {
         method: 'POST',
@@ -529,7 +529,7 @@ export class AuthRuntime {
       await this.coordinator.lock(async () => {
         this.coordinator.assert(intentFence);
         if (this.logoutIntent) throw staleFailure();
-        const record = this.checkedRecord();
+        const record = await this.checkedRecord();
         await this.credential(record, 'verify', { challengeId, code });
       });
       await this.loadSelf();
@@ -543,7 +543,7 @@ export class AuthRuntime {
     await this.ensure(false);
     await this.coordinator
       .lock(async () => {
-        const record = this.checkedRecord(),
+        const record = await this.checkedRecord(),
           memory = this.usable(record),
           profile = this.getSelf();
         if (!memory || memory.access.scope !== 'onboarding' || !profile)
@@ -573,18 +573,18 @@ export class AuthRuntime {
     try {
       this.start();
       await this.coordinator.lock(async () => {
-        const record = this.checkedRecord();
-        const pending = this.coordinator.begin(record, 'logout');
+        const record = await this.checkedRecord();
+        const pending = await this.coordinator.begin(record, 'logout');
         try {
           await this.transport.request('/auth/logout', emptyResponseSchema, {
             method: 'POST',
             browser: true,
             context: pending.lineageId.replaceAll('-', ''),
           });
-          this.coordinator.finish(pending, 'signedOut');
+          await this.coordinator.finish(pending, 'signedOut');
           this.publish({ status: 'guest', logout: 'cleanupAcknowledged' });
         } catch (error) {
-          this.coordinator.finish(pending, 'uncertain');
+          await this.coordinator.finish(pending, 'uncertain');
           throw error;
         }
       });
@@ -596,14 +596,14 @@ export class AuthRuntime {
   async selfRevoke() {
     await this.ensure(false);
     await this.coordinator.lock(async () => {
-      const record = this.checkedRecord(),
+      const record = await this.checkedRecord(),
         memory = this.usable(record);
       if (!memory) throw coordinationFailure('ACCESS_UNAVAILABLE');
       const list = await this.transport.request('/sessions', sessionsResponseSchema, {
         bearer: memory.access.accessToken,
       });
       const id = list.data.currentSessionId;
-      const pending = this.coordinator.begin(record, 'selfRevoke');
+      const pending = await this.coordinator.begin(record, 'selfRevoke');
       this.logoutIntent = true;
       this.clear();
       try {
@@ -613,10 +613,10 @@ export class AuthRuntime {
           browser: true,
           context: pending.lineageId.replaceAll('-', ''),
         });
-        this.coordinator.finish(pending, 'signedOut');
+        await this.coordinator.finish(pending, 'signedOut');
         this.publish({ status: 'guest', logout: 'confirmedRevoked' });
       } catch (error) {
-        this.coordinator.finish(pending, 'uncertain');
+        await this.coordinator.finish(pending, 'uncertain');
         this.unavailable(error, 'uncertain');
         throw error;
       }
@@ -625,7 +625,7 @@ export class AuthRuntime {
   async revokeOtherSession(id: string) {
     await this.ensure(false);
     await this.coordinator.lock(async () => {
-      const record = this.checkedRecord(),
+      const record = await this.checkedRecord(),
         memory = this.usable(record);
       if (!memory || this.logoutIntent) throw coordinationFailure('ACCESS_UNAVAILABLE');
       const list = await this.transport.request('/sessions', sessionsResponseSchema, {
