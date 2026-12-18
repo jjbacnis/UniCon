@@ -172,9 +172,9 @@ test('authentication policy adapter preserves reviewed rates, windows and total/
   assert.deepEqual(result.requestCodeEmail, {
     id: 'request-code.email',
     algorithm: 'gcra',
-    requests: 5,
+    requests: 15,
     periodMs: 3600000,
-    burst: 2,
+    burst: 4,
   });
   assert.equal(result.otpSendingEmail.limit, 10);
   assert.equal(result.securitySendingUser.limit, 5);

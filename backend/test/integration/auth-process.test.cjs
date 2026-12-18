@@ -132,6 +132,12 @@ test(
     assert.equal(requested.status, 200);
     const repeated = await call(second, '/api/auth/request-code', { body: { email } });
     assert.deepEqual(repeated.body, requested.body);
+    // Spend the remaining R1.2 burst across both processes without another delivery.
+    for (const worker of [first, second]) {
+      const retry = await call(worker, '/api/auth/request-code', { body: { email } });
+      assert.equal(retry.status, 200);
+      assert.deepEqual(retry.body, requested.body);
+    }
     const slot = await db().collection('otpChallenges').findOne({ email });
     const code = deriveOtp(
       {

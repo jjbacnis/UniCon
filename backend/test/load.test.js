@@ -291,9 +291,14 @@ test('published local measurements preserve failures, cleanup and confirmed rota
   }
 });
 
-test('final-policy evidence binds approved defaults and separates admitted traffic from rate denial without private data', () => {
+test('historical refresh-policy evidence pins its baseline and separates admitted traffic from rate denial without private data', () => {
   const evidence = require('../load/results/final-policy.json');
-  assert.deepEqual(evidence.baselinePolicies, authenticationPoliciesSchema.parse({}));
+  const current = authenticationPoliciesSchema.parse({});
+  // R1.2 changes request-email only; archived measurements and their source hash stay immutable.
+  assert.deepEqual(evidence.baselinePolicies, {
+    ...current,
+    gcra: { ...current.gcra, requestCodeEmail: { requests: 5, periodSeconds: 3600, burst: 2 } },
+  });
   assert.match(evidence.policySourceSha256, /^[a-f0-9]{64}$/);
   const serialized = JSON.stringify(evidence);
   assert.equal(/https?:\/\//.test(serialized), false);

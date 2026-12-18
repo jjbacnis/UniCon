@@ -43,7 +43,7 @@ const policiesSchema = z
       .prefault({}),
     gcra: z
       .strictObject({
-        requestCodeEmail: gcra.default({ requests: 5, periodSeconds: 3600, burst: 2 }),
+        requestCodeEmail: gcra.default({ requests: 15, periodSeconds: 3600, burst: 4 }),
         requestCodeIp: gcra.default({ requests: 30, periodSeconds: 600, burst: 10 }),
         resendCodeIp: gcra.default({ requests: 30, periodSeconds: 600, burst: 10 }),
         verifyCodeIp: gcra.default({ requests: 100, periodSeconds: 600, burst: 20 }),

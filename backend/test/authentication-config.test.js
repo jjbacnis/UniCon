@@ -58,9 +58,19 @@ test('settings are independent immutable instances with exact approved baseline 
     otpDaily: 72,
     otpMonthly: 2160,
   });
-  assert.deepEqual(p.gcra.requestCodeEmail, { requests: 5, periodSeconds: 3600, burst: 2 });
-  assert.deepEqual(p.gcra.refreshSession, { requests: 6, periodSeconds: 60, burst: 2 });
-  assert.deepEqual(p.gcra.refreshIp, { requests: 300, periodSeconds: 60, burst: 20 });
+  assert.deepEqual(p.gcra, {
+    requestCodeEmail: { requests: 15, periodSeconds: 3600, burst: 4 },
+    requestCodeIp: { requests: 30, periodSeconds: 600, burst: 10 },
+    resendCodeIp: { requests: 30, periodSeconds: 600, burst: 10 },
+    verifyCodeIp: { requests: 100, periodSeconds: 600, burst: 20 },
+    refreshSession: { requests: 6, periodSeconds: 60, burst: 2 },
+    refreshIp: { requests: 300, periodSeconds: 60, burst: 20 },
+  });
+  assert.deepEqual(p.rolling, {
+    failedVerificationEmail: { limit: 15, windowSeconds: 3600 },
+    otpSendingEmail: { limit: 10, windowSeconds: 3600 },
+    securitySendingUser: { limit: 5, windowSeconds: 3600 },
+  });
   for (const object of [
     first,
     first.access,
@@ -166,6 +176,13 @@ test('policy overrides validate types, security reserve, grace capacity and key 
         '{"gcra":{"requestCodeIp":{"requests":60,"periodSeconds":600,"burst":10}}}',
     }).policies.gcra.requestCodeIp.requests,
     60,
+  );
+  assert.deepEqual(
+    settings({
+      AUTH_POLICIES_JSON:
+        '{"gcra":{"requestCodeEmail":{"requests":5,"periodSeconds":3600,"burst":2}}}',
+    }).policies.gcra.requestCodeEmail,
+    { requests: 5, periodSeconds: 3600, burst: 2 },
   );
   for (const policy of [
     { unknown: true },

@@ -270,71 +270,89 @@ test(
   },
 );
 
-test(
-  'refresh IP 120-to-300 transition preserves key binding and fails closed until the persisted cleanup horizon',
-  { timeout: 15000 },
-  async () => {
-    const { createHash } = require('node:crypto');
-    const { service, clock } = fixture();
-    const changed = createAuthenticationRateLimitPolicies(
-      authenticationPoliciesSchema.parse({}),
-    ).refreshIp;
-    const previous = { ...changed, requests: 120 };
-    const ip = { kind: 'ip', value: '198.51.100.231' };
-    const id = keys.key(previous.id, ip);
-    assert.equal(changed.requests, 300);
-    assert.equal(changed.periodMs, 60000);
-    assert.equal(changed.burst, 20);
-    assert.equal(keys.key(changed.id, ip), id);
-    const read = () => states().findOne({ _id: id });
-    for (let index = 0; index < 20; index++)
-      assert.equal((await service.reserve([{ policy: previous, subject: ip }])).allowed, true);
-    assert.equal((await service.reserve([{ policy: previous, subject: ip }])).allowed, false);
-    const before = await read();
-    const binding = await states().findOne({ _id: keys.binding.id });
-    const other = fixture({
-      pseudonymKey: 'synthetic-replacement-key-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
-    }).service;
-    await assert.rejects(
-      other.reserve([{ policy: changed, subject: ip }]),
-      (error) => error.errorCode === 'AUTHENTICATION_UNAVAILABLE',
-    );
-    const restarted = createRateLimitService({
-      connection: context.mongoose.connection,
-      environment: 'test',
-      pseudonymKey: secret,
-      testClock: () => new Date(clock.now),
-    });
-    for (const at of [epoch, before.cleanupAt.getTime() - 1]) {
-      clock.now = at;
+for (const { name, policyKey, previousRates, target, expected } of [
+  {
+    name: 'refresh IP 120-to-300',
+    policyKey: 'refreshIp',
+    previousRates: { requests: 120 },
+    target: { kind: 'ip', value: '198.51.100.231' },
+    expected: { requests: 300, periodMs: 60000, burst: 20 },
+  },
+  {
+    name: 'request email 5/B2-to-15/B4',
+    policyKey: 'requestCodeEmail',
+    previousRates: { requests: 5, burst: 2 },
+    target: { kind: 'email', value: 'transition@college.invalid' },
+    expected: { requests: 15, periodMs: 3600000, burst: 4 },
+  },
+])
+  test(
+    `${name} transition preserves key binding and fails closed until the persisted cleanup horizon`,
+    { timeout: 15000 },
+    async () => {
+      const { createHash } = require('node:crypto');
+      const { service, clock } = fixture();
+      const changed = createAuthenticationRateLimitPolicies(authenticationPoliciesSchema.parse({}))[
+        policyKey
+      ];
+      const previous = { ...changed, ...previousRates };
+      const id = keys.key(previous.id, target);
+      assert.equal(changed.requests, expected.requests);
+      assert.equal(changed.periodMs, expected.periodMs);
+      assert.equal(changed.burst, expected.burst);
+      assert.equal(keys.key(changed.id, target), id);
+      const read = () => states().findOne({ _id: id });
+      for (let index = 0; index < previous.burst; index++)
+        assert.equal(
+          (await service.reserve([{ policy: previous, subject: target }])).allowed,
+          true,
+        );
+      assert.equal((await service.reserve([{ policy: previous, subject: target }])).allowed, false);
+      const before = await read();
+      const binding = await states().findOne({ _id: keys.binding.id });
+      const other = fixture({
+        pseudonymKey: 'synthetic-replacement-key-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+      }).service;
       await assert.rejects(
-        restarted.reserve([{ policy: changed, subject: ip }]),
+        other.reserve([{ policy: changed, subject: target }]),
         (error) => error.errorCode === 'AUTHENTICATION_UNAVAILABLE',
       );
-      assert.deepEqual(await read(), before);
+      const restarted = createRateLimitService({
+        connection: context.mongoose.connection,
+        environment: 'test',
+        pseudonymKey: secret,
+        testClock: () => new Date(clock.now),
+      });
+      for (const at of [epoch, before.cleanupAt.getTime() - 1]) {
+        clock.now = at;
+        await assert.rejects(
+          restarted.reserve([{ policy: changed, subject: target }]),
+          (error) => error.errorCode === 'AUTHENTICATION_UNAVAILABLE',
+        );
+        assert.deepEqual(await read(), before);
+        assert.deepEqual(await states().findOne({ _id: keys.binding.id }), binding);
+      }
+      clock.now = before.cleanupAt.getTime();
+      assert.equal((await restarted.reserve([{ policy: changed, subject: target }])).allowed, true);
+      const after = await read();
+      assert.equal(after._id, id);
+      assert.equal(after.version, before.version + 1);
+      assert.equal(
+        after.signature,
+        createHash('sha256').update(JSON.stringify(changed)).digest('hex'),
+      );
+      assert.notEqual(after.signature, before.signature);
       assert.deepEqual(await states().findOne({ _id: keys.binding.id }), binding);
-    }
-    clock.now = before.cleanupAt.getTime();
-    assert.equal((await restarted.reserve([{ policy: changed, subject: ip }])).allowed, true);
-    const after = await read();
-    assert.equal(after._id, id);
-    assert.equal(after.version, before.version + 1);
-    assert.equal(
-      after.signature,
-      createHash('sha256').update(JSON.stringify(changed)).digest('hex'),
-    );
-    assert.notEqual(after.signature, before.signature);
-    assert.deepEqual(await states().findOne({ _id: keys.binding.id }), binding);
-    assert.equal(binding.cleanupAt, undefined);
-    assert.equal(binding.signature, keys.binding.commitment);
-    assert.equal(await states().countDocuments({ _id: id }), 1);
-    await assert.rejects(
-      service.reserve([{ policy: previous, subject: ip }]),
-      (error) => error.errorCode === 'AUTHENTICATION_UNAVAILABLE',
-    );
-    assert.deepEqual(await read(), after);
-  },
-);
+      assert.equal(binding.cleanupAt, undefined);
+      assert.equal(binding.signature, keys.binding.commitment);
+      assert.equal(await states().countDocuments({ _id: id }), 1);
+      await assert.rejects(
+        service.reserve([{ policy: previous, subject: target }]),
+        (error) => error.errorCode === 'AUTHENTICATION_UNAVAILABLE',
+      );
+      assert.deepEqual(await read(), after);
+    },
+  );
 
 test(
   'quota bundles preserve reserved Security capacity from OTP exhaustion',

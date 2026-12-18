@@ -246,15 +246,15 @@ test(
     assert.ok(await row(policies.resendCodeIp, 'ip', ip));
   },
 );
-test('concurrent real requests retain burst two/email, one slot/delivery and no implicit duplicate send', async () => {
+test('concurrent real requests retain burst four/email, one slot/delivery and no implicit duplicate send', async () => {
   await reset();
   const fixture = make();
   const results = await Promise.allSettled(
     Array.from({ length: 10 }, () => fixture.service.requestCode({ email: address }, ip)),
   );
   const successes = results.filter((item) => item.status === 'fulfilled');
-  assert.equal(successes.length, 2);
-  assert.equal(successes[0].value.challengeId, successes[1].value.challengeId);
+  assert.equal(successes.length, 4);
+  assert.ok(successes.every((item) => item.value.challengeId === successes[0].value.challengeId));
   assert.ok(
     results
       .filter((item) => item.status === 'rejected')
@@ -632,6 +632,9 @@ test('new service instances preserve limiter debt and lost-response metadata wit
   assert.deepEqual(await fresh.service.requestCode({ email: address }, ip), first);
   assert.equal(fresh.fake.messages.size, 0);
   assert.equal(await ledger().countDocuments(), 1);
+  for (let index = 2; index < 4; index++)
+    assert.deepEqual(await fresh.service.requestCode({ email: address }, ip), first);
+  assert.equal(fresh.fake.messages.size, 0);
   await assert.rejects(
     fresh.service.requestCode({ email: address }, ip),
     code('RATE_LIMIT_EXCEEDED'),
@@ -731,11 +734,25 @@ test('active metadata retry charges email GCRA and reports its own Retry-After r
   await reset();
   const fixture = make();
   const first = await request(fixture, 'request-code', { email: address });
-  assert.equal((await request(fixture, 'request-code', { email: address })).status, 200);
-  const third = await request(fixture, 'request-code', { email: address });
-  assert.equal(third.status, 429);
-  assert.equal(third.body.code, 'RATE_LIMIT_EXCEEDED');
-  assert.equal(third.headers['retry-after'], '720');
+  assert.equal(first.status, 200);
+  for (let index = 1; index < 4; index++) {
+    const retry = await request(fixture, 'request-code', { email: address });
+    assert.equal(retry.status, 200);
+    assert.deepEqual(retry.body.data, first.body.data);
+  }
+  const fifth = await request(fixture, 'request-code', { email: address });
+  assert.equal(fifth.status, 429);
+  assert.equal(fifth.body.code, 'RATE_LIMIT_EXCEEDED');
+  assert.equal(fifth.headers['retry-after'], '240');
+  clock += 239999;
+  const beforeRefill = await request(fixture, 'request-code', { email: address });
+  assert.equal(beforeRefill.status, 429);
+  assert.equal(beforeRefill.headers['retry-after'], '1');
+  clock += 1;
+  const refilled = await request(fixture, 'request-code', { email: address });
+  assert.equal(refilled.status, 200);
+  assert.deepEqual(refilled.body.data, first.body.data);
+  assert.equal(fixture.fake.messages.size, 1);
   assert.equal(await ledger().countDocuments(), 1);
   assert.equal((await quota()).count, 1);
   assert.equal(

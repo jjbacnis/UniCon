@@ -1,10 +1,10 @@
 # UniCon persistent rate limiting
 
-Status: persistent primitives introduced in 06B.2 are composed by mounted P5 OTP/Session routes after the 06G.1 Step 2B cutover. 06G.2 C changes only the approved Refresh IP default; final-policy evidence and activation restrictions appear below. No Redis, worker, queue, runtime dependency or in-memory admission fallback is added.
+Status: persistent primitives introduced in 06B.2 are composed by mounted P5 OTP/Session routes after the 06G.1 Step 2B cutover. 06G.2 C changes the approved Refresh IP default; R1.2 additionally changes requestCodeEmail to 15/hour, burst four. Final-policy evidence and activation restrictions appear below. No Redis, worker, queue, runtime dependency or in-memory admission fallback is added.
 
 ## Boundaries and policies
 
-`shared/rate-limit/gcra.ts` and `rate-limit.algorithms.ts` are pure mathematics; the Mongo store owns persistent atomic admission; `rate-limit.policies.ts` adapts validated settings without reading environment; `rate-limit.service.ts` owns key construction and transaction coordination. Construction/import performs no DB/environment/network I/O. Existing authentication settings and RATE_LIMIT_KEY are injected through factories. Defaults retain the approved 06A.1 policies except the owner-approved 06G.2 C refresh/IP adjustment from 120 to 300 requests/60s, retaining burst 20. Refresh/Session stays 6/60s burst two; all other policy/security/operational settings are unchanged. These are injected policies, not endpoint magic numbers.
+`shared/rate-limit/gcra.ts` and `rate-limit.algorithms.ts` are pure mathematics; the Mongo store owns persistent atomic admission; `rate-limit.policies.ts` adapts validated settings without reading environment; `rate-limit.service.ts` owns key construction and transaction coordination. Construction/import performs no DB/environment/network I/O. Existing authentication settings and RATE_LIMIT_KEY are injected through factories. Defaults retain the approved 06A.1 policies except the owner-approved 06G.2 C refresh/IP adjustment from 120 to 300 requests/60s (burst 20) and R1.2 request-code/email adjustment from 5/hour B2 to 15/hour B4. Refresh/Session stays 6/60s burst two; all other policy/security/operational settings are unchanged. These are injected policies, not endpoint magic numbers.
 
 | API | Contract |
 | --- | --- |
@@ -77,3 +77,34 @@ A live old-signature bucket is intentionally **incompatible until its persisted 
 Any future activation must coordinate all writers and retain the same stable key: stop/drain old-policy writers, honor the persisted cleanup horizon using DB-authority time, and only then use the new policy. Do not assume rolling mixed-version traffic is transparent; continuing old-policy writes can extend the transition. Do not delete state/bindings, change policy IDs/namespaces, regenerate secrets, force old signatures or suppress 503s. No automatic migration, maintenance bypass, production DB access or deployment is introduced or authorized here. Explicit AUTH_POLICIES_JSON overrides still take precedence over defaults and must be reviewed for a later activation; no environment file has been changed.
 
 The existing policy-continuity regression now tests the exact 120→300 transition: exhaust old burst, preserve complete state/binding through replacement-key denial and new-policy rejection before/exactly one millisecond before cleanup, accept the new signature at the cutoff on the same ID/version lineage, preserve binding and reject a stale old-policy writer. Existing generic expiry, rollback, ambiguity, DB-clock and isolation regressions remain in place. Final-policy paced/burst evidence is recorded in [P5 local characterization](P5_LOAD_CHARACTERIZATION.md); this local code change is not hosting acceptance or authorization to start P6.
+
+## R1.2 request-code/email default and deployment boundary
+
+The owner approved only `requestCodeEmail` **15 requests/3600 seconds, burst 4**
+(GCRA refill interval 240 seconds). This is a steady rate with an initial burst,
+not a strict rolling limit of 15 calls. Reusing an active challenge spends request
+capacity without sending another email or resetting OTP attempts/expiry. Five
+incorrect attempts/challenge, 15 failed verifications/email/rolling hour, 60-second
+resend cooldown, three resends, ten OTP sends/email/rolling hour, provider and global
+mail budgets, IP/Session policies and every other setting remain unchanged.
+
+Policy ID `request-code.email`, subject normalization, namespace and `RATE_LIMIT_KEY`
+binding remain stable. Existing live 5/hour B2 state must fail **503
+AUTHENTICATION_UNAVAILABLE** under the new signature with complete inner rollback;
+outer IP admission remains independently spent. Only the existing expired-state
+transaction at DB-authority time **at or after persisted cleanupAt** may replace
+state/signature on the same ID, without TTL deletion. A stale old-policy writer
+then fails against live new state. A new-policy capacity denial is the ordinary
+429 RATE_LIMIT_EXCEEDED, with 240-second Retry-After immediately after a rested burst.
+
+For a separately authorized deployment: review effective AUTH_POLICIES_JSON overrides
+(they take precedence), drain all old writers and honor each persisted cleanupAt
+before enabling the new policy. Do not assume a fixed one-hour wait, a transparent
+mixed-version rollout or that restart clears state. Never delete/reset documents,
+change IDs/namespaces or rotate RATE_LIMIT_KEY to bypass the horizon. No existing
+records, private configuration, keys or deployment are changed by this iteration.
+The shared policy-transition integration regression covers this exact 5/B2-to-15/B4
+change, including unchanged binding/ID, rollback through the cutoff and old-writer denial.
+Archived P5 load measurements retain their original 5/hour B2 request-email baseline
+and source hash; they are historical refresh evidence, not a request-email capacity
+campaign or a measurement of the R1.2 default.
